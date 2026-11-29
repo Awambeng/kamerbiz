@@ -45,6 +45,9 @@ public class CustomerOrder {
   @Column(name = "fulfilment_status", nullable = false, length = 24)
   private String fulfilmentStatus;
 
+  @Column(name = "payment_status", nullable = false, length = 24)
+  private String paymentStatus;
+
   @Column(name = "total_amount", nullable = false, precision = 18, scale = 2)
   private BigDecimal totalAmount;
 
@@ -78,8 +81,17 @@ public class CustomerOrder {
     this.totalAmount = total;
     this.orderStatus = "NEW";
     this.fulfilmentStatus = "NOT_ARRANGED";
+    this.paymentStatus = "UNPAID";
     this.createdAt = Instant.now();
     this.updatedAt = createdAt;
+  }
+
+  public void updatePaymentStatus(String status) {
+    if (!java.util.Set.of("UNPAID", "SUBMITTED", "VERIFIED", "REJECTED").contains(status)) {
+      throw new IllegalArgumentException("Unsupported payment status.");
+    }
+    this.paymentStatus = status;
+    this.updatedAt = Instant.now();
   }
 
   public void accept() {
@@ -165,6 +177,10 @@ public class CustomerOrder {
 
   public String getFulfilmentStatus() {
     return fulfilmentStatus;
+  }
+
+  public String getPaymentStatus() {
+    return paymentStatus;
   }
 
   public BigDecimal getTotalAmount() {

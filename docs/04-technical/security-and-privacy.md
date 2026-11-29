@@ -21,6 +21,9 @@ Collect only information needed to provide the service.
 ## Important protections
 
 - Check permissions on the backend for every private request.
+- Store payment evidence in the separate private S3 compatible bucket configured by `PAYMENT_EVIDENCE_BUCKET`. Do not reuse the publicly readable product image bucket.
+- Validate the actual image content and enforce the 5 MB upload limit before storing payment evidence.
+- Require an authorized business membership to retrieve payment evidence. Customers can submit evidence and view payment status only through their private order tracking token.
 - Keep uploaded payment evidence private.
 - Use secure links that are difficult to guess.
 - Do not show full customer details on public pages.
@@ -34,6 +37,10 @@ Collect only information needed to provide the service.
 KamerBiz will not ask customers to share their MoMo or Orange Money PINs.
 
 A payment screenshot can be changed or reused. The business must check its own payment account before confirming a payment.
+
+## Verification
+
+Backend tests cover hashed tracking token lookup, unknown token rejection and evidence access denial when the caller is not a member of the requested business.
 
 ## Before launch
 

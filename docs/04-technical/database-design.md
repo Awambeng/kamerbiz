@@ -40,7 +40,7 @@ Implementation details:
 - The unique constraint on `tracking_token_hash` already creates its lookup index. There is no additional tracking index.
 - An order belongs to exactly one business. Customer contact and fulfilment details are stored as order snapshots. Customer accounts are not required.
 - `order_status_event` records order creation, vendor acceptance or rejection, and fulfilment transitions. Guest checkout creation has no actor user. Vendor initiated transitions store the authenticated member.
-- The current order schema does not include payment submissions, payment evidence, currency columns, agent attribution or commission records. Those remain future capabilities.
+- The current order schema includes independent payment status, vendor payment methods, payment submissions and append only payment review history. Payment evidence is stored in a dedicated private object storage bucket configured with `PAYMENT_EVIDENCE_BUCKET` (default `kamerbiz-payment-evidence`). Local Compose provisions this bucket without enabling anonymous downloads. Product images remain in the separate public product bucket. Payment processing, custody, automated confirmation, refunds and payouts are not implemented. Agent attribution and commission records remain future capabilities.
 - Current amounts are presented as FCFA. Multi currency support is not implemented.
 - Public storefront and checkout errors on `GET /api/v1/public/stores/{slug}`, `POST /api/v1/public/stores/{slug}/orders` and `GET /api/v1/public/orders/track/{token}` use a JSON response with `status`, `error` and `message`. Unknown stores or tracking tokens return 404, invalid checkout input returns 400, and stock conflicts return 409. These errors are handled at the `PublicStoreController` boundary and do not expose an OAuth2 bearer challenge. Other methods on `/api/v1/public/**` still fall through to the security chain and return 401 with a bearer challenge, and unmatched public paths return the default Spring error body.
 - The existing `NUMERIC(14,2)` product price supports the configured maximum of `999999999999.99`. The `NUMERIC(18,2)` order total and line amount columns support the full allowed cart of 50 distinct lines with up to 100 units each at that maximum price.
@@ -56,6 +56,8 @@ Applied Flyway migrations:
 7. `V7__product_image_cleanup.sql` - durable product image cleanup.
 8. `V8__customer_orders.sql` - guest orders and order items.
 9. `V9__order_status_events.sql` - order and fulfilment audit history.
+10. `V10__vendor_payments.sql` - vendor payment methods, submissions and review history.
+11. `V11__order_payment_status.sql` - independent payment status on customer orders.
 
 ## 3. Proposed target tables
 
@@ -98,11 +100,11 @@ Applied Flyway migrations:
 
 ### Payment
 
-| Table                   | Important fields                                                                                                                             | Notes                                                                                                 |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `vendor_payment_method` | `id`, `business_id`, `method_type`, `display_name`, `payment_number`, `instructions`, `enabled`                                              | Store only the payment details needed to instruct customers. Never store PINs or account credentials. |
-| `payment_submission`    | `id`, `business_id`, `order_id`, `method_id`, `amount`, `currency`, `transaction_reference`, `evidence_object_key`, `status`, `submitted_at` | Evidence object is private. A submission is not proof of payment.                                     |
-| `payment_review`        | `id`, `business_id`, `payment_submission_id`, `reviewer_user_id`, `decision`, `note`, `reviewed_at`                                          | Append-only decision history; reviewer must have access to the business.                              |
+| Table                   | Important fields                                                                                                                                                                                             | Notes                                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vendor_payment_method` | `id`, `business_id`, `method_type`, `recipient_name`, `payment_number`, `enabled`, `created_at`, `updated_at`                                                                                                | Store only the payment details needed to instruct customers. Never store PINs or account credentials.                                                                                         |
+| `payment_submission`    | `id`, `business_id`, `order_id`, `payment_method_id`, `attempt_number`, `amount`, `transaction_reference`, `evidence_object_key`, `status`, `rejection_reason`, `submitted_at`, `reviewed_at`, `reviewed_by` | Evidence object is stored in a separate private bucket. A submission is not proof of payment.                                                                                                 |
+| `payment_review`        | `id`, `business_id`, `payment_submission_id`, `reviewer_user_id`, `decision`, `note`, `reviewed_at`                                                                                                          | Append only decision history; reviewer must have access to the business. `customer_order.payment_status` is independent of order and fulfilment status. Acceptance requires VERIFIED payment. |
 
 ### Commission and vendor payouts
 

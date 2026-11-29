@@ -103,3 +103,23 @@ Do not assume that automatic payment checks are available for every personal or 
 - Test important order, attribution, tenant-isolation and payment rules.
 - Make the interface usable on mobile devices.
 - Keep technical choices documented in ADRs.
+
+## Payment API surface
+
+The first payment release uses manual transfer and vendor verification. It does not integrate a payment gateway or move funds.
+
+Customer access uses the private order tracking token:
+
+- `GET /api/v1/public/orders/track/{token}/payment-methods` returns the order vendor's enabled payment instructions.
+- `GET /api/v1/public/orders/track/{token}/payment` returns payment state, latest rejection reason, attempt count and the server calculated order amount.
+- `POST /api/v1/public/orders/track/{token}/payments` accepts multipart fields `paymentMethodId`, optional `transactionReference` and `evidence`.
+
+Vendor access requires an authenticated business member:
+
+- `GET /api/v1/businesses/{businessId}/payment-methods` lists configured methods.
+- `PUT /api/v1/businesses/{businessId}/payment-methods` creates or updates MTN MoMo or Orange Money instructions. Owners and managers can edit.
+- `GET /api/v1/businesses/{businessId}/payments` lists submissions for that business.
+- `POST /api/v1/businesses/{businessId}/payments/{submissionId}/review` records a verification or rejection decision. Owners and managers can review.
+- `GET /api/v1/businesses/{businessId}/payments/{submissionId}/evidence` streams private evidence after business membership authorization.
+
+The backend derives the payment amount from the stored order total. It validates uploaded image content and stores evidence in the separate private bucket configured by `PAYMENT_EVIDENCE_BUCKET`. Order acceptance is blocked until payment status is `VERIFIED`. Payment status remains independent of order and fulfilment status.

@@ -8,11 +8,11 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
-final class ProductImageValidator {
+public final class ProductImageValidator {
   // Bound decoded image memory before allocating the full raster.
   private static final long MAX_PIXELS = 16_000_000;
 
-  void validate(byte[] bytes, String contentType) {
+  public void validate(byte[] bytes, String contentType) {
     try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
       if (input == null) throw new IllegalArgumentException("Image data is unreadable.");
       Iterator<ImageReader> readers = ImageIO.getImageReaders(input);

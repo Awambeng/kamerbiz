@@ -27,6 +27,7 @@ app:
     access-key: ${S3_ACCESS_KEY:minioadmin}
     secret-key: ${S3_SECRET_KEY:minioadmin}
     bucket: ${S3_BUCKET:kamerbiz-products}
+    payment-evidence-bucket: ${PAYMENT_EVIDENCE_BUCKET:kamerbiz-payment-evidence}
     public-base-url: ${S3_PUBLIC_BASE_URL:http://localhost:9000/kamerbiz-products}
   security:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/kamerbiz}

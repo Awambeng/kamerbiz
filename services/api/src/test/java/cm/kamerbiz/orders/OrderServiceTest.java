@@ -124,12 +124,36 @@ class OrderServiceTest {
                 new CustomerOrderItem(
                     order.getId(), productId, "Blue Jeans", new BigDecimal("12000"), 2)));
     when(products.findForUpdate(productId, businessId)).thenReturn(Optional.of(product));
+    order.updatePaymentStatus("VERIFIED");
 
     service.decide(jwt(), businessId, orderId, "ACCEPT");
 
     assertThat(product.getStockQuantity()).isEqualTo(3);
     assertThat(order.getOrderStatus()).isEqualTo("ACCEPTED");
     verify(events).save(any(OrderStatusEvent.class));
+  }
+
+  @Test
+  void refusesOrderAcceptanceUntilPaymentIsVerified() {
+    UUID orderId = UUID.randomUUID();
+    CustomerOrder order =
+        new CustomerOrder(
+            businessId,
+            "KB-12345678",
+            "private-token",
+            "Customer",
+            "677000000",
+            "PICKUP",
+            null,
+            null,
+            new BigDecimal("24000"));
+    when(orders.findForUpdate(orderId, businessId)).thenReturn(Optional.of(order));
+    assertThatThrownBy(() -> service.decide(jwt(), businessId, orderId, "ACCEPT"))
+        .isInstanceOf(ResponseStatusException.class)
+        .extracting("statusCode")
+        .isEqualTo(HttpStatus.CONFLICT);
+    assertThat(order.getOrderStatus()).isEqualTo("NEW");
+    verify(products, never()).findForUpdate(any(), any());
   }
 
   @Test

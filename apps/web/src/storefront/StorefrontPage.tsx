@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import "./storefront.css";
+import "../orders/payment.css";
 
 type Product = {
   id: string;
@@ -10,6 +11,8 @@ type Product = {
   stockQuantity: number;
   imageUrl: string | null;
 };
+
+type PaymentMethod = { id: string; type: string; recipientName: string; paymentNumber: string };
 
 type Store = {
   name: string;
@@ -48,6 +51,12 @@ const words = {
     track: "Track your order",
     items: "items",
     footer: "KamerBiz · Stronger businesses. A stronger Cameroon.",
+    paymentOptions: "Payment options",
+    orderTotal: "Order total",
+    unknownPaymentMethod: "Other payment method",
+    paymentAfterOrder:
+      "Place your order first. You can submit transfer evidence from the private tracking link.",
+    noPaymentOptions: "The store has not configured payment methods yet.",
     call: "Call store",
     whatsapp: "WhatsApp",
   },
@@ -75,6 +84,12 @@ const words = {
     track: "Suivre la commande",
     items: "articles",
     footer: "KamerBiz · Des entreprises plus fortes. Un Cameroun plus fort.",
+    paymentOptions: "Moyens de paiement",
+    orderTotal: "Montant total",
+    unknownPaymentMethod: "Autre moyen de paiement",
+    paymentAfterOrder:
+      "Validez d’abord la commande. Vous pourrez envoyer la preuve du transfert depuis le lien privé de suivi.",
+    noPaymentOptions: "La boutique n’a pas encore configuré de moyen de paiement.",
     call: "Appeler la boutique",
     whatsapp: "WhatsApp",
   },
@@ -99,6 +114,7 @@ export default function StorefrontPage() {
   const [error, setError] = useState("");
   const [reference, setReference] = useState("");
   const [trackingUrl, setTrackingUrl] = useState("");
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
 
   useEffect(() => {
     fetch(`/api/v1/public/stores/${encodeURIComponent(slug)}`)
@@ -109,6 +125,15 @@ export default function StorefrontPage() {
       .then(setStore)
       .catch(() => setError("failed"))
       .finally(() => setLoading(false));
+  }, [slug]);
+
+  useEffect(() => {
+    fetch(`/api/v1/public/stores/${encodeURIComponent(slug)}/payment-methods`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        setPaymentMethods((await response.json()) as PaymentMethod[]);
+      })
+      .catch(() => setPaymentMethods([]));
   }, [slug]);
 
   const products = (store?.products ?? []).filter((product) =>
@@ -258,6 +283,34 @@ export default function StorefrontPage() {
                   />
                 </label>
               )}
+              <section
+                className="checkout-payment-options"
+                aria-labelledby="checkout-payment-heading"
+              >
+                <h2 id="checkout-payment-heading">{t.paymentOptions}</h2>
+                <p className="checkout-payment-total">
+                  <span>{t.orderTotal}</span>
+                  <strong>{money(total)}</strong>
+                </p>
+                {paymentMethods.length ? (
+                  paymentMethods.map((item) => (
+                    <div className="tracking-method" key={item.id}>
+                      <strong>
+                        {item.type === "MTN_MOMO"
+                          ? "MTN Mobile Money"
+                          : item.type === "ORANGE_MONEY"
+                            ? "Orange Money"
+                            : item.type || t.unknownPaymentMethod}
+                      </strong>
+                      <span>{item.recipientName}</span>
+                      <code>{item.paymentNumber}</code>
+                    </div>
+                  ))
+                ) : (
+                  <p>{t.noPaymentOptions}</p>
+                )}
+                <p>{t.paymentAfterOrder}</p>
+              </section>
               {error && <p role="alert">{t.failed}</p>}
               <button className="public-primary" disabled={busy || lines.length === 0}>
                 {busy ? "..." : t.place}

@@ -16,7 +16,13 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
 
   List<CustomerOrder> findAllByBusinessIdOrderByCreatedAtDesc(UUID businessId);
 
+  List<CustomerOrder> findAllByIdInAndBusinessId(List<UUID> ids, UUID businessId);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select o from CustomerOrder o where o.id = :id and o.businessId = :businessId")
   Optional<CustomerOrder> findForUpdate(@Param("id") UUID id, @Param("businessId") UUID businessId);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select o from CustomerOrder o where o.trackingTokenHash = :hash")
+  Optional<CustomerOrder> findForUpdateByTrackingTokenHash(@Param("hash") String hash);
 }

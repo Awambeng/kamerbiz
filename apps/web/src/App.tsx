@@ -5,6 +5,7 @@ import ProductPage from "./catalog/ProductPage";
 import StorefrontPage from "./storefront/StorefrontPage";
 import OrderTrackingPage from "./storefront/OrderTrackingPage";
 import OrdersPage from "./orders/OrdersPage";
+import PaymentsPage from "./orders/PaymentsPage";
 
 type Business = {
   id: string;
@@ -172,7 +173,9 @@ function BusinessWorkspace() {
   const [loadingBusinesses, setLoadingBusinesses] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [activeSection, setActiveSection] = useState<"profile" | "products" | "orders">("profile");
+  const [activeSection, setActiveSection] = useState<
+    "profile" | "products" | "orders" | "payments"
+  >("profile");
 
   const loadBusinesses = useCallback(async () => {
     setLoadingBusinesses(true);
@@ -424,8 +427,21 @@ function BusinessWorkspace() {
                       >
                         {language === "fr" ? "Commandes" : "Orders"}
                       </button>
+                      <button
+                        className={activeSection === "payments" ? "active" : ""}
+                        onClick={() => setActiveSection("payments")}
+                      >
+                        {language === "fr" ? "Paiements" : "Payments"}
+                      </button>
                     </div>
-                    {activeSection === "orders" ? (
+                    {activeSection === "payments" ? (
+                      <PaymentsPage
+                        key={selected.id}
+                        businessId={selected.id}
+                        language={language}
+                        role={selected.role}
+                      />
+                    ) : activeSection === "orders" ? (
                       <OrdersPage key={selected.id} businessId={selected.id} language={language} />
                     ) : activeSection === "products" ? (
                       <ProductPage
