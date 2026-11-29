@@ -57,6 +57,9 @@ function mockReact(stateValues = []) {
       return [index < stateValues.length ? stateValues[index] : initialValue, () => {}];
     },
     useEffect() {},
+    useRef(initialValue) {
+      return { current: initialValue };
+    },
     useCallback(callback) {
       return callback;
     },
@@ -68,7 +71,7 @@ async function loadPage(path, stateValues = []) {
   const importsRemoved = source
     .replace(
       /import \{[^}]+\} from "react";/,
-      "const { useCallback, useEffect, useState } = globalThis.__pageMocks.React;",
+      "const { useCallback, useEffect, useRef, useState } = globalThis.__pageMocks.React;",
     )
     .replace(
       /import \{ useApi \} from "\.\.\/auth\/api";/,
@@ -83,7 +86,9 @@ async function loadPage(path, stateValues = []) {
       "const { orderStatusLabel } = globalThis.__pageMocks;",
     )
     .replace(/import "\.\/orders\.css";/, "")
-    .replace(/import "\.\/storefront\.css";/, "");
+    .replace(/import "\.\/storefront\.css";/, "")
+    .replace(/import "\.\.\/orders\/payment\.css";/, "")
+    .replace(/import "\.\/payment\.css";/, "");
 
   globalThis.__pageMocks = {
     React: mockReact(stateValues),
@@ -180,6 +185,22 @@ test("public storefront provides guest checkout without requiring an account", a
     "",
     { "product-1": 1 },
     true,
+    "",
+    "",
+    "DELIVERY",
+    "",
+    false,
+    "",
+    "",
+    "",
+    [
+      {
+        id: "method-1",
+        type: "MTN_MOMO",
+        recipientName: "Grace Fashion",
+        paymentNumber: "677000000",
+      },
+    ],
   ]);
   const html = renderToStaticMarkup(React.createElement(StorefrontPage));
 
@@ -188,7 +209,43 @@ test("public storefront provides guest checkout without requiring an account", a
   assert.match(html, /Phone number/);
   assert.match(html, /Delivery address/);
   assert.match(html, /Place order/);
+  assert.match(html, /Payment options/);
+  assert.match(html, /Order total/);
+  assert.match(html, /Grace Fashion/);
+  assert.match(html, /677000000/);
+  assert.match(html, /FCFA/);
   assert.doesNotMatch(html, /Sign in|Create account/);
+});
+
+test("checkout labels known and unknown payment methods without misclassifying them", async () => {
+  globalThis.window = { location: { pathname: "/store/grace-fashion" } };
+  const StorefrontPage = await loadPage("./StorefrontPage.tsx", [
+    "en",
+    store,
+    false,
+    "",
+    { "product-1": 1 },
+    true,
+    "",
+    "",
+    "DELIVERY",
+    "",
+    false,
+    "",
+    "",
+    "",
+    [
+      {
+        id: "method-1",
+        type: "AIRTEL_MONEY",
+        recipientName: "Grace Fashion",
+        paymentNumber: "677000000",
+      },
+    ],
+  ]);
+  const html = renderToStaticMarkup(React.createElement(StorefrontPage));
+  assert.match(html, /AIRTEL_MONEY/);
+  assert.doesNotMatch(html, /Orange Money/);
 });
 
 test("customer tracking page renders the translated order progress", async () => {
@@ -196,15 +253,144 @@ test("customer tracking page renders the translated order progress", async () =>
   const TrackingPage = await loadPage("./OrderTrackingPage.tsx", [
     {
       reference: "KB-123456789ABC",
-      status: "ACCEPTED",
-      fulfilmentStatus: "READY_FOR_PICKUP",
+      status: "NEW",
+      fulfilmentStatus: "NOT_ARRANGED",
+      paymentStatus: "UNPAID",
     },
+    { status: "UNPAID", rejectionReason: null, attempts: 0, amount: 24000 },
+    [
+      {
+        id: "method-1",
+        type: "MTN_MOMO",
+        recipientName: "Grace Fashion",
+        paymentNumber: "677000000",
+      },
+    ],
     "fr",
     false,
   ]);
   const html = renderToStaticMarkup(React.createElement(TrackingPage));
 
   assert.match(html, /KB-123456789ABC/);
-  assert.match(html, /Acceptée/);
-  assert.match(html, /Prête au retrait/);
+  assert.match(html, /Nouvelle/);
+  assert.match(html, /Non planifiée/);
+  assert.match(html, /Montant à payer/);
+  assert.match(html, /Capture du paiement/);
+  assert.match(html, /Envoyer la preuve de paiement/);
+});
+
+test("vendor payment workspace exposes bilingual payment controls", async () => {
+  const PaymentsPage = await loadPage("../orders/PaymentsPage.tsx", [
+    [
+      {
+        type: "MTN_MOMO",
+        recipientName: "Grace Fashion",
+        paymentNumber: "677000000",
+        enabled: true,
+      },
+      { type: "ORANGE_MONEY", recipientName: "", paymentNumber: "", enabled: false },
+    ],
+    [],
+    false,
+    "",
+    {},
+    "",
+    "",
+    "",
+  ]);
+  const html = renderToStaticMarkup(
+    React.createElement(PaymentsPage, { businessId: "business-1", language: "fr", role: "OWNER" }),
+  );
+  assert.match(html, /Instructions de paiement/);
+  assert.match(html, /MTN Mobile Money/);
+  assert.match(html, /Orange Money/);
+  assert.match(html, /Preuves de paiement/);
+  assert.match(html, /Enregistrer/);
+});
+
+test("customer tracking renders verified and rejected payment states in French", async () => {
+  const verifiedPage = await loadPage("./OrderTrackingPage.tsx", [
+    {
+      reference: "KB-123456789ABC",
+      status: "NEW",
+      fulfilmentStatus: "NOT_ARRANGED",
+      paymentStatus: "VERIFIED",
+    },
+    { status: "VERIFIED", rejectionReason: null, attempts: 1, amount: 24000 },
+    [],
+    "fr",
+    false,
+  ]);
+  const verified = renderToStaticMarkup(React.createElement(verifiedPage));
+  assert.match(verified, /Paiement vérifié/);
+  assert.doesNotMatch(verified, /Capture du paiement/);
+
+  const rejectedPage = await loadPage("./OrderTrackingPage.tsx", [
+    {
+      reference: "KB-123456789ABC",
+      status: "NEW",
+      fulfilmentStatus: "NOT_ARRANGED",
+      paymentStatus: "REJECTED",
+    },
+    { status: "REJECTED", rejectionReason: "Montant incorrect", attempts: 1, amount: 24000 },
+    [
+      {
+        id: "method-1",
+        type: "ORANGE_MONEY",
+        recipientName: "Grace Fashion",
+        paymentNumber: "699000000",
+      },
+    ],
+    "fr",
+    false,
+  ]);
+  const rejected = renderToStaticMarkup(React.createElement(rejectedPage));
+  assert.match(rejected, /Paiement refusé/);
+  assert.match(rejected, /Montant incorrect/);
+  assert.match(rejected, /Capture du paiement/);
+});
+
+test("vendor payment queue shows the customer order reference and review actions in French", async () => {
+  const PaymentsPage = await loadPage("../orders/PaymentsPage.tsx", [
+    [
+      {
+        type: "MTN_MOMO",
+        recipientName: "Grace Fashion",
+        paymentNumber: "677000000",
+        enabled: true,
+      },
+    ],
+    [
+      {
+        id: "payment-1",
+        orderId: "order-uuid",
+        orderReference: "KB-123456789ABC",
+        attempt: 1,
+        method: "MTN_MOMO",
+        recipientName: "Grace Fashion",
+        paymentNumber: "677000000",
+        amount: 24000,
+        transactionReference: "TX-123",
+        status: "SUBMITTED",
+        rejectionReason: null,
+      },
+    ],
+    false,
+    "",
+    {},
+    "",
+    "",
+    "",
+  ]);
+  const html = renderToStaticMarkup(
+    React.createElement(PaymentsPage, {
+      businessId: "business-1",
+      language: "fr",
+      role: "OWNER",
+    }),
+  );
+  assert.match(html, /KB-123456789ABC/);
+  assert.doesNotMatch(html, /order-uuid/);
+  assert.match(html, /Vérifier le paiement/);
+  assert.match(html, /Refuser le paiement/);
 });

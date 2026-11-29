@@ -20,6 +20,7 @@ type Order = {
   note: string | null;
   status: string;
   fulfilmentStatus: string;
+  paymentStatus: string;
   total: number;
   createdAt: string;
   items: Item[];
@@ -45,6 +46,9 @@ const words = {
     completed: "Completed",
     delivery: "Delivery",
     pickup: "Pickup",
+    payment: "Payment",
+    paymentVerified: "Verified",
+    paymentPending: "Awaiting payment verification",
     failed: "Could not load or update orders.",
   },
   fr: {
@@ -61,6 +65,9 @@ const words = {
     completed: "Terminée",
     delivery: "Livraison",
     pickup: "Retrait",
+    payment: "Paiement",
+    paymentVerified: "Vérifié",
+    paymentPending: "En attente de vérification",
     failed: "Impossible de charger ou modifier les commandes.",
   },
 } as const;
@@ -185,12 +192,27 @@ export default function OrdersPage({ businessId, language }: Props) {
                 <span>Total</span>
                 <strong>{money(order.total)}</strong>
               </div>
+              <p className="vendor-order-note">
+                {t.payment}:{" "}
+                {order.paymentStatus === "VERIFIED"
+                  ? t.paymentVerified
+                  : order.paymentStatus === "SUBMITTED"
+                    ? t.paymentPending
+                    : order.paymentStatus === "REJECTED"
+                      ? language === "fr"
+                        ? "Refusé"
+                        : "Rejected"
+                      : language === "fr"
+                        ? "Non payé"
+                        : "Unpaid"}
+              </p>
               {order.note && <p className="vendor-order-note">{order.note}</p>}
               <footer>
                 {order.status === "NEW" ? (
                   <>
                     <button
-                      disabled={busy === order.id}
+                      disabled={busy === order.id || order.paymentStatus !== "VERIFIED"}
+                      title={order.paymentStatus !== "VERIFIED" ? t.paymentPending : undefined}
                       onClick={() => void decide(order, "ACCEPT")}
                     >
                       {t.accept}

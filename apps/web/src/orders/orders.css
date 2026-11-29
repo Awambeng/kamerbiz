@@ -174,3 +174,33 @@
     margin-left: 0;
   }
 }
+
+.payments-page > h3 {
+  margin-top: 28px;
+  color: #173d32;
+}
+.payment-evidence-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(16, 35, 29, 0.82);
+}
+.payment-evidence-preview img {
+  max-width: min(900px, 95vw);
+  max-height: 85vh;
+  object-fit: contain;
+  background: white;
+  border-radius: 12px;
+}
+.payment-evidence-preview button {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  border: 0;
+  border-radius: 50%;
+  padding: 8px 14px;
+  font-size: 24px;
+}

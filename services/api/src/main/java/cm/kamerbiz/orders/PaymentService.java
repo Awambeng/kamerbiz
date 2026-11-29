@@ -1,0 +1,424 @@
+package cm.kamerbiz.orders;
+
+import cm.kamerbiz.business.BusinessAccount;
+import cm.kamerbiz.business.BusinessAccountRepository;
+import cm.kamerbiz.business.BusinessMembershipAuthorizationService;
+import cm.kamerbiz.business.BusinessRole;
+import cm.kamerbiz.catalog.ProductImageValidator;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import software.amazon.awssdk.core.ResponseBytes;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+
+@Service
+public class PaymentService {
+  private static final Logger LOGGER = LoggerFactory.getLogger(PaymentService.class);
+  private static final Set<BusinessRole> VIEWERS = Set.of(BusinessRole.values());
+  private static final Set<BusinessRole> EDITORS = Set.of(BusinessRole.OWNER, BusinessRole.MANAGER);
+  private static final long MAX_EVIDENCE_SIZE = 5L * 1024 * 1024;
+  private final ProductImageValidator imageValidator = new ProductImageValidator();
+  private final BusinessAccountRepository businesses;
+  private final VendorPaymentMethodRepository methods;
+  private final PaymentSubmissionRepository submissions;
+  private final PaymentReviewRepository reviews;
+  private final CustomerOrderRepository orders;
+  private final BusinessMembershipAuthorizationService authorization;
+  private final S3Client storage;
+  private final String bucket;
+
+  public PaymentService(
+      BusinessAccountRepository businesses,
+      VendorPaymentMethodRepository methods,
+      PaymentSubmissionRepository submissions,
+      PaymentReviewRepository reviews,
+      CustomerOrderRepository orders,
+      BusinessMembershipAuthorizationService authorization,
+      S3Client storage,
+      @Value("${app.storage.payment-evidence-bucket}") String bucket) {
+    this.businesses = businesses;
+    this.methods = methods;
+    this.submissions = submissions;
+    this.reviews = reviews;
+    this.orders = orders;
+    this.authorization = authorization;
+    this.storage = storage;
+    this.bucket = bucket;
+  }
+
+  @Transactional(readOnly = true)
+  public List<PaymentMethodView> publicMethods(String slug) {
+    BusinessAccount business =
+        businesses
+            .findBySlug(slug)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    return methods.findAllByBusinessIdAndEnabledTrueOrderByMethodType(business.getId()).stream()
+        .map(method ->
+            new PaymentMethodView(
+                method.getId(),
+                method.getMethodType(),
+                method.getRecipientName(),
+                method.getPaymentNumber()))
+        .toList();
+  }
+
+  @Transactional
+  public PaymentMethodView saveMethod(
+      Jwt jwt,
+      UUID businessId,
+      String type,
+      String recipientName,
+      String paymentNumber,
+      boolean enabled) {
+    authorization.requireMembership(jwt, businessId, EDITORS);
+    String normalized = type == null ? "" : type.trim().toUpperCase(java.util.Locale.ROOT);
+    if (!Set.of("MTN_MOMO", "ORANGE_MONEY").contains(normalized)
+        || recipientName == null
+        || recipientName.isBlank()
+        || recipientName.length() > 160
+        || paymentNumber == null
+        || !paymentNumber.matches("[+0-9 ]{8,32}")) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid payment method details.");
+    }
+    VendorPaymentMethod method =
+        methods.findAllByBusinessIdOrderByMethodType(businessId).stream()
+            .filter(item -> item.getMethodType().equals(normalized))
+            .findFirst()
+            .orElseGet(() ->
+                methods.save(
+                    new VendorPaymentMethod(
+                        businessId, normalized, recipientName.trim(), paymentNumber.trim())));
+    method.update(recipientName.trim(), paymentNumber.trim(), enabled);
+    return new PaymentMethodView(
+        method.getId(),
+        method.getMethodType(),
+        method.getRecipientName(),
+        method.getPaymentNumber());
+  }
+
+  @Transactional(readOnly = true)
+  public List<PaymentMethodView> vendorMethods(Jwt jwt, UUID businessId) {
+    authorization.requireMembership(jwt, businessId, VIEWERS);
+    return methods.findAllByBusinessIdOrderByMethodType(businessId).stream()
+        .map(method ->
+            new PaymentMethodView(
+                method.getId(),
+                method.getMethodType(),
+                method.getRecipientName(),
+                method.getPaymentNumber(),
+                method.isEnabled()))
+        .toList();
+  }
+
+  @Transactional
+  public PaymentSubmissionView submit(
+      String token, UUID methodId, String reference, MultipartFile evidence) {
+    validateEvidence(evidence);
+    CustomerOrder order =
+        orders
+            .findForUpdateByTrackingTokenHash(TrackingTokenHash.hash(token))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if (!"NEW".equals(order.getOrderStatus()) || "VERIFIED".equals(order.getPaymentStatus())) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "This order is no longer awaiting payment.");
+    }
+    List<PaymentSubmission> previousAttempts =
+        submissions.findAllByOrderIdOrderByAttemptNumberDesc(order.getId());
+    if (!previousAttempts.isEmpty() && "SUBMITTED".equals(previousAttempts.get(0).getStatus())) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Your payment is already awaiting vendor verification.");
+    }
+    VendorPaymentMethod method =
+        methods
+            .findByIdAndBusinessId(methodId, order.getBusinessId())
+            .filter(VendorPaymentMethod::isEnabled)
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment method unavailable."));
+    String transactionReference =
+        reference == null || reference.isBlank() ? null : reference.trim();
+    if (transactionReference != null && transactionReference.length() > 120) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Transaction reference is too long.");
+    }
+    byte[] bytes;
+    try {
+      bytes = evidence.getBytes();
+    } catch (IOException exception) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Payment evidence could not be read.");
+    }
+    String mediaType = detectImage(bytes);
+    int attempt = submissions.findLastAttempt(order.getId()) + 1;
+    String key =
+        "businesses/"
+            + order.getBusinessId()
+            + "/payments/"
+            + order.getId()
+            + "/"
+            + UUID.randomUUID();
+    storage.putObject(
+        PutObjectRequest.builder()
+            .bucket(bucket)
+            .key(key)
+            .contentType(mediaType)
+            .metadata(java.util.Map.of("business-id", order.getBusinessId().toString()))
+            .build(),
+        RequestBody.fromBytes(bytes));
+    PaymentSubmission submission;
+    try {
+      submission =
+          submissions.save(
+              new PaymentSubmission(
+                  order.getBusinessId(),
+                  order.getId(),
+                  method.getId(),
+                  attempt,
+                  order.getTotalAmount(),
+                  transactionReference,
+                  key));
+      order.updatePaymentStatus("SUBMITTED");
+    } catch (RuntimeException exception) {
+      try {
+        storage.deleteObject(
+            software.amazon.awssdk.services.s3.model.DeleteObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .build());
+      } catch (RuntimeException ignored) {
+        // Private evidence remains isolated if storage cleanup is temporarily unavailable.
+      }
+      throw exception;
+    }
+    return view(submission, method, order.getReference());
+  }
+
+  @Transactional(readOnly = true)
+  public List<PaymentMethodView> methodsForOrder(String token) {
+    CustomerOrder order =
+        orders
+            .findByTrackingTokenHash(TrackingTokenHash.hash(token))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    return methods
+        .findAllByBusinessIdAndEnabledTrueOrderByMethodType(order.getBusinessId())
+        .stream()
+        .map(method ->
+            new PaymentMethodView(
+                method.getId(),
+                method.getMethodType(),
+                method.getRecipientName(),
+                method.getPaymentNumber()))
+        .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public PaymentTrackingView track(String token) {
+    CustomerOrder order =
+        orders
+            .findByTrackingTokenHash(TrackingTokenHash.hash(token))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    List<PaymentSubmission> history =
+        submissions.findAllByOrderIdOrderByAttemptNumberDesc(order.getId());
+    PaymentSubmission latest = history.isEmpty() ? null : history.get(0);
+    return new PaymentTrackingView(
+        order.getPaymentStatus(),
+        latest == null ? null : latest.getRejectionReason(),
+        history.size(),
+        order.getTotalAmount());
+  }
+
+  @Transactional(readOnly = true)
+  public List<PaymentSubmissionView> list(Jwt jwt, UUID businessId) {
+    authorization.requireMembership(jwt, businessId, VIEWERS);
+    List<PaymentSubmission> paymentSubmissions =
+        submissions.findAllByBusinessIdOrderBySubmittedAtDesc(businessId);
+    if (paymentSubmissions.isEmpty()) return List.of();
+    Map<UUID, VendorPaymentMethod> methodsById =
+        methods.findAllByBusinessIdOrderByMethodType(businessId).stream()
+            .collect(Collectors.toMap(VendorPaymentMethod::getId, Function.identity()));
+    Map<UUID, CustomerOrder> ordersById =
+        orders
+            .findAllByIdInAndBusinessId(
+                paymentSubmissions.stream().map(PaymentSubmission::getOrderId).distinct().toList(),
+                businessId)
+            .stream()
+            .collect(Collectors.toMap(CustomerOrder::getId, Function.identity()));
+    return paymentSubmissions.stream()
+        .flatMap(item -> {
+          VendorPaymentMethod method = methodsById.get(item.getPaymentMethodId());
+          CustomerOrder order = ordersById.get(item.getOrderId());
+          if (method == null || order == null) {
+            LOGGER.warn(
+                "Skipping payment submission {} because its {} is missing",
+                item.getId(),
+                method == null ? "payment method" : "order");
+            return Stream.empty();
+          }
+          return Stream.of(view(item, method, order.getReference()));
+        })
+        .toList();
+  }
+
+  @Transactional
+  public PaymentSubmissionView review(
+      Jwt jwt, UUID businessId, UUID submissionId, String decision, String reason) {
+    var actor = authorization.requireMembership(jwt, businessId, EDITORS);
+    String normalized = decision == null ? "" : decision.trim().toUpperCase(java.util.Locale.ROOT);
+    if (!Set.of("VERIFIED", "REJECTED").contains(normalized))
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Decision must be VERIFIED or REJECTED.");
+    if (reason != null && reason.length() > 500)
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Reason must not exceed 500 characters.");
+    if ("REJECTED".equals(normalized) && (reason == null || reason.isBlank()))
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "A reason is required to reject payment.");
+    PaymentSubmission submission =
+        submissions
+            .findForUpdate(submissionId, businessId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if (!"SUBMITTED".equals(submission.getStatus())) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "This payment has already been reviewed.");
+    }
+    CustomerOrder order =
+        orders
+            .findForUpdate(submission.getOrderId(), businessId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if (!"NEW".equals(order.getOrderStatus())) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "This order can no longer be reviewed for payment.");
+    }
+    submission.review(
+        normalized, "REJECTED".equals(normalized) ? reason.trim() : null, actor.getUser().getId());
+    order.updatePaymentStatus(normalized);
+    reviews.save(
+        new PaymentReview(
+            businessId,
+            submissionId,
+            actor.getUser().getId(),
+            normalized,
+            "REJECTED".equals(normalized) ? reason.trim() : null));
+    VendorPaymentMethod method =
+        methods.findByIdAndBusinessId(submission.getPaymentMethodId(), businessId).orElseThrow();
+    return view(submission, method, order.getReference());
+  }
+
+  @Transactional(readOnly = true)
+  public Evidence evidence(Jwt jwt, UUID businessId, UUID submissionId) {
+    authorization.requireMembership(jwt, businessId, VIEWERS);
+    PaymentSubmission submission =
+        submissions
+            .findByIdAndBusinessId(submissionId, businessId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    ResponseBytes<GetObjectResponse> result =
+        storage.getObjectAsBytes(
+            GetObjectRequest.builder()
+                .bucket(bucket)
+                .key(submission.getEvidenceObjectKey())
+                .build());
+    return new Evidence(result.response().contentType(), result.asByteArray());
+  }
+
+  private PaymentSubmissionView view(
+      PaymentSubmission item, VendorPaymentMethod method, String orderReference) {
+    return new PaymentSubmissionView(
+        item.getId(),
+        item.getOrderId(),
+        orderReference,
+        item.getAttemptNumber(),
+        method.getMethodType(),
+        method.getRecipientName(),
+        method.getPaymentNumber(),
+        item.getAmount(),
+        item.getTransactionReference(),
+        item.getStatus(),
+        item.getRejectionReason(),
+        item.getSubmittedAt());
+  }
+
+  private void validateEvidence(MultipartFile file) {
+    if (file == null || file.isEmpty() || file.getSize() > MAX_EVIDENCE_SIZE) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upload an image up to 5 MB.");
+    }
+  }
+
+  private String detectImage(byte[] bytes) {
+    String mediaType;
+    if (bytes.length >= 3
+        && (bytes[0] & 255) == 255
+        && (bytes[1] & 255) == 216
+        && (bytes[2] & 255) == 255) {
+      mediaType = "image/jpeg";
+    } else if (bytes.length >= 8
+        && bytes[0] == (byte) 0x89
+        && bytes[1] == 0x50
+        && bytes[2] == 0x4e
+        && bytes[3] == 0x47) {
+      mediaType = "image/png";
+    } else if (bytes.length >= 12
+        && bytes[0] == 'R'
+        && bytes[1] == 'I'
+        && bytes[2] == 'F'
+        && bytes[3] == 'F'
+        && bytes[8] == 'W'
+        && bytes[9] == 'E'
+        && bytes[10] == 'B'
+        && bytes[11] == 'P') {
+      mediaType = "image/webp";
+    } else {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Only JPEG, PNG and WebP evidence is supported.");
+    }
+    try {
+      imageValidator.validate(bytes, mediaType);
+    } catch (IllegalArgumentException exception) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Payment evidence is not a valid image.");
+    }
+    return mediaType;
+  }
+
+  public record PaymentMethodView(
+      UUID id, String type, String recipientName, String paymentNumber, boolean enabled) {
+    public PaymentMethodView(UUID id, String type, String recipientName, String paymentNumber) {
+      this(id, type, recipientName, paymentNumber, true);
+    }
+  }
+
+  public record PaymentSubmissionView(
+      UUID id,
+      UUID orderId,
+      String orderReference,
+      int attempt,
+      String method,
+      String recipientName,
+      String paymentNumber,
+      java.math.BigDecimal amount,
+      String transactionReference,
+      String status,
+      String rejectionReason,
+      java.time.Instant submittedAt) {}
+
+  public record PaymentTrackingView(
+      String status, String rejectionReason, int attempts, java.math.BigDecimal amount) {}
+
+  public record Evidence(String contentType, byte[] bytes) {}
+}

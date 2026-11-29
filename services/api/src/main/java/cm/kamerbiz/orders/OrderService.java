@@ -14,8 +14,6 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -168,7 +166,10 @@ public class OrderService {
             .findByTrackingTokenHash(hashToken(token))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     return new TrackingResponse(
-        order.getReference(), order.getOrderStatus(), order.getFulfilmentStatus());
+        order.getReference(),
+        order.getOrderStatus(),
+        order.getFulfilmentStatus(),
+        order.getPaymentStatus());
   }
 
   @Transactional(readOnly = true)
@@ -201,6 +202,10 @@ public class OrderService {
     }
     String previousStatus = order.getOrderStatus();
     if ("ACCEPT".equals(decision)) {
+      if (!"VERIFIED".equals(order.getPaymentStatus())) {
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT, "Payment must be verified before accepting this order.");
+      }
       reserveStock(order, businessId);
       order.accept();
     } else if ("REJECT".equals(decision)) {
@@ -287,20 +292,14 @@ public class OrderService {
         order.getCustomerNote(),
         order.getOrderStatus(),
         order.getFulfilmentStatus(),
+        order.getPaymentStatus(),
         order.getTotalAmount(),
         order.getCreatedAt(),
         orderItems);
   }
 
   private String hashToken(String token) {
-    try {
-      byte[] digest =
-          MessageDigest.getInstance("SHA-256")
-              .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-      return java.util.HexFormat.of().formatHex(digest);
-    } catch (NoSuchAlgorithmException exception) {
-      throw new IllegalStateException("SHA-256 is unavailable.", exception);
-    }
+    return TrackingTokenHash.hash(token);
   }
 
   private String token() {
@@ -345,7 +344,8 @@ public class OrderService {
 
   public record OrderCreated(String reference, String trackingUrl) {}
 
-  public record TrackingResponse(String reference, String status, String fulfilmentStatus) {}
+  public record TrackingResponse(
+      String reference, String status, String fulfilmentStatus, String paymentStatus) {}
 
   public record OrderItemResponse(
       String name, BigDecimal unitPrice, int quantity, BigDecimal total) {}
@@ -360,6 +360,7 @@ public class OrderService {
       String note,
       String status,
       String fulfilmentStatus,
+      String paymentStatus,
       BigDecimal total,
       Instant createdAt,
       List<OrderItemResponse> items) {}
