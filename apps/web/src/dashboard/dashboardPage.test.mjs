@@ -97,7 +97,7 @@ test("dashboard separates verified sales from submitted payment evidence", async
       { id: "archived", name: "Archived item", stockQuantity: 0, archived: true },
     ],
     false,
-    "",
+    false,
   ]);
   const html = renderToStaticMarkup(React.createElement(DashboardPage, props));
 
