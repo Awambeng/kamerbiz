@@ -6,6 +6,7 @@ import StorefrontPage from "./storefront/StorefrontPage";
 import OrderTrackingPage from "./storefront/OrderTrackingPage";
 import OrdersPage from "./orders/OrdersPage";
 import PaymentsPage from "./orders/PaymentsPage";
+import DashboardPage from "./dashboard/DashboardPage";
 
 type Business = {
   id: string;
@@ -174,8 +175,8 @@ function BusinessWorkspace() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [activeSection, setActiveSection] = useState<
-    "profile" | "products" | "orders" | "payments"
-  >("profile");
+    "overview" | "profile" | "products" | "orders" | "payments"
+  >("overview");
 
   const loadBusinesses = useCallback(async () => {
     setLoadingBusinesses(true);
@@ -410,6 +411,12 @@ function BusinessWorkspace() {
                   <>
                     <div className="product-tabs dashboard-tabs">
                       <button
+                        className={activeSection === "overview" ? "active" : ""}
+                        onClick={() => setActiveSection("overview")}
+                      >
+                        {language === "fr" ? "Vue d’ensemble" : "Overview"}
+                      </button>
+                      <button
                         className={activeSection === "profile" ? "active" : ""}
                         onClick={() => setActiveSection("profile")}
                       >
@@ -434,7 +441,14 @@ function BusinessWorkspace() {
                         {language === "fr" ? "Paiements" : "Payments"}
                       </button>
                     </div>
-                    {activeSection === "payments" ? (
+                    {activeSection === "overview" ? (
+                      <DashboardPage
+                        key={selected.id}
+                        businessId={selected.id}
+                        language={language}
+                        onNavigate={setActiveSection}
+                      />
+                    ) : activeSection === "payments" ? (
                       <PaymentsPage
                         key={selected.id}
                         businessId={selected.id}

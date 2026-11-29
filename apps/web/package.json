@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test src/catalog/*.test.mjs src/storefront/*.test.mjs",
+    "test": "node --test src/catalog/*.test.mjs src/storefront/*.test.mjs src/dashboard/*.test.mjs",
     "build": "npm test && tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
