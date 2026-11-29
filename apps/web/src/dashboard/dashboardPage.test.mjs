@@ -55,7 +55,7 @@ async function loadDashboard(stateValues) {
 const props = { businessId: "business-a", language: "en", onNavigate() {} };
 
 test("dashboard shows a loading state before its data is ready", async () => {
-  const DashboardPage = await loadDashboard([[], [], [], true, ""]);
+  const DashboardPage = await loadDashboard([[], [], [], true, false]);
   const html = renderToStaticMarkup(React.createElement(DashboardPage, props));
   assert.match(html, /Loading your business overview/);
 });
