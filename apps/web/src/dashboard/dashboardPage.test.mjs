@@ -101,12 +101,71 @@ test("dashboard separates verified sales from submitted payment evidence", async
   ]);
   const html = renderToStaticMarkup(React.createElement(DashboardPage, props));
 
-  assert.match(html, /12,000 FCFA/);
-  assert.doesNotMatch(html, /62,000 FCFA/);
+  assert.match(html, /12[\s\u202f]000 FCFA/);
+  assert.doesNotMatch(html, /62[\s\u202f]000 FCFA/);
   assert.match(html, /KB-VERIFIED/);
   assert.match(html, /KB-UNVERIFIED/);
   assert.match(html, /Low stock item/);
   assert.match(html, /Out of stock item/);
   assert.doesNotMatch(html, /Archived item/);
   assert.match(html, /Payments to review/);
+});
+
+test("dashboard renders its API error state", async () => {
+  const DashboardPage = await loadDashboard([[], [], [], false, true]);
+  const html = renderToStaticMarkup(React.createElement(DashboardPage, props));
+  assert.match(html, /could not load your business overview/i);
+  assert.match(html, /Try again/);
+});
+
+test("dashboard renders empty order and inventory states", async () => {
+  const DashboardPage = await loadDashboard([[], [], [], false, false]);
+  const html = renderToStaticMarkup(React.createElement(DashboardPage, props));
+  assert.match(html, /No orders yet/);
+  assert.match(html, /healthy stock levels/);
+});
+
+test("dashboard excludes verified orders older than 30 days and counts stock alerts", async () => {
+  const now = Date.now();
+  const DashboardPage = await loadDashboard([
+    [
+      {
+        id: "recent",
+        reference: "KB-RECENT",
+        status: "COMPLETED",
+        fulfilmentStatus: "DELIVERED",
+        paymentStatus: "VERIFIED",
+        total: 12500.5,
+        createdAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "old",
+        reference: "KB-OLD",
+        status: "COMPLETED",
+        fulfilmentStatus: "DELIVERED",
+        paymentStatus: "VERIFIED",
+        total: 90000,
+        createdAt: new Date(now - 31 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+    [],
+    [
+      { id: "low-one", name: "Low one", stockQuantity: 5, archived: false },
+      { id: "low-two", name: "Low two", stockQuantity: 1, archived: false },
+      { id: "empty-one", name: "Empty one", stockQuantity: 0, archived: false },
+      { id: "healthy", name: "Healthy", stockQuantity: 6, archived: false },
+      { id: "archived-empty", name: "Archived empty", stockQuantity: 0, archived: true },
+    ],
+    false,
+    false,
+  ]);
+  const html = renderToStaticMarkup(React.createElement(DashboardPage, props));
+  assert.match(html, /12\s*500,5 FCFA/);
+  assert.doesNotMatch(html, /102\s*500,5 FCFA/);
+  assert.match(html, /<strong>3<\/strong>/);
+  assert.match(html, /Low one/);
+  assert.match(html, /Low two/);
+  assert.match(html, /Empty one/);
+  assert.doesNotMatch(html, /Healthy/);
+  assert.doesNotMatch(html, /Archived empty/);
 });

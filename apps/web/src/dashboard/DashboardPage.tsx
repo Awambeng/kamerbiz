@@ -53,7 +53,7 @@ const words = {
     recentOrders: "Recent orders",
     inventoryAttention: "Inventory attention",
     viewOrders: "View orders",
-    viewPayments: "Review payments",
+    viewPayments: "View payments",
     viewProducts: "Manage products",
     noOrders: "No orders yet. New customer orders will appear here.",
     noInventory: "Your active products have healthy stock levels.",
@@ -83,7 +83,7 @@ const words = {
     recentOrders: "Commandes récentes",
     inventoryAttention: "Surveillance du stock",
     viewOrders: "Voir les commandes",
-    viewPayments: "Vérifier les paiements",
+    viewPayments: "Voir les paiements",
     viewProducts: "Gérer les produits",
     noOrders: "Aucune commande pour le moment.",
     noInventory: "Vos produits actifs ont un stock suffisant.",
@@ -95,10 +95,7 @@ const words = {
   },
 } as const;
 
-const money = (value: number, language: "en" | "fr") =>
-  new Intl.NumberFormat(language === "fr" ? "fr-CM" : "en-CM", {
-    maximumFractionDigits: 0,
-  }).format(value) + " FCFA";
+const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value) + " FCFA";
 
 const statusLabel = (value: string, language: "en" | "fr") => {
   const labels = {
@@ -151,11 +148,11 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
   const [payments, setPayments] = useState<Payment[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [hasError, setHasError] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError("");
+    setHasError(false);
     try {
       const [ordersResponse, paymentsResponse, productsResponse] = await Promise.all([
         api(`/api/v1/businesses/${businessId}/orders`),
@@ -174,11 +171,11 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
       setPayments(nextPayments);
       setProducts(nextProducts);
     } catch {
-      setError(t.error);
+      setHasError(true);
     } finally {
       setLoading(false);
     }
-  }, [api, businessId, t.error]);
+  }, [api, businessId]);
 
   useEffect(() => {
     void load();
@@ -209,11 +206,11 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
     );
   }
 
-  if (error) {
+  if (hasError) {
     return (
       <section className="overviewPage">
         <div className="overviewError" role="alert">
-          <p>{error}</p>
+          <p>{t.error}</p>
           <button className="primary-button" onClick={() => void load()}>
             {t.retry}
           </button>
@@ -237,7 +234,9 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
 
       <div className="overviewMetrics">
         <article className="overviewMetric">
-          <span className="metricIcon orderIcon">↗</span>
+          <span className="metricIcon orderIcon" aria-hidden="true">
+            ↗
+          </span>
           <span className="metricLabel">{t.newOrders}</span>
           <strong>{orders.filter((order) => order.status === "NEW").length}</strong>
           <button onClick={() => onNavigate("orders")}>
@@ -245,7 +244,9 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
           </button>
         </article>
         <article className="overviewMetric">
-          <span className="metricIcon activeIcon">◷</span>
+          <span className="metricIcon activeIcon" aria-hidden="true">
+            ◷
+          </span>
           <span className="metricLabel">{t.activeOrders}</span>
           <strong>{orders.filter((order) => order.status === "ACCEPTED").length}</strong>
           <button onClick={() => onNavigate("orders")}>
@@ -253,7 +254,9 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
           </button>
         </article>
         <article className="overviewMetric">
-          <span className="metricIcon paymentIcon">◈</span>
+          <span className="metricIcon paymentIcon" aria-hidden="true">
+            ◈
+          </span>
           <span className="metricLabel">{t.pendingPayments}</span>
           <strong>{payments.filter((payment) => payment.status === "SUBMITTED").length}</strong>
           <button onClick={() => onNavigate("payments")}>
@@ -261,7 +264,9 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
           </button>
         </article>
         <article className="overviewMetric">
-          <span className="metricIcon inventoryIcon">▦</span>
+          <span className="metricIcon inventoryIcon" aria-hidden="true">
+            ▦
+          </span>
           <span className="metricLabel">{t.inventoryAlerts}</span>
           <strong>{lowStockProducts.length + outOfStockProducts.length}</strong>
           <button onClick={() => onNavigate("products")}>
@@ -269,9 +274,11 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
           </button>
         </article>
         <article className="overviewMetric salesMetric">
-          <span className="metricIcon salesIcon">FCFA</span>
+          <span className="metricIcon salesIcon" aria-hidden="true">
+            FCFA
+          </span>
           <span className="metricLabel">{t.verifiedSales}</span>
-          <strong>{money(sales, language)}</strong>
+          <strong>{money(sales)}</strong>
           <small>{t.last30Days}</small>
         </article>
       </div>
@@ -281,7 +288,6 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
           <div className="overviewPanelHeading">
             <div>
               <h3>{t.recentOrders}</h3>
-              <p>{t.order}</p>
             </div>
             <button onClick={() => onNavigate("orders")}>{t.viewOrders} →</button>
           </div>
@@ -296,7 +302,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
                     <small>{dateLabel(order.createdAt, language)}</small>
                   </div>
                   <div className="recentOrderMeta">
-                    <strong>{money(order.total, language)}</strong>
+                    <strong>{money(order.total)}</strong>
                     <small>
                       {t.payment}: {statusLabel(order.paymentStatus, language)}
                     </small>
