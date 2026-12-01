@@ -1,12 +1,43 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  ArrowUpRight,
+  Check,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Package,
+  Plus,
+  Settings2,
+  ShoppingBag,
+  Sparkles,
+  Store,
+  Truck,
+  Wallet,
+} from "lucide-react";
 import { useAuth } from "./auth/KeycloakProvider";
 import { useApi } from "./auth/api";
+import { Logo } from "./components/brand/logo";
+import { ThemeToggle } from "./components/theme-toggle";
+import { Badge } from "./components/ui/badge";
+import { Button } from "./components/ui/button";
+import { Card, CardContent } from "./components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "./components/ui/dialog";
+import { Input } from "./components/ui/input";
+import { Label } from "./components/ui/label";
+import { Textarea } from "./components/ui/textarea";
 import ProductPage from "./catalog/ProductPage";
-import StorefrontPage from "./storefront/StorefrontPage";
-import OrderTrackingPage from "./storefront/OrderTrackingPage";
+import DashboardPage from "./dashboard/DashboardPage";
 import OrdersPage from "./orders/OrdersPage";
 import PaymentsPage from "./orders/PaymentsPage";
-import DashboardPage from "./dashboard/DashboardPage";
+import AgentPortalPage from "./agent/AgentPortalPage";
+import OrderTrackingPage from "./storefront/OrderTrackingPage";
+import StorefrontPage from "./storefront/StorefrontPage";
 
 type Business = {
   id: string;
@@ -38,6 +69,8 @@ type Profile = {
   country: string;
 };
 
+type Section = "overview" | "profile" | "products" | "orders" | "payments";
+
 const emptyProfile: Profile = {
   name: "",
   slug: "",
@@ -56,12 +89,15 @@ const translations = {
   en: {
     eyebrow: "YOUR BUSINESS, READY TO GROW",
     title: "Bring your business online.",
-    intro: "Create your KamerBiz business space and keep your essential details in one place.",
+    intro:
+      "Create your KamerBiz business space and keep your products, orders and payments in one place.",
     createTitle: "Set up your business",
+    createHelp: "Start with your business name. You can add the rest at any time.",
     businessName: "Business name",
     businessPlaceholder: "Example: Grace Fashion",
     create: "Create business",
     businesses: "Your businesses",
+    addBusiness: "Add business",
     empty: "Your business space starts here. Add your first business to continue.",
     profile: "Business profile",
     description: "A short description",
@@ -79,6 +115,7 @@ const translations = {
     signIn: "Sign in to KamerBiz",
     signOut: "Sign out",
     loading: "Loading your business space...",
+    loadingAuth: "Preparing your workspace...",
     owner: "Owner",
     manager: "Manager",
     staff: "Staff",
@@ -89,17 +126,38 @@ const translations = {
     storeConflict: "This store address is already in use.",
     validationError: "Please check the information you entered.",
     identityError: "Identity service is not configured. Check the VITE_KEYCLOAK settings in .env.",
+    helpTitle: "Help and settings",
+    viewStore: "View store",
+    agentPortal: "Agent portal",
+    overview: "Overview",
+    products: "Products",
+    orders: "Orders",
+    payments: "Payments",
+    newBusiness: "New business",
+    menu: "Open menu",
+    closeMenu: "Close menu",
+    welcomePoints: [
+      "A public storefront for your products",
+      "Orders, payments and stock in one dashboard",
+      "A growing network of independent sales agents",
+    ],
+    welcomeTrust: "Built for small businesses in Cameroon",
+    footerTagline: "Stronger businesses. A stronger Cameroon.",
+    profileHelp: "These details appear on your public storefront.",
+    themeToggle: "Switch between light and dark mode",
   },
   fr: {
     eyebrow: "VOTRE ENTREPRISE, PRÊTE À GRANDIR",
     title: "Mettez votre entreprise en ligne.",
     intro:
-      "Créez votre espace KamerBiz et rassemblez les informations essentielles de votre entreprise.",
+      "Créez votre espace KamerBiz et rassemblez vos produits, commandes et paiements au même endroit.",
     createTitle: "Configurez votre entreprise",
+    createHelp: "Commencez par le nom. Vous pourrez compléter le reste plus tard.",
     businessName: "Nom de l'entreprise",
     businessPlaceholder: "Exemple : Grace Fashion",
     create: "Créer l'entreprise",
     businesses: "Vos entreprises",
+    addBusiness: "Ajouter une entreprise",
     empty: "Votre espace professionnel commence ici. Ajoutez votre première entreprise.",
     profile: "Profil de l'entreprise",
     description: "Une courte description",
@@ -117,6 +175,7 @@ const translations = {
     signIn: "Se connecter à KamerBiz",
     signOut: "Se déconnecter",
     loading: "Chargement de votre espace...",
+    loadingAuth: "Préparation de votre espace...",
     owner: "Propriétaire",
     manager: "Gestionnaire",
     staff: "Personnel",
@@ -128,6 +187,25 @@ const translations = {
     validationError: "Veuillez vérifier les informations saisies.",
     identityError:
       "Le service d'identité n'est pas configuré. Vérifiez les paramètres VITE_KEYCLOAK dans .env.",
+    helpTitle: "Aide et paramètres",
+    viewStore: "Voir la boutique",
+    agentPortal: "Espace agent",
+    overview: "Vue d'ensemble",
+    products: "Produits",
+    orders: "Commandes",
+    payments: "Paiements",
+    newBusiness: "Nouvelle entreprise",
+    menu: "Ouvrir le menu",
+    closeMenu: "Fermer le menu",
+    welcomePoints: [
+      "Une boutique publique pour vos produits",
+      "Commandes, paiements et stock dans un seul espace",
+      "Un réseau croissant d'agents commerciaux indépendants",
+    ],
+    welcomeTrust: "Conçu pour les petites entreprises du Cameroun",
+    footerTagline: "Des entreprises plus fortes. Un Cameroun plus fort.",
+    profileHelp: "Ces informations apparaissent sur votre boutique publique.",
+    themeToggle: "Passer en mode clair ou sombre",
   },
 } as const;
 
@@ -140,12 +218,8 @@ type ErrorMessages = Pick<
 
 async function responseData<T>(response: Response, messages: ErrorMessages): Promise<T> {
   if (!response.ok) {
-    if (response.status === 409) {
-      throw new Error(messages.storeConflict);
-    }
-    if (response.status === 400) {
-      throw new Error(messages.validationError);
-    }
+    if (response.status === 409) throw new Error(messages.storeConflict);
+    if (response.status === 400) throw new Error(messages.validationError);
     throw new Error(messages.error);
   }
   return response.json() as Promise<T>;
@@ -157,6 +231,9 @@ export default function App() {
   }
   if (window.location.pathname.startsWith("/track/")) {
     return <OrderTrackingPage />;
+  }
+  if (window.location.pathname.startsWith("/agent")) {
+    return <AgentPortalPage />;
   }
   return <BusinessWorkspace />;
 }
@@ -174,9 +251,9 @@ function BusinessWorkspace() {
   const [loadingBusinesses, setLoadingBusinesses] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [activeSection, setActiveSection] = useState<
-    "overview" | "profile" | "products" | "orders" | "payments"
-  >("overview");
+  const [activeSection, setActiveSection] = useState<Section>("overview");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const loadBusinesses = useCallback(async () => {
     setLoadingBusinesses(true);
@@ -194,9 +271,7 @@ function BusinessWorkspace() {
   }, [apiFetch, t.error]);
 
   useEffect(() => {
-    if (auth.authenticated) {
-      void loadBusinesses();
-    }
+    if (auth.authenticated) void loadBusinesses();
   }, [auth.authenticated, loadBusinesses]);
 
   useEffect(() => {
@@ -239,6 +314,8 @@ function BusinessWorkspace() {
       setBusinesses((current) => [...current, created]);
       setSelected(created);
       setNewBusinessName("");
+      setCreateOpen(false);
+      setActiveSection("overview");
       setNotice(t.created);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.error);
@@ -275,348 +352,715 @@ function BusinessWorkspace() {
     setProfile((current) => ({ ...current, [field]: value }));
   }
 
-  return (
-    <main className="workspace-shell">
-      <header className="workspace-header">
-        <a className="brand" href="/" aria-label="KamerBiz home">
-          <span className="brand-mark">K</span>
-          <span>KamerBiz</span>
-        </a>
-        <div className="header-actions">
-          <div className="language-switch" aria-label="Language">
-            <button className={language === "en" ? "active" : ""} onClick={() => setLanguage("en")}>
-              EN
-            </button>
-            <button className={language === "fr" ? "active" : ""} onClick={() => setLanguage("fr")}>
-              FR
-            </button>
-          </div>
-          {auth.authenticated && (
-            <button className="text-button" onClick={auth.signOut}>
-              {t.signOut}
-            </button>
-          )}
-        </div>
-      </header>
+  function navigate(section: Section) {
+    setActiveSection(section);
+    setMenuOpen(false);
+  }
 
-      {!auth.configured && (
-        <section className="setup-card">
+  const navItems: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
+    { id: "overview", label: t.overview, icon: LayoutDashboard },
+    { id: "products", label: t.products, icon: Package },
+    { id: "orders", label: t.orders, icon: Truck },
+    { id: "payments", label: t.payments, icon: Wallet },
+    { id: "profile", label: t.profile, icon: Settings2 },
+  ];
+
+  const roleLabel = selected ? t[selected.role.toLowerCase() as "owner" | "manager" | "staff"] : "";
+
+  const sidebar = (
+    <div className="on-forest relative flex h-full flex-col gap-6 overflow-y-auto bg-[radial-gradient(130%_70%_at_0%_-8%,#26594a_0%,#173d32_42%,#102f28_100%)] px-4 py-5 text-primary-foreground shadow-[inset_-1px_0_0_rgb(255_255_255/0.06)]">
+      <div className="flex items-center justify-between px-1">
+        <a href="/" className="rounded-lg focus-visible:outline-none" aria-label="KamerBiz home">
+          <Logo inverted />
+        </a>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-primary-foreground/70 hover:bg-white/10 hover:text-primary-foreground lg:hidden"
+          onClick={() => setMenuOpen(false)}
+          aria-label={t.closeMenu}
+        >
+          <span aria-hidden="true" className="text-xl leading-none">
+            ×
+          </span>
+        </Button>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/50">
+            {t.businesses}
+          </span>
+          <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-primary-foreground/70">
+            {businesses.length}
+          </span>
+        </div>
+        <div className="space-y-1">
+          {businesses.map((business) => {
+            const active = selected?.id === business.id;
+            return (
+              <button
+                key={business.id}
+                type="button"
+                onClick={() => {
+                  setSelected(business);
+                  setActiveSection("overview");
+                  setNotice("");
+                  setMenuOpen(false);
+                }}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                  active
+                    ? "bg-white/12 shadow-[inset_0_1px_0_rgb(255_255_255/0.09)] ring-1 ring-inset ring-white/10"
+                    : "hover:bg-white/[0.07]"
+                }`}
+                aria-current={active ? "true" : undefined}
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[linear-gradient(180deg,#f1d07e,#e0af3f)] text-xs font-bold text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_4px_10px_-6px_rgb(229_185_79/0.9)]">
+                  {business.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold">{business.name}</span>
+                  <span className="block truncate text-[11px] text-primary-foreground/50">
+                    /{business.slug}
+                  </span>
+                </span>
+                {active && <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setCreateOpen(true);
+            setMenuOpen(false);
+          }}
+          className="flex w-full items-center gap-2 rounded-xl border border-dashed border-white/20 px-2.5 py-2 text-xs font-semibold text-primary-foreground/70 transition-colors hover:border-accent/60 hover:text-primary-foreground"
+        >
+          <Plus className="size-3.5" aria-hidden="true" />
+          {t.addBusiness}
+        </button>
+      </div>
+
+      <div className="flex-1 space-y-1">
+        <span className="block px-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/50">
+          {t.helpTitle}
+        </span>
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeSection === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              disabled={!selected}
+              onClick={() => navigate(item.id)}
+              className={`group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors disabled:opacity-40 ${
+                active
+                  ? "bg-[linear-gradient(180deg,#f1d07e_0%,#e5b94f_58%,#d8a73a_100%)] text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.5),0_8px_18px_-10px_rgb(229_185_79/0.85)]"
+                  : "text-primary-foreground/72 hover:bg-white/[0.07] hover:text-primary-foreground"
+              }`}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              {item.label}
+            </button>
+          );
+        })}
+        <a
+          href="/agent"
+          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-primary-foreground/72 transition-colors hover:bg-white/[0.07] hover:text-primary-foreground"
+        >
+          <Sparkles className="size-4" aria-hidden="true" />
+          {t.agentPortal}
+          <ArrowUpRight className="ml-auto size-3.5 opacity-60" aria-hidden="true" />
+        </a>
+        {selected && (
+          <a
+            href={`/store/${selected.slug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-primary-foreground/72 transition-colors hover:bg-white/[0.07] hover:text-primary-foreground"
+          >
+            <Store className="size-4" aria-hidden="true" />
+            {t.viewStore}
+            <ArrowUpRight className="ml-auto size-3.5 opacity-60" aria-hidden="true" />
+          </a>
+        )}
+      </div>
+
+      <div className="space-y-3 border-t border-white/10 pt-4">
+        <div className="flex items-center gap-2 px-1">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,#2f6b4f,#1c463a)] text-xs font-bold shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] ring-1 ring-white/10">
+            {(auth.displayName ?? "K").slice(0, 1).toUpperCase()}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs font-semibold">
+              {auth.displayName ?? "KamerBiz user"}
+            </span>
+            {selected && (
+              <span className="block truncate text-[10px] text-primary-foreground/50">
+                {roleLabel}
+              </span>
+            )}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <div className="flex rounded-full bg-white/8 p-0.5" aria-label="Language">
+              <button
+                type="button"
+                onClick={() => setLanguage("en")}
+                className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${
+                  language === "en"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-primary-foreground/60"
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage("fr")}
+                className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${
+                  language === "fr"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-primary-foreground/60"
+                }`}
+              >
+                FR
+              </button>
+            </div>
+            <ThemeToggle
+              label={t.themeToggle}
+              className="size-8 rounded-full text-primary-foreground/60 hover:bg-white/8 hover:text-primary-foreground"
+            />
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={auth.signOut}
+            className="text-primary-foreground/60 hover:bg-white/8 hover:text-primary-foreground"
+          >
+            <LogOut className="size-3.5" aria-hidden="true" />
+            {t.signOut}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (auth.loading) {
+    return (
+      <div className="grid min-h-screen place-items-center px-6">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <Logo />
+          <p className="text-sm text-muted-foreground">{t.loadingAuth}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!auth.configured) {
+    return (
+      <main className="grid min-h-screen place-items-center px-6 py-16">
+        <Card className="w-full max-w-xl p-8 text-center">
+          <div className="mx-auto mb-5 flex justify-center">
+            <Logo />
+          </div>
           <p className="eyebrow">{t.eyebrow}</p>
-          <h1>{t.title}</h1>
-          <p>{t.identityError}</p>
-        </section>
-      )}
-      {auth.configured && !auth.authenticated && (
-        <section className="welcome-layout">
-          <div className="welcome-copy">
-            <p className="eyebrow">
-              <span className="pulse" />
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-balance">{t.title}</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t.identityError}</p>
+        </Card>
+      </main>
+    );
+  }
+
+  if (!auth.authenticated) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
+          <Logo />
+          <div className="flex items-center gap-2">
+            <ThemeToggle label={t.themeToggle} />
+            <div className="flex items-center gap-1 rounded-full border border-border bg-card/80 p-0.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_4px_12px_-8px_rgb(23_61_50/0.4)]">
+              <button
+                type="button"
+                onClick={() => setLanguage("en")}
+                className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                  language === "en" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage("fr")}
+                className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                  language === "fr" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                }`}
+              >
+                FR
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-20">
+          <section className="animate-rise">
+            <p className="inline-flex items-center gap-2.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-gold-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] dark:shadow-none">
+              <span className="size-1.5 rounded-full bg-brand-coral shadow-[0_0_0_4px_rgb(228_119_92_/_0.16)]" />
               {t.eyebrow}
             </p>
-            <h1>{t.title}</h1>
-            <p>{t.intro}</p>
-            <button className="primary-button" onClick={auth.signIn}>
-              {t.signIn}
-              <span aria-hidden="true">↗</span>
-            </button>
-          </div>
-          <div className="welcome-art" aria-hidden="true">
-            <div className="art-orbit orbit-one" />
-            <div className="art-orbit orbit-two" />
-            <div className="art-card">
-              <span className="art-mark">K</span>
-              <strong>Local roots.</strong>
-              <strong>Greater reach.</strong>
-              <span className="art-line" />
-              <small>STRONGER BUSINESSES</small>
+            <h1 className="mt-5 text-balance text-4xl font-extrabold leading-[1.03] tracking-[-0.045em] text-brand-forest sm:text-5xl lg:text-6xl">
+              {t.title}
+            </h1>
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground">
+              {t.intro}
+            </p>
+            <ul className="mt-7 space-y-2.5">
+              {t.welcomePoints.map((point) => (
+                <li key={point} className="flex items-start gap-2.5 text-sm text-foreground/80">
+                  <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent/25 text-accent-foreground">
+                    <Check className="size-3" aria-hidden="true" />
+                  </span>
+                  {point}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-9 flex flex-wrap items-center gap-3">
+              <Button size="lg" onClick={auth.signIn}>
+                {t.signIn}
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </Button>
+              <span className="text-xs text-muted-foreground">{t.welcomeTrust}</span>
             </div>
-            <span className="art-spark spark-one">✳</span>
-            <span className="art-spark spark-two">✦</span>
-          </div>
-        </section>
-      )}
-      {auth.authenticated && (
-        <section className="dashboard">
-          <div className="dashboard-heading">
-            <div>
-              <p className="eyebrow">
-                <span className="pulse" />
-                {t.eyebrow}
-              </p>
-              <h1>{t.title}</h1>
-              <p>{t.intro}</p>
-            </div>
-            <div className="user-chip">
-              <span className="avatar">{(auth.displayName ?? "K").slice(0, 1).toUpperCase()}</span>
-              <span>{auth.displayName ?? "KamerBiz user"}</span>
-            </div>
-          </div>
+          </section>
 
-          {loadingBusinesses ? (
-            <p className="auth-status">{t.loading}</p>
-          ) : (
-            <div className="business-layout">
-              <aside className="business-sidebar">
-                <div className="section-heading">
-                  <h2>{t.businesses}</h2>
-                  <span>{businesses.length}</span>
-                </div>
-                {businesses.length === 0 ? (
-                  <p className="empty-copy">{t.empty}</p>
-                ) : (
-                  businesses.map((business) => (
-                    <button
-                      key={business.id}
-                      className={
-                        selected?.id === business.id
-                          ? "business-option selected"
-                          : "business-option"
-                      }
-                      onClick={() => {
-                        setSelected(business);
-                        setNotice("");
-                      }}
-                    >
-                      <span className="business-avatar">
-                        {business.name.slice(0, 1).toUpperCase()}
-                      </span>
-                      <span className="business-option-copy">
-                        <strong>{business.name}</strong>
-                        <small>/{business.slug}</small>
-                      </span>
-                      <span className="option-arrow">›</span>
-                    </button>
-                  ))
-                )}
-
-                <form className="create-card" onSubmit={createBusiness}>
-                  <h3>{t.createTitle}</h3>
-                  <label htmlFor="business-name">{t.businessName}</label>
-                  <input
-                    id="business-name"
-                    value={newBusinessName}
-                    onChange={(event) => setNewBusinessName(event.target.value)}
-                    placeholder={t.businessPlaceholder}
-                    maxLength={255}
-                    required
-                  />
-                  <button className="primary-button full-width" type="submit" disabled={busy}>
-                    {busy ? t.saving : t.create}
-                  </button>
-                </form>
-              </aside>
-
-              <div className="profile-panel">
-                {selected ? (
-                  <>
-                    <div className="product-tabs dashboard-tabs">
-                      <button
-                        className={activeSection === "overview" ? "active" : ""}
-                        onClick={() => setActiveSection("overview")}
-                      >
-                        {language === "fr" ? "Vue d’ensemble" : "Overview"}
-                      </button>
-                      <button
-                        className={activeSection === "profile" ? "active" : ""}
-                        onClick={() => setActiveSection("profile")}
-                      >
-                        {t.profile}
-                      </button>
-                      <button
-                        className={activeSection === "products" ? "active" : ""}
-                        onClick={() => setActiveSection("products")}
-                      >
-                        {language === "fr" ? "Produits" : "Products"}
-                      </button>
-                      <button
-                        className={activeSection === "orders" ? "active" : ""}
-                        onClick={() => setActiveSection("orders")}
-                      >
-                        {language === "fr" ? "Commandes" : "Orders"}
-                      </button>
-                      <button
-                        className={activeSection === "payments" ? "active" : ""}
-                        onClick={() => setActiveSection("payments")}
-                      >
-                        {language === "fr" ? "Paiements" : "Payments"}
-                      </button>
-                    </div>
-                    {activeSection === "overview" ? (
-                      <DashboardPage
-                        key={selected.id}
-                        businessId={selected.id}
-                        language={language}
-                        onNavigate={setActiveSection}
-                      />
-                    ) : activeSection === "payments" ? (
-                      <PaymentsPage
-                        key={selected.id}
-                        businessId={selected.id}
-                        language={language}
-                        role={selected.role}
-                      />
-                    ) : activeSection === "orders" ? (
-                      <OrdersPage key={selected.id} businessId={selected.id} language={language} />
-                    ) : activeSection === "products" ? (
-                      <ProductPage
-                        key={selected.id}
-                        businessId={selected.id}
-                        role={selected.role}
-                        language={language}
-                      />
-                    ) : (
-                      <>
-                        <div className="profile-heading">
-                          <div>
-                            <p className="eyebrow">{t.profile}</p>
-                            <h2>{selected.name}</h2>
-                          </div>
-                          <span className="role-pill">
-                            {t[selected.role.toLowerCase() as "owner" | "manager" | "staff"]}
-                          </span>
-                        </div>
-                        <form className="profile-form" onSubmit={saveProfile}>
-                          <fieldset className="profile-fields" disabled={selected.role === "STAFF"}>
-                            <label className="field full-field">
-                              <span>{t.businessName}</span>
-                              <input
-                                required
-                                maxLength={255}
-                                value={profile.name}
-                                onChange={(event) => updateField("name", event.target.value)}
-                              />
-                            </label>
-                            <label className="field full-field">
-                              <span>{t.slug}</span>
-                              <input
-                                maxLength={100}
-                                value={profile.slug}
-                                onChange={(event) => updateField("slug", event.target.value)}
-                              />
-                            </label>
-                            <a
-                              className="store-link"
-                              href={`/store/${profile.slug}`}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {language === "fr"
-                                ? "Voir la boutique publique"
-                                : "View public store"}
-                            </a>
-                            <label className="field full-field">
-                              <span>{t.logo}</span>
-                              <input
-                                type="url"
-                                maxLength={1000}
-                                value={profile.logoUrl}
-                                onChange={(event) => updateField("logoUrl", event.target.value)}
-                              />
-                            </label>
-                            <label className="field full-field">
-                              <span>{t.description}</span>
-                              <textarea
-                                rows={3}
-                                maxLength={2000}
-                                value={profile.description}
-                                onChange={(event) => updateField("description", event.target.value)}
-                              />
-                            </label>
-                            <label className="field">
-                              <span>{t.phone}</span>
-                              <input
-                                maxLength={32}
-                                value={profile.phone}
-                                onChange={(event) => updateField("phone", event.target.value)}
-                              />
-                            </label>
-                            <label className="field">
-                              <span>{t.whatsapp}</span>
-                              <input
-                                maxLength={32}
-                                value={profile.whatsapp}
-                                onChange={(event) => updateField("whatsapp", event.target.value)}
-                              />
-                            </label>
-                            <label className="field full-field">
-                              <span>{t.email}</span>
-                              <input
-                                type="email"
-                                maxLength={320}
-                                value={profile.email}
-                                onChange={(event) => updateField("email", event.target.value)}
-                              />
-                            </label>
-                            <label className="field full-field">
-                              <span>{t.address}</span>
-                              <input
-                                maxLength={500}
-                                value={profile.address}
-                                onChange={(event) => updateField("address", event.target.value)}
-                              />
-                            </label>
-                            <label className="field">
-                              <span>{t.city}</span>
-                              <input
-                                maxLength={120}
-                                value={profile.city}
-                                onChange={(event) => updateField("city", event.target.value)}
-                              />
-                            </label>
-                            <label className="field">
-                              <span>{t.region}</span>
-                              <input
-                                maxLength={120}
-                                value={profile.region}
-                                onChange={(event) => updateField("region", event.target.value)}
-                              />
-                            </label>
-                            <label className="field full-field">
-                              <span>{t.country}</span>
-                              <input
-                                maxLength={80}
-                                value={profile.country}
-                                onChange={(event) => updateField("country", event.target.value)}
-                              />
-                            </label>
-                            <div className="form-footer">
-                              <span>{notice}</span>
-                              <button className="primary-button" type="submit" disabled={busy}>
-                                {busy ? t.saving : t.save}
-                              </button>
-                            </div>
-                          </fieldset>
-                        </form>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <div className="empty-state">
-                    <div className="empty-icon">✳</div>
-                    <h2>{t.createTitle}</h2>
-                    <p>{t.empty}</p>
+          <section className="relative animate-rise" aria-hidden="true">
+            <div className="absolute -inset-8 rounded-[3rem] bg-[radial-gradient(60%_60%_at_25%_15%,rgb(229_185_79/0.3),transparent_70%),radial-gradient(55%_55%_at_85%_85%,rgb(228_119_92/0.18),transparent_70%)] blur-2xl dark:opacity-50" />
+            <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-[linear-gradient(165deg,#fffefa_0%,#fbf8ef_52%,#f5efe0_100%)] p-5 shadow-float ring-1 ring-primary/[0.04] dark:border-white/10 dark:bg-[linear-gradient(165deg,#16281f_0%,#122019_52%,#101b16_100%)]">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-gold" />
+              <div className="flex items-center justify-between border-b border-border/60 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid size-9 place-items-center rounded-xl bg-[linear-gradient(180deg,#215345,#16392f)] text-xs font-bold text-primary-foreground on-forest shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_4px_12px_-8px_rgb(23_61_50/0.8)]">
+                    G
+                  </span>
+                  <div>
+                    <p className="text-xs font-semibold tracking-[-0.01em]">Grace Fashion</p>
+                    <p className="text-[10px] text-muted-foreground">kamerbiz.cm/grace-fashion</p>
                   </div>
-                )}
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success/[0.08] px-2.5 py-1 text-[10px] font-semibold text-success shadow-[inset_0_1px_0_rgb(255_255_255/0.5)] dark:shadow-none">
+                  <span className="relative flex size-1.5">
+                    <span className="absolute inline-flex size-full animate-pulse-soft rounded-full bg-success/60" />
+                    <span className="relative inline-flex size-1.5 rounded-full bg-success" />
+                  </span>
+                  Live
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 py-4">
+                {[
+                  {
+                    label: "New orders",
+                    value: "12",
+                    dot: "bg-primary",
+                    tone: "from-secondary/80",
+                  },
+                  { label: "To verify", value: "4", dot: "bg-accent", tone: "from-accent/[0.16]" },
+                  {
+                    label: "30-day sales",
+                    value: "284 500",
+                    dot: "bg-success",
+                    tone: "from-success/[0.12]",
+                  },
+                  {
+                    label: "Agent sales",
+                    value: "7",
+                    dot: "bg-brand-coral",
+                    tone: "from-brand-coral/[0.12]",
+                  },
+                ].map((metric) => (
+                  <div
+                    key={metric.label}
+                    className={`rounded-xl border border-border/50 bg-gradient-to-br ${metric.tone} to-card p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] dark:shadow-none`}
+                  >
+                    <p className="flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
+                      <span className={`size-1.5 rounded-full ${metric.dot}`} />
+                      {metric.label}
+                    </p>
+                    <p className="mt-1 text-lg font-bold tracking-tight text-foreground tabular-nums">
+                      {metric.value}
+                      {metric.label === "30-day sales" && (
+                        <span className="ml-1 text-[9px] font-semibold text-muted-foreground">
+                          FCFA
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-xl border border-border/60 bg-card/70 p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.8)] dark:shadow-none">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                    Last 30 days
+                  </p>
+                  <span className="text-[9px] font-semibold text-muted-foreground">May</span>
+                </div>
+                <div className="flex h-14 items-end gap-1.5">
+                  {[38, 52, 44, 68, 58, 82, 74, 96, 88, 100, 92, 100].map((height, index) => (
+                    <span
+                      key={index}
+                      className={`flex-1 rounded-t-[3px] ${
+                        index > 9
+                          ? "bg-[linear-gradient(180deg,#f1d07e,#d9a63a)]"
+                          : "bg-[linear-gradient(180deg,#2f6b4f,#173d32)] dark:bg-[linear-gradient(180deg,#6fc79b,#2f6b4f)]"
+                      } opacity-90`}
+                      style={{ height: `${height * 0.55}px` }}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="on-forest mt-4 flex items-center justify-between rounded-xl bg-[linear-gradient(120deg,#1d4a3e,#173d32_60%,#123329)] px-4 py-3 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_24px_-18px_rgb(16_47_40/0.9)] ring-1 ring-white/10">
+                <div>
+                  <p className="text-[10px] text-primary-foreground/60">Order KB-2401</p>
+                  <p className="text-sm font-semibold">Blue jeans × 2</p>
+                </div>
+                <span className="rounded-full bg-[linear-gradient(180deg,#f1d07e,#dcaa39)] px-2.5 py-1 text-[10px] font-bold text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.5)]">
+                  Verified
+                </span>
               </div>
             </div>
-          )}
+
+            <div className="absolute -bottom-6 -left-5 hidden items-center gap-2.5 rounded-2xl border border-white/70 bg-card/95 px-3.5 py-2.5 shadow-lifted backdrop-blur dark:border-white/10 sm:flex">
+              <span className="grid size-8 place-items-center rounded-full bg-success/12 text-success ring-1 ring-inset ring-success/15">
+                <Check className="size-4" aria-hidden="true" />
+              </span>
+              <span>
+                <span className="block text-[10px] text-muted-foreground">Payment verified</span>
+                <span className="block text-xs font-bold tabular-nums">18 500 FCFA</span>
+              </span>
+            </div>
+          </section>
+        </main>
+
+        <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 border-t border-border/70 px-5 py-6 text-[11px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <span>© {new Date().getFullYear()} KamerBiz</span>
+          <span>{t.footerTagline}</span>
+        </footer>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[280px] lg:block">{sidebar}</aside>
+
+      <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+        <DialogContent showClose={false} className="max-w-[300px] border-0 bg-primary p-0">
+          <DialogTitle className="sr-only">{t.menu}</DialogTitle>
+          <DialogDescription className="sr-only">{t.businesses}</DialogDescription>
+          {sidebar}
+        </DialogContent>
+      </Dialog>
+
+      <div className="lg:pl-[280px]">
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border/60 bg-background/75 px-4 py-3 shadow-[0_1px_0_rgb(255_255_255/0.6),0_10px_28px_-28px_rgb(23_61_50/0.8)] backdrop-blur-xl saturate-150 dark:shadow-none lg:hidden">
+          <Logo compact />
+          <div className="flex items-center gap-2">
+            <ThemeToggle label={t.themeToggle} />
+            {selected && (
+              <a
+                href={`/store/${selected.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="grid size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground"
+                aria-label={t.viewStore}
+              >
+                <Store className="size-4" aria-hidden="true" />
+              </a>
+            )}
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setMenuOpen(true)}
+              aria-label={t.menu}
+            >
+              <Menu className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-7 sm:py-9 lg:px-10">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+              <a href="/" className="font-semibold text-primary hover:underline">
+                KamerBiz
+              </a>
+              {selected && (
+                <>
+                  <span aria-hidden="true">/</span>
+                  <span className="truncate font-medium text-foreground/70">{selected.name}</span>
+                  <Badge variant="gold" className="ml-1">
+                    {roleLabel}
+                  </Badge>
+                </>
+              )}
+            </div>
+            {selected && activeSection !== "profile" && (
+              <Button variant="secondary" size="sm" onClick={() => navigate("profile")}>
+                <Settings2 className="size-3.5" aria-hidden="true" />
+                {t.profile}
+              </Button>
+            )}
+          </div>
+
           {error && (
-            <p className="notice error-notice" role="alert">
+            <div
+              role="alert"
+              className="mb-5 flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]"
+            >
               {error}
-            </p>
+            </div>
           )}
           {notice && (
-            <p className="notice success-notice" role="status">
+            <div
+              role="status"
+              className="mb-5 rounded-xl border border-success/25 bg-success/8 px-4 py-3 text-sm text-success shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]"
+            >
               {notice}
-            </p>
+            </div>
           )}
-        </section>
-      )}
 
-      <footer className="workspace-footer">
-        <span>© {new Date().getFullYear()} KamerBiz</span>
-        <span>Stronger businesses. A stronger Cameroon.</span>
-      </footer>
-    </main>
+          {loadingBusinesses ? (
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[0, 1, 2].map((item) => (
+                <div key={item} className="h-32 animate-pulse rounded-2xl bg-secondary/60" />
+              ))}
+              <p className="sr-only">{t.loading}</p>
+            </div>
+          ) : !selected ? (
+            <Card className="mx-auto max-w-xl px-8 py-14 text-center">
+              <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-accent/20 text-primary">
+                <Store className="size-6" aria-hidden="true" />
+              </div>
+              <h1 className="mt-5 text-2xl font-bold tracking-tight">{t.createTitle}</h1>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+                {t.empty}
+              </p>
+              <Button className="mt-6" onClick={() => setCreateOpen(true)}>
+                <Plus className="size-4" aria-hidden="true" />
+                {t.newBusiness}
+              </Button>
+            </Card>
+          ) : (
+            <>
+              {activeSection === "overview" && (
+                <DashboardPage
+                  key={selected.id}
+                  businessId={selected.id}
+                  language={language}
+                  onNavigate={setActiveSection}
+                />
+              )}
+              {activeSection === "payments" && (
+                <PaymentsPage
+                  key={selected.id}
+                  businessId={selected.id}
+                  language={language}
+                  role={selected.role}
+                />
+              )}
+              {activeSection === "orders" && (
+                <OrdersPage key={selected.id} businessId={selected.id} language={language} />
+              )}
+              {activeSection === "products" && (
+                <ProductPage
+                  key={selected.id}
+                  businessId={selected.id}
+                  role={selected.role}
+                  language={language}
+                />
+              )}
+              {activeSection === "profile" && (
+                <section className="animate-fade">
+                  <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <p className="eyebrow">{t.profile}</p>
+                      <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                        {selected.name}
+                      </h1>
+                      <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
+                        {t.profileHelp}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="gold">{roleLabel}</Badge>
+                      <a
+                        href={`/store/${selected.slug}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary underline decoration-accent decoration-2 underline-offset-4"
+                      >
+                        {t.viewStore}
+                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                      </a>
+                    </div>
+                  </header>
+
+                  <Card>
+                    <CardContent className="p-5 sm:p-7">
+                      <form onSubmit={saveProfile} className="space-y-6">
+                        <fieldset
+                          disabled={selected.role === "STAFF"}
+                          className="grid gap-5 sm:grid-cols-2"
+                        >
+                          <Label className="sm:col-span-2" htmlFor="profile-name">
+                            {t.businessName}
+                            <Input
+                              id="profile-name"
+                              required
+                              maxLength={255}
+                              value={profile.name}
+                              onChange={(event) => updateField("name", event.target.value)}
+                            />
+                          </Label>
+                          <Label htmlFor="profile-slug">
+                            {t.slug}
+                            <Input
+                              id="profile-slug"
+                              maxLength={100}
+                              value={profile.slug}
+                              onChange={(event) => updateField("slug", event.target.value)}
+                            />
+                          </Label>
+                          <Label htmlFor="profile-logo">
+                            {t.logo}
+                            <Input
+                              id="profile-logo"
+                              type="url"
+                              maxLength={1000}
+                              value={profile.logoUrl}
+                              onChange={(event) => updateField("logoUrl", event.target.value)}
+                            />
+                          </Label>
+                          <Label className="sm:col-span-2" htmlFor="profile-description">
+                            {t.description}
+                            <Textarea
+                              id="profile-description"
+                              rows={3}
+                              maxLength={2000}
+                              value={profile.description}
+                              onChange={(event) => updateField("description", event.target.value)}
+                            />
+                          </Label>
+                          <Label htmlFor="profile-phone">
+                            {t.phone}
+                            <Input
+                              id="profile-phone"
+                              maxLength={32}
+                              value={profile.phone}
+                              onChange={(event) => updateField("phone", event.target.value)}
+                            />
+                          </Label>
+                          <Label htmlFor="profile-whatsapp">
+                            {t.whatsapp}
+                            <Input
+                              id="profile-whatsapp"
+                              maxLength={32}
+                              value={profile.whatsapp}
+                              onChange={(event) => updateField("whatsapp", event.target.value)}
+                            />
+                          </Label>
+                          <Label className="sm:col-span-2" htmlFor="profile-email">
+                            {t.email}
+                            <Input
+                              id="profile-email"
+                              type="email"
+                              maxLength={320}
+                              value={profile.email}
+                              onChange={(event) => updateField("email", event.target.value)}
+                            />
+                          </Label>
+                          <Label className="sm:col-span-2" htmlFor="profile-address">
+                            {t.address}
+                            <Input
+                              id="profile-address"
+                              maxLength={500}
+                              value={profile.address}
+                              onChange={(event) => updateField("address", event.target.value)}
+                            />
+                          </Label>
+                          <Label htmlFor="profile-city">
+                            {t.city}
+                            <Input
+                              id="profile-city"
+                              maxLength={120}
+                              value={profile.city}
+                              onChange={(event) => updateField("city", event.target.value)}
+                            />
+                          </Label>
+                          <Label htmlFor="profile-region">
+                            {t.region}
+                            <Input
+                              id="profile-region"
+                              maxLength={120}
+                              value={profile.region}
+                              onChange={(event) => updateField("region", event.target.value)}
+                            />
+                          </Label>
+                          <Label className="sm:col-span-2" htmlFor="profile-country">
+                            {t.country}
+                            <Input
+                              id="profile-country"
+                              maxLength={80}
+                              value={profile.country}
+                              onChange={(event) => updateField("country", event.target.value)}
+                            />
+                          </Label>
+                        </fieldset>
+                        <div className="flex items-center justify-end border-t border-border/70 pt-5">
+                          <Button type="submit" disabled={busy || selected.role === "STAFF"}>
+                            {busy ? t.saving : t.save}
+                          </Button>
+                        </div>
+                      </form>
+                    </CardContent>
+                  </Card>
+                </section>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <div className="mb-2 grid size-11 place-items-center rounded-xl bg-accent/20 text-primary">
+              <ShoppingBag className="size-5" aria-hidden="true" />
+            </div>
+            <DialogTitle>{t.createTitle}</DialogTitle>
+            <DialogDescription>{t.createHelp}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={createBusiness} className="space-y-4">
+            <Label htmlFor="new-business-name">
+              {t.businessName}
+              <Input
+                id="new-business-name"
+                autoFocus
+                required
+                maxLength={255}
+                placeholder={t.businessPlaceholder}
+                value={newBusinessName}
+                onChange={(event) => setNewBusinessName(event.target.value)}
+              />
+            </Label>
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy ? t.saving : t.create}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

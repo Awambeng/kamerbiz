@@ -10,6 +10,49 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const jsxRuntimeUrl = pathToFileURL(require.resolve("react/jsx-runtime")).href;
 
+const passthrough = (Tag = "div") =>
+  function Stub({ children, ...props }) {
+    return React.createElement(
+      Tag,
+      {
+        ...(props.disabled !== undefined ? { disabled: props.disabled } : {}),
+        ...(props.href !== undefined ? { href: props.href } : {}),
+      },
+      children,
+    );
+  };
+
+const ui = {
+  Button: passthrough("button"),
+  Input: (props) =>
+    React.createElement("input", {
+      disabled: props.disabled,
+      placeholder: props.placeholder,
+      "aria-label": props["aria-label"],
+    }),
+  Textarea: passthrough("textarea"),
+  Label: passthrough("label"),
+  Badge: passthrough("span"),
+  Card: passthrough(),
+  CardContent: passthrough(),
+  CardHeader: passthrough(),
+  CardTitle: passthrough("h3"),
+  CardFooter: passthrough(),
+  CardDescription: passthrough("p"),
+  EmptyState: ({ title, description, action }) =>
+    React.createElement("div", null, title, description, action),
+  StatusBadge: ({ label }) => React.createElement("span", null, label),
+  Dialog: ({ open, children }) => (open ? React.createElement("div", null, children) : null),
+  DialogContent: passthrough(),
+  DialogHeader: passthrough(),
+  DialogFooter: passthrough(),
+  DialogTitle: passthrough("h2"),
+  DialogDescription: passthrough("p"),
+  Logo: () => React.createElement("span", null, "KamerBiz"),
+};
+
+const icons = new Proxy({}, { get: () => () => React.createElement("span") });
+
 async function loadComponent(path, mocks = {}) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
   const importsRemoved = source
@@ -27,16 +70,26 @@ async function loadComponent(path, mocks = {}) {
     )
     .replace(/import "\.\/products\.css";/, "")
     .replace(
-      /import \{[^}]+\} from "\.\/productImageMatching\.mjs";/,
+      /import \{[^;]+\} from "\.\/productImageMatching\.mjs";/,
       "const { matchProductImages } = globalThis.__componentMocks;",
     )
     .replace(
-      /import \{[\s\S]*?\} from "\.\/productImageUploadWorkflow\.mjs";/,
+      /import \{[^;]*?\} from "\.\/productImageUploadWorkflow\.mjs";/,
       "const { hasValidProductImageSelection, uploadAndAssignProductImages } = globalThis.__componentMocks;",
+    )
+    .replace(
+      /import \{([^;]*?)\} from "[^"]*components\/ui\/[^"]+";/g,
+      (_, names) => `const {${names}} = globalThis.__componentMocks.UI;`,
+    )
+    .replace(
+      /import \{([^;]*?)\} from "lucide-react";/g,
+      (_, names) => `const {${names}} = globalThis.__componentMocks.Icons;`,
     );
 
   globalThis.__componentMocks = {
     React,
+    UI: ui,
+    Icons: icons,
     useApi: mocks["../auth/api"]?.useApi,
     ProductImageUploader: mocks["./ProductImageUploader"]?.default,
     ...mocks["./productImageMatching.mjs"],

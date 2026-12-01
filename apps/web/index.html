@@ -3,12 +3,34 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#102a27" />
+    <meta name="theme-color" content="#173D32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta
       name="description"
-      content="KamerBiz helps Cameroonian businesses sell, manage and grow."
+      content="KamerBiz helps Cameroonian businesses sell, manage and grow. Simple tools for products, orders, payments and sales agents."
     />
-    <title>KamerBiz - Stronger businesses. A stronger Cameroon.</title>
+    <meta property="og:title" content="KamerBiz — Stronger businesses. A stronger Cameroon." />
+    <meta
+      property="og:description"
+      content="Simple tools to sell, manage and grow. Storefront, orders, payments and a growing sales-agent network."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:theme-color" content="#173D32" />
+    <title>KamerBiz — Stronger businesses. A stronger Cameroon.</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("kamerbiz-theme");
+          var dark = stored
+            ? stored === "dark"
+            : window.matchMedia("(prefers-color-scheme: dark)").matches;
+          if (dark) document.documentElement.classList.add("dark");
+          document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        } catch (error) {
+          // Storage or matchMedia can be unavailable; fall back to the light theme.
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

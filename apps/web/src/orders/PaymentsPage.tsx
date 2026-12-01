@@ -1,7 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import "./payment.css";
+import { useCallback, useEffect, useState } from "react";
+import { Check, Eye, ImageIcon, ReceiptText, ShieldCheck, Smartphone, X } from "lucide-react";
 import { useApi } from "../auth/api";
-import "./orders.css";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 type Props = { businessId: string; language: "en" | "fr"; role: "OWNER" | "MANAGER" | "STAFF" };
 type Method = {
@@ -107,7 +121,6 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -147,20 +160,6 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
     },
     [evidenceUrl],
   );
-
-  useEffect(() => {
-    if (!evidenceUrl) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setEvidenceUrl("");
-    };
-    closeButtonRef.current?.focus();
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      window.removeEventListener("keydown", closeOnEscape);
-      previousFocus?.focus();
-    };
-  }, [evidenceUrl]);
 
   function updateMethod(
     type: Method["type"],
@@ -241,150 +240,266 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
 
   const canReview = role !== "STAFF";
   return (
-    <section className="orders-page payments-page">
+    <section className="space-y-8">
       <header>
-        <div>
-          <p className="eyebrow">{t.title}</p>
-          <h2>{t.title}</h2>
-          <p>{t.intro}</p>
-        </div>
+        <p className="eyebrow">{t.title}</p>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
+        <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{t.intro}</p>
       </header>
+
       {error && (
-        <p className="orders-error" role="alert">
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive"
+        >
           {error}
         </p>
       )}
-      {notice && <p role="status">{notice}</p>}
-      <h3>{t.settings}</h3>
-      {!canReview && <p>{t.ownerOnly}</p>}
-      <div className="payment-method-grid">
-        {methods.map((method) => (
-          <article className="vendor-order" key={method.type}>
-            <h4>{method.type === "MTN_MOMO" ? t.mtn : t.orange}</h4>
-            <label>
-              {t.recipient}
-              <input
-                disabled={!canReview}
-                maxLength={160}
-                value={method.recipientName}
-                onChange={(event) => updateMethod(method.type, "recipientName", event.target.value)}
-              />
-            </label>
-            <label>
-              {t.number}
-              <input
-                disabled={!canReview}
-                maxLength={32}
-                value={method.paymentNumber}
-                onChange={(event) => updateMethod(method.type, "paymentNumber", event.target.value)}
-              />
-            </label>
-            <label className="payment-enabled">
-              <input
-                disabled={!canReview}
-                type="checkbox"
-                checked={method.enabled}
-                onChange={(event) => updateMethod(method.type, "enabled", event.target.checked)}
-              />
-              {t.enabled}
-            </label>
-            {canReview && (
-              <button
-                disabled={
-                  busy === method.type ||
-                  !method.recipientName.trim() ||
-                  !method.paymentNumber.trim()
-                }
-                onClick={() => void save(method)}
-              >
-                {t.save}
-              </button>
-            )}
-          </article>
-        ))}
-      </div>
-      <h3>{t.queue}</h3>
-      <p>{t.note}</p>
-      {loading ? (
-        <p className="orders-empty">{t.loading}</p>
-      ) : submissions.length === 0 ? (
-        <p className="orders-empty">{t.empty}</p>
-      ) : (
-        <div className="orders-list">
-          {submissions.map((item) => (
-            <article className="vendor-order" key={item.id}>
-              <div className="vendor-order-heading">
-                <strong>{item.orderReference}</strong>
-                <span className="order-status">
-                  {item.status === "VERIFIED"
-                    ? t.verified
-                    : item.status === "REJECTED"
-                      ? t.rejected
-                      : t.submitted}
-                </span>
-              </div>
-              <p>
-                {item.method === "MTN_MOMO" ? t.mtn : t.orange} · {item.recipientName} ·{" "}
-                {item.paymentNumber}
-              </p>
-              <p>
-                {t.amount}: <strong>{money(item.amount)}</strong> · {t.attempt}: {item.attempt}
-              </p>
-              {item.transactionReference && (
-                <p>
-                  {t.reference}: {item.transactionReference}
-                </p>
-              )}
-              <button disabled={busy === item.id} onClick={() => void showEvidence(item)}>
-                {t.evidence}
-              </button>
-              {canReview && item.status === "SUBMITTED" && (
-                <>
-                  <label>
-                    {t.reason}
-                    <textarea
-                      value={reason[item.id] ?? ""}
-                      onChange={(event) =>
-                        setReason((current) => ({ ...current, [item.id]: event.target.value }))
-                      }
-                      maxLength={500}
-                    />
-                  </label>
-                  <footer>
-                    <button
-                      disabled={busy === item.id}
-                      onClick={() => void review(item, "VERIFIED")}
-                    >
-                      {t.verify}
-                    </button>
-                    <button
-                      className="order-reject"
-                      disabled={busy === item.id || !(reason[item.id] ?? "").trim()}
-                      onClick={() => void review(item, "REJECTED")}
-                    >
-                      {t.reject}
-                    </button>
-                  </footer>
-                </>
-              )}
-              {item.rejectionReason && <p role="alert">{item.rejectionReason}</p>}
-            </article>
+      {notice && (
+        <p
+          role="status"
+          className="rounded-xl border border-success/25 bg-success/8 px-4 py-3 text-sm text-success"
+        >
+          {notice}
+        </p>
+      )}
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">{t.settings}</h2>
+          <Badge variant="outline">
+            <Smartphone className="size-3" aria-hidden="true" />
+            Mobile Money
+          </Badge>
+        </div>
+        {!canReview && (
+          <p className="rounded-xl border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
+            {t.ownerOnly}
+          </p>
+        )}
+        <div className="grid gap-4 md:grid-cols-2">
+          {methods.map((method) => (
+            <Card key={method.type}>
+              <CardHeader className="flex-row items-center justify-between gap-3 pb-2">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`grid size-9 place-items-center rounded-lg text-[10px] font-bold ${
+                      method.type === "MTN_MOMO"
+                        ? "bg-[linear-gradient(180deg,#fbe68a,#f6d34a)] text-[#6d5308] shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] ring-1 ring-inset ring-[#c9a51f]/30"
+                        : "bg-[linear-gradient(180deg,#ffa24d,#ff7900)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] ring-1 ring-inset ring-[#c25e00]/30"
+                    }`}
+                  >
+                    {method.type === "MTN_MOMO" ? "MTN" : "OM"}
+                  </span>
+                  <CardTitle className="text-sm">
+                    {method.type === "MTN_MOMO" ? t.mtn : t.orange}
+                  </CardTitle>
+                </div>
+                <Badge variant={method.enabled ? "success" : "muted"}>
+                  {method.enabled ? "ON" : "OFF"}
+                </Badge>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <Label>
+                  {t.recipient}
+                  <Input
+                    disabled={!canReview}
+                    maxLength={160}
+                    value={method.recipientName}
+                    onChange={(event) =>
+                      updateMethod(method.type, "recipientName", event.target.value)
+                    }
+                  />
+                </Label>
+                <Label>
+                  {t.number}
+                  <Input
+                    disabled={!canReview}
+                    maxLength={32}
+                    inputMode="tel"
+                    value={method.paymentNumber}
+                    onChange={(event) =>
+                      updateMethod(method.type, "paymentNumber", event.target.value)
+                    }
+                  />
+                </Label>
+                <label className="flex items-center gap-2.5 text-xs font-medium normal-case tracking-normal text-foreground">
+                  <input
+                    disabled={!canReview}
+                    type="checkbox"
+                    checked={method.enabled}
+                    onChange={(event) => updateMethod(method.type, "enabled", event.target.checked)}
+                    className="size-4 rounded border-input accent-primary"
+                  />
+                  {t.enabled}
+                </label>
+                {canReview && (
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    disabled={
+                      busy === method.type ||
+                      !method.recipientName.trim() ||
+                      !method.paymentNumber.trim()
+                    }
+                    onClick={() => void save(method)}
+                  >
+                    {t.save}
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
           ))}
         </div>
-      )}
-      {evidenceUrl && (
-        <div
-          className="payment-evidence-preview"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t.evidence}
-        >
-          <button ref={closeButtonRef} aria-label={t.close} onClick={() => setEvidenceUrl("")}>
-            ×
-          </button>
-          <img src={evidenceUrl} alt={t.evidenceDescription} />
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <ReceiptText className="size-4 text-muted-foreground" aria-hidden="true" />
+            {t.queue}
+          </h2>
+          <p className="flex max-w-lg items-start gap-2 rounded-xl bg-accent/10 px-3 py-2 text-[11px] leading-relaxed text-gold-ink">
+            <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            {t.note}
+          </p>
         </div>
-      )}
+
+        {loading ? (
+          <div className="space-y-3">
+            {[0, 1].map((item) => (
+              <div key={item} className="h-36 animate-pulse rounded-2xl bg-secondary/60" />
+            ))}
+            <p className="sr-only">{t.loading}</p>
+          </div>
+        ) : submissions.length === 0 ? (
+          <EmptyState
+            icon={<ReceiptText className="size-5" aria-hidden="true" />}
+            title={t.empty}
+          />
+        ) : (
+          <div className="space-y-3">
+            {submissions.map((item) => (
+              <Card key={item.id} className="transition-shadow duration-300 hover:shadow-lifted">
+                <CardContent className="space-y-3 p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-mono text-xs font-semibold tracking-wide">
+                        {item.orderReference}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {item.method === "MTN_MOMO" ? t.mtn : t.orange} · {item.recipientName} ·{" "}
+                        {item.paymentNumber}
+                      </p>
+                    </div>
+                    <StatusBadge
+                      value={item.status}
+                      label={
+                        item.status === "VERIFIED"
+                          ? t.verified
+                          : item.status === "REJECTED"
+                            ? t.rejected
+                            : t.submitted
+                      }
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
+                    <span className="text-muted-foreground">
+                      {t.amount}: <strong className="text-foreground">{money(item.amount)}</strong>
+                    </span>
+                    <span className="text-muted-foreground">
+                      {t.attempt}: <strong className="text-foreground">{item.attempt}</strong>
+                    </span>
+                    {item.transactionReference && (
+                      <span className="text-muted-foreground">
+                        {t.reference}:{" "}
+                        <strong className="text-foreground">{item.transactionReference}</strong>
+                      </span>
+                    )}
+                  </div>
+
+                  {item.rejectionReason && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {item.rejectionReason}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy === item.id}
+                      onClick={() => void showEvidence(item)}
+                    >
+                      <Eye className="size-3.5" aria-hidden="true" />
+                      {t.evidence}
+                    </Button>
+                  </div>
+
+                  {canReview && item.status === "SUBMITTED" && (
+                    <div className="space-y-3 border-t border-border/70 pt-3">
+                      <Label>
+                        {t.reason}
+                        <Textarea
+                          rows={2}
+                          value={reason[item.id] ?? ""}
+                          onChange={(event) =>
+                            setReason((current) => ({
+                              ...current,
+                              [item.id]: event.target.value,
+                            }))
+                          }
+                          maxLength={500}
+                        />
+                      </Label>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          disabled={busy === item.id}
+                          onClick={() => void review(item, "VERIFIED")}
+                        >
+                          <Check className="size-3.5" aria-hidden="true" />
+                          {t.verify}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:bg-destructive/8 hover:text-destructive"
+                          disabled={busy === item.id || !(reason[item.id] ?? "").trim()}
+                          onClick={() => void review(item, "REJECTED")}
+                        >
+                          <X className="size-3.5" aria-hidden="true" />
+                          {t.reject}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <Dialog open={Boolean(evidenceUrl)} onOpenChange={(open) => !open && setEvidenceUrl("")}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ImageIcon className="size-4" aria-hidden="true" />
+              {t.evidence}
+            </DialogTitle>
+            <DialogDescription>{t.evidenceDescription}</DialogDescription>
+          </DialogHeader>
+          {evidenceUrl && (
+            <img
+              src={evidenceUrl}
+              alt={t.evidenceDescription}
+              className="max-h-[70vh] w-full rounded-xl border border-border/70 bg-secondary/30 object-contain shadow-card"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

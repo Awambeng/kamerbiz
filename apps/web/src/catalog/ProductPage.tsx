@@ -1,7 +1,32 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  Archive,
+  ArchiveRestore,
+  Download,
+  FileSpreadsheet,
+  ImagePlus,
+  Package,
+  Pencil,
+  Plus,
+  Search,
+  Upload,
+} from "lucide-react";
 import { useApi } from "../auth/api";
 import ProductImageUploader from "./ProductImageUploader";
-import "./products.css";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 type Product = {
   id: string;
@@ -206,6 +231,15 @@ export default function ProductPage({ businessId, role, language }: Props) {
     setFormOpen(true);
   }
 
+  function closeForm() {
+    if (pendingImageUrl) void deleteUploadedImage(pendingImageUrl);
+    setPendingImageUrl(null);
+    setOriginalImageUrl(null);
+    setDraft(empty);
+    setEditing(null);
+    setFormOpen(false);
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
@@ -391,16 +425,15 @@ export default function ProductPage({ businessId, role, language }: Props) {
   }
 
   return (
-    <section className="products-page">
-      <div className="products-heading">
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">KAMERBIZ CATALOG</p>
-          <h2>{t.title}</h2>
-          <p>{t.intro}</p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
+          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">{t.intro}</p>
         </div>
         {canEdit && (
-          <button
-            className="primary-button"
+          <Button
             disabled={busy || formOpen}
             onClick={() => {
               setDraft(empty);
@@ -410,59 +443,107 @@ export default function ProductPage({ businessId, role, language }: Props) {
               setFormOpen(true);
             }}
           >
-            ＋ {t.add}
-          </button>
+            <Plus className="size-4" aria-hidden="true" />
+            {t.add}
+          </Button>
         )}
-      </div>
+      </header>
 
-      <div className="products-toolbar">
-        <input
-          placeholder={t.search}
-          aria-label={t.search}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <div className="product-tabs">
-          <button className={!archived ? "active" : ""} onClick={() => setArchived(false)}>
-            {t.active}
-          </button>
-          <button className={archived ? "active" : ""} onClick={() => setArchived(true)}>
-            {t.archived}
-          </button>
+      {!canEdit && (
+        <div className="rounded-xl border border-border bg-secondary/50 px-4 py-3 text-sm text-muted-foreground">
+          {t.permission}
         </div>
-        {canEdit && (
-          <button className="subtle-button" onClick={downloadTemplate}>
-            ↓ {t.template}
-          </button>
-        )}
-      </div>
+      )}
 
-      {!canEdit && <p className="product-hint">{t.permission}</p>}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative flex-1">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            className="pl-10"
+            placeholder={t.search}
+            aria-label={t.search}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-border bg-card p-1">
+            <button
+              type="button"
+              onClick={() => setArchived(false)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                !archived
+                  ? "on-forest bg-[linear-gradient(180deg,#204f42,#173d32)] text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_4px_10px_-8px_rgb(16_47_40/0.8)]"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {t.active}
+            </button>
+            <button
+              type="button"
+              onClick={() => setArchived(true)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                archived
+                  ? "on-forest bg-[linear-gradient(180deg,#204f42,#173d32)] text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_4px_10px_-8px_rgb(16_47_40/0.8)]"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {t.archived}
+            </button>
+          </div>
+          {canEdit && (
+            <Button variant="outline" size="sm" onClick={downloadTemplate}>
+              <Download className="size-3.5" aria-hidden="true" />
+              {t.template}
+            </Button>
+          )}
+        </div>
+      </div>
 
       {canEdit && (
-        <div className="product-import">
-          <div>
-            <strong>{t.importTitle}</strong>
-            <p>{t.importHelp}</p>
-          </div>
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(event) => {
-              setImportFile(event.target.files?.[0] ?? null);
-              setImportKey(crypto.randomUUID());
-              setImportResult(null);
-              setImportPreview(null);
-            }}
-          />
-          <button
-            className="subtle-button"
-            disabled={!importFile || busy}
-            onClick={() => void previewCsv()}
-          >
-            {busy ? "..." : t.importAction}
-          </button>
-        </div>
+        <Card>
+          <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
+            <div className="flex flex-1 items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-b from-secondary/80 to-card text-primary shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] ring-1 ring-inset ring-border/60 dark:shadow-none">
+                <FileSpreadsheet className="size-4" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold">{t.importTitle}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                  {t.importHelp}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/30">
+                <Upload className="size-3.5" aria-hidden="true" />
+                <span className="max-w-40 truncate">{importFile?.name ?? "CSV"}</span>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="sr-only"
+                  onChange={(event) => {
+                    setImportFile(event.target.files?.[0] ?? null);
+                    setImportKey(crypto.randomUUID());
+                    setImportResult(null);
+                    setImportPreview(null);
+                  }}
+                />
+              </label>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!importFile || busy}
+                onClick={() => void previewCsv()}
+              >
+                {busy ? "…" : t.importAction}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {canEdit && (
@@ -475,192 +556,263 @@ export default function ProductPage({ businessId, role, language }: Props) {
       )}
 
       {importPreview && (
-        <div className="product-import-result">
-          <strong>{t.previewReady}</strong>
-          <p>
-            {importPreview.validRows} {t.validRows}, {importPreview.rejectedRows} {t.rejectedRows}
-          </p>
-          {importPreview.errors.map((item, index) => (
-            <p key={index}>{item}</p>
-          ))}
-          {importPreview.errors.length > 0 && (
-            <button className="subtle-button" onClick={downloadImportErrors}>
-              {t.downloadErrors}
-            </button>
-          )}
-          <button
-            className="primary-button"
-            disabled={busy || importPreview.validRows === 0}
-            onClick={() => void importCsv()}
-          >
-            {t.confirmImport}
-          </button>
-        </div>
+        <Card>
+          <CardContent className="space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold">{t.previewReady}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {importPreview.validRows} {t.validRows}, {importPreview.rejectedRows}{" "}
+                  {t.rejectedRows}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {importPreview.errors.length > 0 && (
+                  <Button variant="outline" size="sm" onClick={downloadImportErrors}>
+                    <Download className="size-3.5" aria-hidden="true" />
+                    {t.downloadErrors}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  disabled={busy || importPreview.validRows === 0}
+                  onClick={() => void importCsv()}
+                >
+                  {t.confirmImport}
+                </Button>
+              </div>
+            </div>
+            {importPreview.errors.length > 0 && (
+              <ul className="space-y-1 rounded-xl bg-destructive/6 p-3 text-xs text-destructive">
+                {importPreview.errors.map((item, index) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {importResult && (
-        <div className="product-import-result">
-          <strong>
+        <div className="rounded-xl border border-success/25 bg-success/8 px-4 py-3 text-sm text-success">
+          <strong className="font-semibold">
             {importResult.createdCount} {t.created}, {importResult.skippedCount} {t.skipped}
           </strong>
           {importResult.errors.map((item, index) => (
-            <p key={index}>{item}</p>
+            <p key={index} className="mt-1 text-xs">
+              {item}
+            </p>
           ))}
         </div>
       )}
 
       {error && (
-        <p className="product-error" role="alert">
+        <p
+          className="rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive"
+          role="alert"
+        >
           {error}
         </p>
       )}
 
-      {formOpen && canEdit && (
-        <form className="product-form" onSubmit={save}>
-          <div className="product-form-heading">
-            <h3>{editing ? t.edit : t.add}</h3>
-            <button
-              type="button"
-              className="subtle-button"
-              disabled={busy}
-              onClick={() => {
-                if (pendingImageUrl) void deleteUploadedImage(pendingImageUrl);
-                setPendingImageUrl(null);
-                setOriginalImageUrl(null);
-                setDraft(empty);
-                setEditing(null);
-                setFormOpen(false);
-              }}
-            >
-              {t.cancel}
-            </button>
-          </div>
-          <label>
-            {t.name}
-            <input
-              required
-              maxLength={255}
-              value={draft.name}
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            />
-          </label>
-          <label>
-            {t.code}
-            <input
-              maxLength={64}
-              disabled={Boolean(editing)}
-              value={draft.productCode}
-              onChange={(event) => setDraft({ ...draft, productCode: event.target.value })}
-            />
-            {!editing && <small>{t.codeHelp}</small>}
-          </label>
-          <label>
-            {t.category}
-            <input
-              maxLength={120}
-              value={draft.category}
-              onChange={(event) => setDraft({ ...draft, category: event.target.value })}
-            />
-          </label>
-          <label>
-            {t.price}
-            <input
-              required
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={draft.price}
-              onChange={(event) => setDraft({ ...draft, price: event.target.value })}
-            />
-          </label>
-          <label>
-            {t.stock}
-            <input
-              required
-              type="number"
-              min="0"
-              step="1"
-              value={draft.stockQuantity}
-              onChange={(event) => setDraft({ ...draft, stockQuantity: event.target.value })}
-            />
-          </label>
-          <label className="product-wide">
-            {t.description}
-            <textarea
-              rows={3}
-              value={draft.description}
-              onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-            />
-          </label>
-          <label className="product-wide">
-            {t.image}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void uploadSingleImage(file);
-              }}
-            />
-            {draft.imageUrl && <small>{t.photoUploaded}</small>}
-          </label>
-          <div className="product-form-actions">
-            <button className="primary-button" disabled={busy}>
-              {busy ? "..." : t.save}
-            </button>
-          </div>
-        </form>
-      )}
-
       {loading ? (
-        <p className="product-empty">...</p>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((item) => (
+            <div key={item} className="h-72 animate-pulse rounded-2xl bg-secondary/60" />
+          ))}
+        </div>
       ) : visible.length === 0 ? (
-        <p className="product-empty">{t.empty}</p>
+        <EmptyState
+          icon={<Package className="size-5" aria-hidden="true" />}
+          title={t.empty}
+          action={
+            canEdit ? (
+              <Button variant="secondary" size="sm" onClick={() => setFormOpen(true)}>
+                <Plus className="size-3.5" aria-hidden="true" />
+                {t.add}
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <div className="product-grid">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((product) => (
-            <article className="product-card" key={product.id}>
-              <div className="product-image">
+            <Card key={product.id} className="group card-interactive overflow-hidden">
+              <div className="relative aspect-[4/3] overflow-hidden bg-secondary/60">
                 {product.imageUrl ? (
-                  <img src={product.imageUrl} alt="" />
+                  <img
+                    src={product.imageUrl}
+                    alt={product.name}
+                    className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
                 ) : (
-                  product.name.slice(0, 1).toUpperCase()
+                  <div className="grid size-full place-items-center text-3xl font-extrabold text-primary/25">
+                    {product.name.slice(0, 1).toUpperCase()}
+                  </div>
                 )}
+                <Badge
+                  variant={product.stockQuantity ? "success" : "destructive"}
+                  className="absolute right-3 top-3 shadow-sm"
+                >
+                  {product.stockQuantity ? t.inStock : t.out}
+                </Badge>
               </div>
-              <div className="product-card-body">
-                <div className="product-card-top">
-                  <span className="product-code">{product.productCode}</span>
-                  <span className={product.stockQuantity ? "stock-pill" : "stock-pill empty"}>
-                    {product.stockQuantity ? t.inStock : t.out}
+              <CardContent className="space-y-3 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                    {product.productCode}
                   </span>
-                </div>
-                <h3>{product.name}</h3>
-                <p className="product-category">{product.category ?? " "}</p>
-                <div className="product-card-bottom">
-                  <strong>
-                    {product.price.toLocaleString(language === "fr" ? "fr-FR" : "en-US")} FCFA
-                  </strong>
-                  <span>
+                  <span className="text-[11px] text-muted-foreground">
                     {product.stockQuantity} {t.units}
                   </span>
                 </div>
+                <div>
+                  <h3 className="truncate text-sm font-semibold">{product.name}</h3>
+                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                    {product.category ?? "—"}
+                  </p>
+                </div>
+                <p className="text-base font-bold tracking-[-0.02em] tabular-nums">
+                  {product.price.toLocaleString(language === "fr" ? "fr-FR" : "en-US")} FCFA
+                </p>
                 {canEdit && (
-                  <div className="product-card-actions">
-                    <button onClick={() => edit(product)}>{t.edit}</button>
-                    <button onClick={() => void toggleArchive(product)}>
+                  <div className="flex gap-2 border-t border-border/70 pt-3">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => edit(product)}
+                    >
+                      <Pencil className="size-3.5" aria-hidden="true" />
+                      {t.edit}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => void toggleArchive(product)}
+                    >
+                      {product.archived ? (
+                        <ArchiveRestore className="size-3.5" aria-hidden="true" />
+                      ) : (
+                        <Archive className="size-3.5" aria-hidden="true" />
+                      )}
                       {product.archived ? t.restore : t.archive}
-                    </button>
+                    </Button>
                   </div>
                 )}
-              </div>
-            </article>
+              </CardContent>
+            </Card>
           ))}
         </div>
       )}
 
-      <p className="product-count">
+      <p className="text-xs text-muted-foreground">
         {visible.length} {language === "fr" ? "produits" : "products"}
       </p>
+
+      <Dialog
+        open={formOpen && canEdit}
+        onOpenChange={(open) => {
+          if (!open) closeForm();
+        }}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editing ? t.edit : t.add}</DialogTitle>
+            <DialogDescription>{t.intro}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+            <Label className="sm:col-span-2">
+              {t.name}
+              <Input
+                required
+                maxLength={255}
+                value={draft.name}
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+              />
+            </Label>
+            <Label>
+              {t.code}
+              <Input
+                maxLength={64}
+                disabled={Boolean(editing)}
+                value={draft.productCode}
+                onChange={(event) => setDraft({ ...draft, productCode: event.target.value })}
+              />
+              {!editing && (
+                <small className="text-[10px] font-normal normal-case tracking-normal text-muted-foreground">
+                  {t.codeHelp}
+                </small>
+              )}
+            </Label>
+            <Label>
+              {t.category}
+              <Input
+                maxLength={120}
+                value={draft.category}
+                onChange={(event) => setDraft({ ...draft, category: event.target.value })}
+              />
+            </Label>
+            <Label>
+              {t.price}
+              <Input
+                required
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={draft.price}
+                onChange={(event) => setDraft({ ...draft, price: event.target.value })}
+              />
+            </Label>
+            <Label>
+              {t.stock}
+              <Input
+                required
+                type="number"
+                min="0"
+                step="1"
+                value={draft.stockQuantity}
+                onChange={(event) => setDraft({ ...draft, stockQuantity: event.target.value })}
+              />
+            </Label>
+            <Label className="sm:col-span-2">
+              {t.description}
+              <Textarea
+                rows={3}
+                value={draft.description}
+                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+              />
+            </Label>
+            <div className="sm:col-span-2">
+              <Label>
+                {t.image}
+                <span className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-input bg-card/60 px-3.5 py-3 text-xs font-medium normal-case tracking-normal text-muted-foreground transition-colors hover:border-primary/40">
+                  <ImagePlus className="size-4" aria-hidden="true" />
+                  {draft.imageUrl ? t.photoUploaded : t.image}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) void uploadSingleImage(file);
+                    }}
+                  />
+                </span>
+              </Label>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-border/70 pt-4 sm:col-span-2">
+              <Button type="button" variant="ghost" disabled={busy} onClick={closeForm}>
+                {t.cancel}
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "…" : t.save}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

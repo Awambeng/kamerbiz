@@ -1,6 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  ArrowUpRight,
+  ClipboardList,
+  Clock3,
+  CreditCard,
+  PackageSearch,
+  RefreshCw,
+  TrendingUp,
+} from "lucide-react";
 import { useApi } from "../auth/api";
-import "./dashboard.css";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 type Order = {
   id: string;
@@ -198,164 +212,244 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
 
   if (loading) {
     return (
-      <section className="overviewPage">
-        <p className="overviewStatus">{t.loading}</p>
+      <section className="space-y-4">
+        <div className="h-9 w-64 animate-pulse rounded-lg bg-secondary/70" />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((item) => (
+            <div key={item} className="h-32 animate-pulse rounded-2xl bg-secondary/60" />
+          ))}
+        </div>
+        <p className="sr-only">{t.loading}</p>
       </section>
     );
   }
 
   if (hasError) {
     return (
-      <section className="overviewPage">
-        <div className="overviewError" role="alert">
-          <p>{t.error}</p>
-          <button className="primary-button" onClick={() => void load()}>
+      <Card className="mx-auto max-w-lg p-8 text-center">
+        <div role="alert" className="flex flex-col items-center gap-3">
+          <div className="grid size-12 place-items-center rounded-2xl bg-destructive/10 text-destructive">
+            <AlertTriangle className="size-5" aria-hidden="true" />
+          </div>
+          <p className="text-sm text-muted-foreground">{t.error}</p>
+          <Button onClick={() => void load()}>
+            <RefreshCw className="size-4" aria-hidden="true" />
             {t.retry}
-          </button>
+          </Button>
         </div>
-      </section>
+      </Card>
     );
   }
 
+  const metrics = [
+    {
+      label: t.newOrders,
+      value: orders.filter((order) => order.status === "NEW").length,
+      icon: ClipboardList,
+      tone: "bg-secondary text-primary",
+      action: () => onNavigate("orders"),
+      actionLabel: t.viewOrders,
+    },
+    {
+      label: t.activeOrders,
+      value: orders.filter((order) => order.status === "ACCEPTED").length,
+      icon: Clock3,
+      tone: "bg-primary/8 text-primary",
+      action: () => onNavigate("orders"),
+      actionLabel: t.viewOrders,
+    },
+    {
+      label: t.pendingPayments,
+      value: payments.filter((payment) => payment.status === "SUBMITTED").length,
+      icon: CreditCard,
+      tone: "bg-accent/20 text-gold-ink",
+      action: () => onNavigate("payments"),
+      actionLabel: t.viewPayments,
+    },
+    {
+      label: t.inventoryAlerts,
+      value: lowStockProducts.length + outOfStockProducts.length,
+      icon: PackageSearch,
+      tone: "bg-brand-coral/12 text-coral-ink",
+      action: () => onNavigate("products"),
+      actionLabel: t.viewProducts,
+    },
+  ];
+
   return (
-    <section className="overviewPage">
-      <header className="overviewHeading">
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">KAMERBIZ OVERVIEW</p>
-          <h2>{t.title}</h2>
-          <p>{t.intro}</p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
+          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">{t.intro}</p>
         </div>
-        <button className="overviewRefresh" onClick={() => void load()}>
+        <Button variant="outline" size="sm" onClick={() => void load()}>
+          <RefreshCw className="size-3.5" aria-hidden="true" />
           {t.refresh}
-        </button>
+        </Button>
       </header>
 
-      <div className="overviewMetrics">
-        <article className="overviewMetric">
-          <span className="metricIcon orderIcon" aria-hidden="true">
-            ↗
-          </span>
-          <span className="metricLabel">{t.newOrders}</span>
-          <strong>{orders.filter((order) => order.status === "NEW").length}</strong>
-          <button onClick={() => onNavigate("orders")}>
-            {t.viewOrders} <span aria-hidden="true">→</span>
-          </button>
-        </article>
-        <article className="overviewMetric">
-          <span className="metricIcon activeIcon" aria-hidden="true">
-            ◷
-          </span>
-          <span className="metricLabel">{t.activeOrders}</span>
-          <strong>{orders.filter((order) => order.status === "ACCEPTED").length}</strong>
-          <button onClick={() => onNavigate("orders")}>
-            {t.viewOrders} <span aria-hidden="true">→</span>
-          </button>
-        </article>
-        <article className="overviewMetric">
-          <span className="metricIcon paymentIcon" aria-hidden="true">
-            ◈
-          </span>
-          <span className="metricLabel">{t.pendingPayments}</span>
-          <strong>{payments.filter((payment) => payment.status === "SUBMITTED").length}</strong>
-          <button onClick={() => onNavigate("payments")}>
-            {t.viewPayments} <span aria-hidden="true">→</span>
-          </button>
-        </article>
-        <article className="overviewMetric">
-          <span className="metricIcon inventoryIcon" aria-hidden="true">
-            ▦
-          </span>
-          <span className="metricLabel">{t.inventoryAlerts}</span>
-          <strong>{lowStockProducts.length + outOfStockProducts.length}</strong>
-          <button onClick={() => onNavigate("products")}>
-            {t.viewProducts} <span aria-hidden="true">→</span>
-          </button>
-        </article>
-        <article className="overviewMetric salesMetric">
-          <span className="metricIcon salesIcon" aria-hidden="true">
-            FCFA
-          </span>
-          <span className="metricLabel">{t.verifiedSales}</span>
-          <strong>{money(sales)}</strong>
-          <small>{t.last30Days}</small>
-        </article>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {metrics.map((metric) => {
+          const Icon = metric.icon;
+          return (
+            <Card key={metric.label} className="group card-interactive overflow-hidden">
+              <div className="pointer-events-none absolute inset-x-5 top-0 h-px hairline-gold opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <span
+                    className={`grid size-10 place-items-center rounded-xl shadow-[inset_0_1px_0_rgb(255_255_255/0.45)] ring-1 ring-inset ring-black/[0.04] dark:shadow-none ${metric.tone}`}
+                  >
+                    <Icon className="size-4.5" aria-hidden="true" />
+                  </span>
+                  <ArrowUpRight
+                    className="size-4 text-muted-foreground/40 transition-colors group-hover:text-primary"
+                    aria-hidden="true"
+                  />
+                </div>
+                <p className="mt-4 text-xs font-medium text-muted-foreground">{metric.label}</p>
+                <strong className="mt-1 block text-3xl font-extrabold tracking-[-0.03em] tabular-nums">
+                  {metric.value}
+                </strong>
+                <button
+                  type="button"
+                  onClick={metric.action}
+                  className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                >
+                  {metric.actionLabel}
+                  <ArrowRight className="size-3" aria-hidden="true" />
+                </button>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
-      <div className="overviewColumns">
-        <section className="overviewPanel">
-          <div className="overviewPanelHeading">
-            <div>
-              <h3>{t.recentOrders}</h3>
+      <Card className="on-forest relative overflow-hidden border-white/10 bg-[radial-gradient(120%_140%_at_100%_0%,#2f6b4f_0%,#173d32_45%,#102f28_100%)] text-primary-foreground">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-64 rounded-full bg-accent/20 blur-3xl" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-gold opacity-70" />
+        <CardContent className="relative flex flex-wrap items-end justify-between gap-6 p-6">
+          <div>
+            <div className="flex items-center gap-2 text-primary-foreground/60">
+              <TrendingUp className="size-4" aria-hidden="true" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em]">
+                {t.verifiedSales}
+              </span>
             </div>
-            <button onClick={() => onNavigate("orders")}>{t.viewOrders} →</button>
+            <strong className="mt-3 block text-3xl font-extrabold tracking-[-0.03em] tabular-nums sm:text-4xl">
+              {money(sales)}
+            </strong>
+            <p className="mt-1 text-xs text-primary-foreground/55">
+              {t.last30Days}
+              {periodOrders.length === 0 ? ` · ${t.noSales}` : ""}
+            </p>
           </div>
-          {recentOrders.length === 0 ? (
-            <p className="overviewEmpty">{t.noOrders}</p>
-          ) : (
-            <div className="recentOrderList">
-              {recentOrders.map((order) => (
-                <article className="recentOrder" key={order.id}>
-                  <div>
-                    <strong>{order.reference}</strong>
-                    <small>{dateLabel(order.createdAt, language)}</small>
-                  </div>
-                  <div className="recentOrderMeta">
-                    <strong>{money(order.total)}</strong>
-                    <small>
-                      {t.payment}: {statusLabel(order.paymentStatus, language)}
-                    </small>
-                    <small>
-                      {t.fulfilment}: {statusLabel(order.fulfilmentStatus, language)}
-                    </small>
-                  </div>
-                  <span className={`orderState state${order.status.toLowerCase()}`}>
-                    {statusLabel(order.status, language)}
-                  </span>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+          <p className="max-w-xs text-[11px] leading-relaxed text-primary-foreground/50">
+            {t.salesBasis}
+          </p>
+        </CardContent>
+      </Card>
 
-        <section className="overviewPanel">
-          <div className="overviewPanelHeading">
+      <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
+        <Card>
+          <CardHeader className="flex-row items-center justify-between gap-3">
+            <CardTitle>{t.recentOrders}</CardTitle>
+            <Button variant="ghost" size="sm" onClick={() => onNavigate("orders")}>
+              {t.viewOrders}
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Button>
+          </CardHeader>
+          <CardContent className="px-0 pb-0">
+            {recentOrders.length === 0 ? (
+              <EmptyState
+                className="mx-5 mb-5 border-0 bg-transparent py-10"
+                icon={<ClipboardList className="size-5" aria-hidden="true" />}
+                title={t.noOrders}
+              />
+            ) : (
+              <ul className="divide-y divide-border/70">
+                {recentOrders.map((order) => (
+                  <li
+                    key={order.id}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-secondary/25 sm:px-6"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{order.reference}</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {dateLabel(order.createdAt, language)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-semibold">{money(order.total)}</p>
+                      <p className="mt-0.5 text-[10px] text-muted-foreground">
+                        {t.payment}: {statusLabel(order.paymentStatus, language)} · {t.fulfilment}:{" "}
+                        {statusLabel(order.fulfilmentStatus, language)}
+                      </p>
+                    </div>
+                    <StatusBadge value={order.status} label={statusLabel(order.status, language)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-row items-center justify-between gap-3">
             <div>
-              <h3>{t.inventoryAttention}</h3>
-              <p>
+              <CardTitle>{t.inventoryAttention}</CardTitle>
+              <p className="mt-1 text-[11px] text-muted-foreground">
                 {t.lowStock} · {t.lowStockHint} / {t.outOfStock}
               </p>
             </div>
-            <button onClick={() => onNavigate("products")}>{t.viewProducts} →</button>
-          </div>
-          {attentionProducts.length === 0 ? (
-            <p className="overviewEmpty">{t.noInventory}</p>
-          ) : (
-            <div className="inventoryList">
-              {attentionProducts.map((product) => (
-                <article className="inventoryItem" key={product.id}>
-                  <span
-                    className={product.stockQuantity === 0 ? "inventoryDot empty" : "inventoryDot"}
-                  />
-                  <strong>{product.name}</strong>
-                  <span className="inventoryQuantity">
-                    {product.stockQuantity} {t.stockLeft}
-                  </span>
-                  <span
-                    className={
-                      product.stockQuantity === 0 ? "inventoryLabel empty" : "inventoryLabel"
-                    }
-                  >
-                    {product.stockQuantity === 0 ? t.outOfStock : t.lowStock}
-                  </span>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+            <Button variant="ghost" size="sm" onClick={() => onNavigate("products")}>
+              {t.viewProducts}
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Button>
+          </CardHeader>
+          <CardContent className="px-0 pb-0">
+            {attentionProducts.length === 0 ? (
+              <EmptyState
+                className="mx-5 mb-5 border-0 bg-transparent py-10"
+                icon={<PackageSearch className="size-5" aria-hidden="true" />}
+                title={t.noInventory}
+              />
+            ) : (
+              <ul className="divide-y divide-border/70">
+                {attentionProducts.map((product) => {
+                  const empty = product.stockQuantity === 0;
+                  return (
+                    <li key={product.id} className="flex items-center gap-3 px-5 py-3.5 sm:px-6">
+                      <span
+                        className={`size-2 shrink-0 rounded-full ${
+                          empty ? "bg-destructive" : "bg-warning"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                        {product.name}
+                      </span>
+                      <span className="text-[11px] tabular-nums text-muted-foreground">
+                        {product.stockQuantity} {t.stockLeft}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          empty
+                            ? "bg-destructive/10 text-destructive"
+                            : "bg-warning/12 text-warning"
+                        }`}
+                      >
+                        {empty ? t.outOfStock : t.lowStock}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
-      <p className="overviewFootnote">
-        {t.salesBasis} {periodOrders.length === 0 ? t.noSales : ""}
-      </p>
     </section>
   );
 }

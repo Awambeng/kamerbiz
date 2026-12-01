@@ -8,20 +8,20 @@ This document records the selected technical direction for the first KamerBiz re
 
 KamerBiz uses a **modular monolith** for the backend and a separate web frontend. This keeps development and operations simple while preserving domain boundaries.
 
-| Area             | Selected technology                                                  | Purpose                                          |
-| ---------------- | -------------------------------------------------------------------- | ------------------------------------------------ |
-| Web interface    | React, TypeScript and Vite                                           | Responsive, mobile-first user experience         |
-| Styling          | CSS foundation; Tailwind can be introduced with a dedicated UI issue | Consistent and maintainable UI                   |
-| Backend          | Java 21 and Spring Boot                                              | Business rules and API                           |
-| Database         | PostgreSQL                                                           | Business, catalogue, order and financial records |
-| Database changes | Flyway                                                               | Versioned schema migrations                      |
-| Login and access | Keycloak, OIDC and Spring Security                                   | Authentication and API authorization             |
-| File storage     | S3-compatible object storage (future integration)                    | Product images and private payment evidence      |
-| API description  | OpenAPI (planned)                                                    | Document frontend/backend contract               |
-| Tests            | JUnit; Testcontainers planned for integration coverage               | Verify business rules and database behaviour     |
-| Build and checks | Maven, npm, Docker Compose and GitHub Actions                        | Repeatable development and CI                    |
+| Area             | Selected technology                                     | Purpose                                          |
+| ---------------- | ------------------------------------------------------- | ------------------------------------------------ |
+| Web interface    | React, TypeScript and Vite                              | Responsive, mobile-first user experience         |
+| Styling and UI   | Tailwind CSS v4, shadcn/ui conventions and brand tokens | Consistent, branded and accessible UI            |
+| Backend          | Java 21 and Spring Boot                                 | Business rules and API                           |
+| Database         | PostgreSQL                                              | Business, catalogue, order and financial records |
+| Database changes | Flyway                                                  | Versioned schema migrations                      |
+| Login and access | Keycloak, OIDC and Spring Security                      | Authentication and API authorization             |
+| File storage     | S3-compatible object storage (future integration)       | Product images and private payment evidence      |
+| API description  | OpenAPI (planned)                                       | Document frontend/backend contract               |
+| Tests            | JUnit; Testcontainers planned for integration coverage  | Verify business rules and database behaviour     |
+| Build and checks | Maven, npm, Docker Compose and GitHub Actions           | Repeatable development and CI                    |
 
-See [ADR-0001](../06-decisions/ADR-0001-modular-monolith.md), [ADR-0002](../06-decisions/ADR-0002-application-stack.md), and [ADR 0003](../06-decisions/ADR-0003-identity-provider.md).
+See [ADR-0001](../06-decisions/ADR-0001-modular-monolith.md), [ADR-0002](../06-decisions/ADR-0002-application-stack.md), and [ADR 0003](../06-decisions/ADR-0003-identity-provider.md). Interface implementation follows the [design system](../03-brand/design-system.md) and [ADR-0004](../06-decisions/ADR-0004-ui-system.md).
 
 ## Repository layout
 

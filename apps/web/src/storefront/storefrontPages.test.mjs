@@ -11,6 +11,48 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const jsxRuntimeUrl = pathToFileURL(require.resolve("react/jsx-runtime")).href;
 let moduleSequence = 0;
 
+const passthrough = (Tag = "div") =>
+  function Stub({ children, ...props }) {
+    return React.createElement(
+      Tag,
+      {
+        ...(props.disabled !== undefined ? { disabled: props.disabled } : {}),
+        ...(props.href !== undefined ? { href: props.href } : {}),
+      },
+      children,
+    );
+  };
+
+const ui = {
+  Button: passthrough("button"),
+  Input: (props) =>
+    React.createElement("input", {
+      disabled: props.disabled,
+      placeholder: props.placeholder,
+      "aria-label": props["aria-label"],
+    }),
+  Textarea: passthrough("textarea"),
+  Label: passthrough("label"),
+  Badge: passthrough("span"),
+  Card: passthrough(),
+  CardContent: passthrough(),
+  CardHeader: passthrough(),
+  CardTitle: passthrough("h3"),
+  CardDescription: passthrough("p"),
+  EmptyState: ({ title, description, action }) =>
+    React.createElement("div", null, title, description, action),
+  StatusBadge: ({ label }) => React.createElement("span", null, label),
+  Dialog: ({ open, children }) => (open ? React.createElement("div", null, children) : null),
+  DialogContent: passthrough(),
+  DialogHeader: passthrough(),
+  DialogFooter: passthrough(),
+  DialogTitle: passthrough("h2"),
+  DialogDescription: passthrough("p"),
+};
+
+const icons = new Proxy({}, { get: () => () => React.createElement("span") });
+const BrandLogo = () => React.createElement("span", null, "KamerBiz");
+
 const orderStatusLabel = (language, value) => {
   const labels = {
     en: {
@@ -88,10 +130,30 @@ async function loadPage(path, stateValues = []) {
     .replace(/import "\.\/orders\.css";/, "")
     .replace(/import "\.\/storefront\.css";/, "")
     .replace(/import "\.\.\/orders\/payment\.css";/, "")
-    .replace(/import "\.\/payment\.css";/, "");
+    .replace(/import "\.\/payment\.css";/, "")
+    .replace(
+      /import \{([^;]*?)\} from "[^"]*components\/ui\/[^"]+";/g,
+      (_, names) => `const {${names}} = globalThis.__pageMocks.UI;`,
+    )
+    .replace(
+      /import \{ ThemeToggle \} from "[^"]*components\/theme-toggle";/,
+      "const { ThemeToggle } = globalThis.__pageMocks;",
+    )
+    .replace(
+      /import \{ Logo \} from "[^"]*components\/brand\/logo";/,
+      "const { Logo } = globalThis.__pageMocks;",
+    )
+    .replace(
+      /import \{([^;]*?)\} from "lucide-react";/g,
+      (_, names) => `const {${names}} = globalThis.__pageMocks.Icons;`,
+    );
 
   globalThis.__pageMocks = {
     React: mockReact(stateValues),
+    UI: ui,
+    Icons: icons,
+    Logo: BrandLogo,
+    ThemeToggle: () => React.createElement("button", { type: "button", "aria-label": "Theme" }),
     useApi: () => async () => ({ ok: true, json: async () => [] }),
     orderStatusLabel,
     nextFulfilmentStatuses,
