@@ -476,7 +476,7 @@ export default function ProductPage({ businessId, role, language }: Props) {
               onClick={() => setArchived(false)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                 !archived
-                  ? "on-forest bg-[linear-gradient(180deg,#204f42,#173d32)] text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_4px_10px_-8px_rgb(16_47_40/0.8)]"
+                  ? "on-forest bg-[linear-gradient(180deg,#2a5b45,#24523d)] text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_4px_10px_-8px_rgb(16_47_40/0.8)]"
                   : "text-muted-foreground"
               }`}
             >
@@ -487,7 +487,7 @@ export default function ProductPage({ businessId, role, language }: Props) {
               onClick={() => setArchived(true)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                 archived
-                  ? "on-forest bg-[linear-gradient(180deg,#204f42,#173d32)] text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_4px_10px_-8px_rgb(16_47_40/0.8)]"
+                  ? "on-forest bg-[linear-gradient(180deg,#2a5b45,#24523d)] text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_4px_10px_-8px_rgb(16_47_40/0.8)]"
                   : "text-muted-foreground"
               }`}
             >

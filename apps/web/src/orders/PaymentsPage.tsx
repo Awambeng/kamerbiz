@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Eye, ImageIcon, ReceiptText, ShieldCheck, Smartphone, X } from "lucide-react";
+import {
+  Check,
+  Eye,
+  ImageIcon,
+  ReceiptText,
+  Save,
+  ShieldCheck,
+  Smartphone,
+  X,
+} from "lucide-react";
 import { useApi } from "../auth/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +24,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { PaymentMark } from "@/components/ui/payment-method";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 type Props = { businessId: string; language: "en" | "fr"; role: "OWNER" | "MANAGER" | "STAFF" };
@@ -42,24 +52,31 @@ type Submission = {
 
 const words = {
   en: {
+    eyebrow: "Mobile Money",
     title: "Payments",
-    intro: "Configure how customers pay you and verify transfers before accepting orders.",
-    settings: "Payment instructions",
+    intro:
+      "Add the Mobile Money numbers your customers pay into. Turn a method on to show it at checkout.",
+    settings: "Payment methods",
     mtn: "MTN Mobile Money",
     orange: "Orange Money",
     recipient: "Recipient name",
     number: "Payment number",
-    enabled: "Enabled for checkout",
+    recipientPlaceholder: "e.g. Maison Ndé",
+    numberPlaceholder: "e.g. 6XX XX XX XX",
+    enabled: "Accept payments with this method",
+    settingsHint:
+      "Customers see these numbers at checkout and on their tracking page. You confirm every transfer yourself.",
     save: "Save method",
-    queue: "Payment submissions",
-    empty: "No payment submissions yet.",
+    savingMethod: "Saving...",
+    queue: "Payment proofs",
+    empty: "No payments to review yet.",
     loading: "Loading payments...",
-    verify: "Verify payment",
+    verify: "Confirm payment",
     reject: "Reject payment",
     reason: "Explain why this payment is rejected",
-    evidence: "View evidence",
+    evidence: "View receipt",
     close: "Close evidence preview",
-    evidenceDescription: "Customer submitted payment screenshot",
+    evidenceDescription: "Payment receipt uploaded by the customer",
     saved: "Payment method saved.",
     failed: "Could not complete this action.",
     verified: "Verified",
@@ -68,30 +85,36 @@ const words = {
     reference: "Transaction reference",
     amount: "Amount",
     attempt: "Attempt",
-    note: "Check the incoming transfer in your own Mobile Money account. A screenshot alone is not proof of payment.",
+    note: "Confirm the transfer in your own Mobile Money account first. A receipt on its own is not proof of payment.",
     ownerOnly:
       "Only business owners and managers can change payment instructions or review payments.",
   },
   fr: {
+    eyebrow: "Mobile Money",
     title: "Paiements",
     intro:
-      "Configurez les moyens de paiement et vérifiez les transferts avant d'accepter les commandes.",
-    settings: "Instructions de paiement",
+      "Ajoutez les numéros Mobile Money que vos clients utilisent. Activez un moyen pour l'afficher au paiement.",
+    settings: "Moyens de paiement",
     mtn: "MTN Mobile Money",
     orange: "Orange Money",
     recipient: "Nom du bénéficiaire",
     number: "Numéro de paiement",
-    enabled: "Activé pour le paiement",
+    recipientPlaceholder: "ex. Maison Ndé",
+    numberPlaceholder: "ex. 6XX XX XX XX",
+    enabled: "Accepter les paiements avec ce moyen",
+    settingsHint:
+      "Les clients voient ces numéros au paiement et sur leur page de suivi. C'est vous qui vérifiez chaque transfert.",
     save: "Enregistrer",
+    savingMethod: "Enregistrement...",
     queue: "Preuves de paiement",
-    empty: "Aucune preuve de paiement pour le moment.",
+    empty: "Aucun paiement à vérifier pour le moment.",
     loading: "Chargement des paiements...",
     verify: "Vérifier le paiement",
     reject: "Refuser le paiement",
     reason: "Expliquez le motif du refus",
-    evidence: "Voir la preuve",
+    evidence: "Voir le reçu",
     close: "Fermer l’aperçu de la preuve",
-    evidenceDescription: "Capture d’écran du paiement envoyée par le client",
+    evidenceDescription: "Reçu de paiement envoyé par le client",
     saved: "Moyen de paiement enregistré.",
     failed: "Impossible de terminer cette action.",
     verified: "Vérifié",
@@ -100,12 +123,12 @@ const words = {
     reference: "Référence de transaction",
     amount: "Montant",
     attempt: "Tentative",
-    note: "Vérifiez le transfert dans votre propre compte Mobile Money. Une capture d'écran seule ne prouve pas le paiement.",
+    note: "Vérifiez d'abord le transfert dans votre propre compte Mobile Money. Un reçu seul ne prouve pas le paiement.",
     ownerOnly:
       "Seuls les propriétaires et gestionnaires peuvent modifier les instructions ou vérifier les paiements.",
   },
 } as const;
-const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value) + " FCFA";
+const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
 export default function PaymentsPage({ businessId, language, role }: Props) {
   const api = useApi();
@@ -242,7 +265,7 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
   return (
     <section className="space-y-8">
       <header>
-        <p className="eyebrow">{t.title}</p>
+        <p className="eyebrow">{t.eyebrow}</p>
         <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{t.intro}</p>
       </header>
@@ -264,10 +287,15 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
         </p>
       )}
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">{t.settings}</h2>
-          <Badge variant="outline">
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div>
+            <h2 className="text-base font-semibold">{t.settings}</h2>
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
+              {t.settingsHint}
+            </p>
+          </div>
+          <Badge variant="outline" className="shrink-0">
             <Smartphone className="size-3" aria-hidden="true" />
             Mobile Money
           </Badge>
@@ -277,79 +305,96 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
             {t.ownerOnly}
           </p>
         )}
-        <div className="grid gap-4 md:grid-cols-2">
-          {methods.map((method) => (
-            <Card key={method.type}>
-              <CardHeader className="flex-row items-center justify-between gap-3 pb-2">
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className={`grid size-9 place-items-center rounded-lg text-[10px] font-bold ${
-                      method.type === "MTN_MOMO"
-                        ? "bg-[linear-gradient(180deg,#fbe68a,#f6d34a)] text-[#6d5308] shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] ring-1 ring-inset ring-[#c9a51f]/30"
-                        : "bg-[linear-gradient(180deg,#ffa24d,#ff7900)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] ring-1 ring-inset ring-[#c25e00]/30"
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          {methods.map((method) => {
+            const isMtn = method.type === "MTN_MOMO";
+            const name = isMtn ? t.mtn : t.orange;
+            const fieldId = isMtn ? "mtn" : "orange";
+            const saving = busy === method.type;
+            return (
+              <Card key={method.type} className="overflow-hidden shadow-card">
+                <div
+                  className={`flex items-center justify-between gap-3 border-b border-border/50 px-4 py-3.5 ${
+                    isMtn
+                      ? "bg-[linear-gradient(100deg,rgba(255,203,5,0.04),rgba(255,203,5,0.34))] dark:bg-[linear-gradient(100deg,rgba(255,203,5,0.06),rgba(255,203,5,0.2))]"
+                      : "bg-[linear-gradient(100deg,rgba(255,121,0,0.03),rgba(255,121,0,0.2))] dark:bg-[linear-gradient(100deg,rgba(255,121,0,0.05),rgba(255,121,0,0.18))]"
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <PaymentMark type={method.type} className="h-10 w-14 rounded-lg" />
+                    <CardTitle className="truncate text-[0.95rem]">{name}</CardTitle>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={method.enabled}
+                    aria-label={`${t.enabled}: ${name}`}
+                    disabled={!canReview}
+                    onClick={() => updateMethod(method.type, "enabled", !method.enabled)}
+                    className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+                      method.enabled
+                        ? "bg-primary"
+                        : "bg-input shadow-[inset_0_1px_2px_rgb(23_61_50/0.18)]"
                     }`}
                   >
-                    {method.type === "MTN_MOMO" ? "MTN" : "OM"}
-                  </span>
-                  <CardTitle className="text-sm">
-                    {method.type === "MTN_MOMO" ? t.mtn : t.orange}
-                  </CardTitle>
+                    <span
+                      className={`absolute top-0.5 left-0.5 size-6 rounded-full shadow-[0_1px_2px_rgb(23_61_50/0.3)] transition-transform duration-200 ease-out-expo ${
+                        method.enabled
+                          ? "translate-x-5 bg-primary-foreground"
+                          : "translate-x-0 bg-card"
+                      }`}
+                    />
+                  </button>
                 </div>
-                <Badge variant={method.enabled ? "success" : "muted"}>
-                  {method.enabled ? "ON" : "OFF"}
-                </Badge>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <Label>
-                  {t.recipient}
-                  <Input
-                    disabled={!canReview}
-                    maxLength={160}
-                    value={method.recipientName}
-                    onChange={(event) =>
-                      updateMethod(method.type, "recipientName", event.target.value)
-                    }
-                  />
-                </Label>
-                <Label>
-                  {t.number}
-                  <Input
-                    disabled={!canReview}
-                    maxLength={32}
-                    inputMode="tel"
-                    value={method.paymentNumber}
-                    onChange={(event) =>
-                      updateMethod(method.type, "paymentNumber", event.target.value)
-                    }
-                  />
-                </Label>
-                <label className="flex items-center gap-2.5 text-xs font-medium normal-case tracking-normal text-foreground">
-                  <input
-                    disabled={!canReview}
-                    type="checkbox"
-                    checked={method.enabled}
-                    onChange={(event) => updateMethod(method.type, "enabled", event.target.checked)}
-                    className="size-4 rounded border-input accent-primary"
-                  />
-                  {t.enabled}
-                </label>
-                {canReview && (
-                  <Button
-                    size="sm"
-                    className="w-full"
-                    disabled={
-                      busy === method.type ||
-                      !method.recipientName.trim() ||
-                      !method.paymentNumber.trim()
-                    }
-                    onClick={() => void save(method)}
-                  >
-                    {t.save}
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+                <CardContent className="space-y-4 px-4 pb-4 pt-4 sm:px-4">
+                  <label htmlFor={`${fieldId}-recipient`} className="block space-y-1.5">
+                    <span className="text-xs font-semibold text-foreground">{t.recipient}</span>
+                    <Input
+                      id={`${fieldId}-recipient`}
+                      className="h-11 rounded-lg"
+                      disabled={!canReview}
+                      maxLength={160}
+                      placeholder={t.recipientPlaceholder}
+                      value={method.recipientName}
+                      onChange={(event) =>
+                        updateMethod(method.type, "recipientName", event.target.value)
+                      }
+                    />
+                  </label>
+                  <label htmlFor={`${fieldId}-number`} className="block space-y-1.5">
+                    <span className="text-xs font-semibold text-foreground">{t.number}</span>
+                    <Input
+                      id={`${fieldId}-number`}
+                      className="h-11 rounded-lg font-mono tracking-wide"
+                      disabled={!canReview}
+                      maxLength={32}
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder={t.numberPlaceholder}
+                      value={method.paymentNumber}
+                      onChange={(event) =>
+                        updateMethod(method.type, "paymentNumber", event.target.value)
+                      }
+                    />
+                  </label>
+                  {canReview && (
+                    <Button
+                      className="w-full rounded-lg"
+                      disabled={
+                        saving ||
+                        !method.recipientName.trim() ||
+                        !method.paymentNumber.trim()
+                      }
+                      onClick={() => void save(method)}
+                    >
+                      <Save className="size-4" aria-hidden="true" />
+                      {saving ? t.savingMethod : t.save}
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       </section>
 
@@ -359,7 +404,7 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
             <ReceiptText className="size-4 text-muted-foreground" aria-hidden="true" />
             {t.queue}
           </h2>
-          <p className="flex max-w-lg items-start gap-2 rounded-xl bg-accent/10 px-3 py-2 text-[11px] leading-relaxed text-gold-ink">
+          <p className="flex max-w-lg items-start gap-2 rounded-xl bg-accent/10 px-3 py-2 text-[11px] leading-relaxed text-accent-ink">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             {t.note}
           </p>
@@ -387,9 +432,12 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
                       <p className="font-mono text-xs font-semibold tracking-wide">
                         {item.orderReference}
                       </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+                        <PaymentMark type={item.method} className="h-6 w-8" />
                         {item.method === "MTN_MOMO" ? t.mtn : t.orange} · {item.recipientName} ·{" "}
-                        {item.paymentNumber}
+                        <span className="font-mono font-semibold text-foreground">
+                          {item.paymentNumber}
+                        </span>
                       </p>
                     </div>
                     <StatusBadge

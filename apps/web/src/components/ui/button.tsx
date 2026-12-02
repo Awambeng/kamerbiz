@@ -9,8 +9,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-[linear-gradient(180deg,#204f42_0%,#173d32_58%,#123329_100%)] text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(16_47_40/0.3),0_10px_22px_-14px_rgb(16_47_40/0.65)] hover:brightness-[1.07] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_2px_4px_rgb(16_47_40/0.26),0_16px_30px_-16px_rgb(16_47_40/0.7)] active:translate-y-px active:brightness-100 dark:bg-[linear-gradient(180deg,#a2e0c4_0%,#86cbaa_58%,#6cb894_100%)] dark:text-primary-foreground dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.4),0_10px_22px_-14px_rgb(0_0_0/0.7)] dark:hover:brightness-105",
-        gold: "bg-[linear-gradient(180deg,#f3d27f_0%,#e5b94f_52%,#d7a437_100%)] text-accent-foreground shadow-gold hover:brightness-[1.04] active:translate-y-px active:brightness-100",
+          "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_2px_rgb(26_63_48/0.28),0_10px_22px_-16px_rgb(26_63_48/0.55)] hover:bg-[#1d4635] active:translate-y-px dark:bg-[#8fc3a6] dark:text-primary-foreground dark:hover:bg-[#9ecfb3]",
+        accent:
+          "bg-accent text-accent-foreground shadow-accent hover:brightness-[0.94] active:translate-y-px dark:hover:brightness-110",
         secondary:
           "bg-secondary text-secondary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_2px_rgb(23_61_50/0.05)] ring-1 ring-inset ring-primary/[0.06] hover:bg-secondary/80 dark:shadow-none",
         outline:

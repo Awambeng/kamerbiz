@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Check,
-  ClipboardCopy,
   CreditCard,
   Package,
   ShieldCheck,
@@ -13,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaymentMark, PaymentMethodCard } from "@/components/ui/payment-method";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -41,23 +41,23 @@ const words = {
     verified: "Payment verified",
     rejected: "Payment rejected",
     reason: "Reason",
-    instructions: "Pay the amount below directly to the vendor.",
+    instructions: "Send this amount to the store on Mobile Money, then upload the receipt.",
     amount: "Amount to pay",
-    reference: "Transaction reference (optional)",
-    evidence: "Payment screenshot",
-    submit: "Submit payment evidence",
+    reference: "Transaction ID (optional)",
+    evidence: "Payment receipt",
+    submit: "Send proof of payment",
     sending: "Submitting...",
-    noMethods: "The vendor has not configured a payment method yet. Contact the store.",
-    upload: "Choose a JPG, PNG or WebP image, maximum 5 MB.",
+    noMethods: "The store has not added a Mobile Money number yet. Contact them directly.",
+    upload: "JPG, PNG or WebP · up to 5 MB.",
+    chooseReceipt: "Choose an image",
     failed: "Could not submit payment evidence. Please try again.",
-    method: "Payment method",
+    method: "Paid with",
     copy: "Copy number",
-    note: "Only submit evidence after making the transfer. The vendor verifies payment in their own account.",
+    note: "Send the money first. The store checks its own Mobile Money account before confirming your payment.",
     attempts: "Submission attempts",
     loading: "Loading payment details...",
     tracking: "ORDER TRACKING",
-    help: "The vendor will update your order progress here.",
-    copied: "Number copied.",
+    help: "This page updates as the store processes your order.",
     invalid: "This tracking link is invalid or unavailable.",
     themeToggle: "Switch between light and dark mode",
   },
@@ -70,34 +70,28 @@ const words = {
     verified: "Paiement vérifié",
     rejected: "Paiement refusé",
     reason: "Motif",
-    instructions: "Payez le montant ci-dessous directement au vendeur.",
+    instructions: "Envoyez ce montant à la boutique par Mobile Money, puis téléversez le reçu.",
     amount: "Montant à payer",
-    reference: "Référence de transaction (facultatif)",
-    evidence: "Capture du paiement",
+    reference: "Identifiant de transaction (facultatif)",
+    evidence: "Reçu de paiement",
     submit: "Envoyer la preuve de paiement",
     sending: "Envoi...",
-    noMethods: "Le vendeur n'a pas encore configuré de moyen de paiement. Contactez la boutique.",
-    upload: "Choisissez une image JPG, PNG ou WebP, maximum 5 Mo.",
+    noMethods: "La boutique n'a pas encore ajouté de numéro Mobile Money. Contactez-la directement.",
+    upload: "JPG, PNG ou WebP · 5 Mo maximum.",
+    chooseReceipt: "Choisir une image",
     failed: "Impossible d'envoyer la preuve. Veuillez réessayer.",
-    method: "Moyen de paiement",
+    method: "Payé avec",
     copy: "Copier le numéro",
-    note: "Envoyez la preuve uniquement après le transfert. Le vendeur vérifie le paiement dans son propre compte.",
+    note: "Envoyez l'argent d'abord. La boutique vérifie son propre compte Mobile Money avant de confirmer le paiement.",
     attempts: "Tentatives de soumission",
     loading: "Chargement des informations de paiement...",
     tracking: "SUIVI DE COMMANDE",
-    help: "Le vendeur mettra à jour le suivi au fur et à mesure.",
-    copied: "Numéro copié.",
+    help: "Cette page se met à jour au fil du traitement de votre commande.",
     invalid: "Lien de suivi invalide ou expiré.",
     themeToggle: "Passer en mode clair ou sombre",
   },
 } as const;
-const money = (amount: number) => new Intl.NumberFormat("fr-CM").format(amount) + " FCFA";
-
-function paymentLabel(type: string) {
-  if (type === "MTN_MOMO") return "MTN Mobile Money";
-  if (type === "ORANGE_MONEY") return "Orange Money";
-  return type;
-}
+const money = (amount: number) => new Intl.NumberFormat("fr-CM").format(amount).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
 export default function OrderTrackingPage() {
   const token = window.location.pathname.split("/").filter(Boolean)[1] ?? "";
@@ -111,7 +105,6 @@ export default function OrderTrackingPage() {
   const [evidence, setEvidence] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
 
   async function refreshPayment() {
     const [statusResponse, methodsResponse] = await Promise.all([
@@ -241,15 +234,17 @@ export default function OrderTrackingPage() {
                     {data.reference}
                   </h1>
                 </div>
-                <Badge variant="gold">
-                  <ShieldCheck className="size-3" aria-hidden="true" />
-                  {t.attempts}: {payment.attempts}
-                </Badge>
+                {payment.attempts > 0 && (
+                  <Badge variant="accent">
+                    <ShieldCheck className="size-3" aria-hidden="true" />
+                    {t.attempts}: {payment.attempts}
+                  </Badge>
+                )}
               </div>
 
               <CardContent className="p-5 sm:p-6">
                 <ol className="grid gap-3 sm:grid-cols-3">
-                  {steps.map((step, index) => {
+                  {steps.map((step) => {
                     const Icon = step.icon;
                     return (
                       <li
@@ -263,18 +258,6 @@ export default function OrderTrackingPage() {
                           {step.label}
                         </div>
                         <p className="mt-2 text-sm font-semibold leading-snug">{step.value}</p>
-                        <span className="mt-2 block h-1 w-full overflow-hidden rounded-full bg-secondary">
-                          <span
-                            className={`block h-full rounded-full ${
-                              index === 0
-                                ? "bg-[linear-gradient(90deg,#173d32,#2f6b4f)]"
-                                : payment.status === "VERIFIED"
-                                  ? "bg-[linear-gradient(90deg,#2f6b4f,#4f9a72)]"
-                                  : "bg-[linear-gradient(90deg,#d8a73a,#f1d07e)]"
-                            }`}
-                            style={{ width: `${(index + 1) * 33}%` }}
-                          />
-                        </span>
                       </li>
                     );
                   })}
@@ -293,76 +276,61 @@ export default function OrderTrackingPage() {
             </Card>
 
             {payment.status !== "VERIFIED" && data.status === "NEW" && (
-              <Card>
-                <CardContent className="space-y-4 p-5 sm:p-6">
-                  <div>
-                    <h2 className="text-base font-semibold">{t.instructions}</h2>
-                    <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                      <span className="text-xs text-muted-foreground">{t.amount}:</span>
-                      <strong className="text-2xl font-extrabold tracking-[-0.03em] tabular-nums">
+              <Card className="overflow-hidden">
+                <div className="on-forest relative overflow-hidden bg-[linear-gradient(140deg,#2a5b45_0%,#24523d_55%,#1a3f30_100%)] px-5 py-5 text-primary-foreground sm:px-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary-foreground/65">
+                        {t.amount}
+                      </p>
+                      <p className="mt-1 font-display text-4xl font-semibold tabular-nums">
                         {money(payment.amount)}
-                      </strong>
+                      </p>
                     </div>
+                    {methods.length > 0 && (
+                      <span className="flex shrink-0 gap-1.5">
+                        {methods.slice(0, 2).map((methodItem) => (
+                          <PaymentMark key={methodItem.id} type={methodItem.type} />
+                        ))}
+                      </span>
+                    )}
                   </div>
+                  <p className="mt-3 border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-primary-foreground/70">
+                    {t.instructions}
+                  </p>
+                </div>
 
+                <CardContent className="space-y-4 p-5 sm:p-6">
                   {methods.length === 0 ? (
-                    <p className="rounded-xl bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
+                    <p className="rounded-xl border border-border/70 bg-secondary/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
                       {t.noMethods}
                     </p>
                   ) : (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {methods.map((methodItem) => (
-                        <div
-                          key={methodItem.id}
-                          className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-background/50 p-3"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold">{paymentLabel(methodItem.type)}</p>
-                            <p className="truncate text-[11px] text-muted-foreground">
-                              {methodItem.recipientName}
-                            </p>
-                            <code className="mt-1 block font-mono text-xs font-semibold">
-                              {methodItem.paymentNumber}
-                            </code>
-                          </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            type="button"
-                            onClick={() => {
-                              void navigator.clipboard?.writeText(methodItem.paymentNumber);
-                              setCopied(true);
-                            }}
-                          >
-                            <ClipboardCopy className="size-3.5" aria-hidden="true" />
-                            {t.copy}
-                          </Button>
-                        </div>
-                      ))}
+                    <div className="space-y-2">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                        {t.method}
+                      </p>
+                      <div role="group" aria-label={t.method} className="grid gap-2 sm:grid-cols-2">
+                        {methods.map((methodItem) => (
+                          <PaymentMethodCard
+                            key={methodItem.id}
+                            type={methodItem.type}
+                            recipientName={methodItem.recipientName}
+                            paymentNumber={methodItem.paymentNumber}
+                            selected={methodId === methodItem.id}
+                            onSelect={
+                              payment.status === "SUBMITTED"
+                                ? undefined
+                                : () => setMethodId(methodItem.id)
+                            }
+                          />
+                        ))}
+                      </div>
                     </div>
                   )}
-                  {copied && <p className="text-[11px] text-success">{t.copied}</p>}
 
                   {payment.status !== "SUBMITTED" && methods.length > 0 && (
-                    <form
-                      onSubmit={submit}
-                      className="space-y-4 rounded-xl border border-border/70 bg-secondary/20 p-4"
-                    >
-                      <Label>
-                        {t.method}
-                        <select
-                          required
-                          value={methodId}
-                          onChange={(event) => setMethodId(event.target.value)}
-                          className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 focus-visible:outline-none"
-                        >
-                          {methods.map((methodItem) => (
-                            <option value={methodItem.id} key={methodItem.id}>
-                              {paymentLabel(methodItem.type)} · {methodItem.paymentNumber}
-                            </option>
-                          ))}
-                        </select>
-                      </Label>
+                    <form onSubmit={submit} className="space-y-4 border-t border-border/70 pt-4">
                       <Label>
                         {t.reference}
                         <Input
@@ -371,11 +339,31 @@ export default function OrderTrackingPage() {
                           onChange={(event) => setReference(event.target.value)}
                         />
                       </Label>
-                      <Label>
-                        {t.evidence}
-                        <span className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-input bg-card/60 px-3.5 py-3 text-xs font-medium normal-case tracking-normal text-muted-foreground transition-colors hover:border-primary/40">
-                          <Upload className="size-4" aria-hidden="true" />
-                          {evidence?.name ?? t.evidence}
+
+                      <div>
+                        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                          {t.evidence}
+                        </p>
+                        <label
+                          className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-dashed px-4 py-5 text-center transition-colors ${
+                            evidence
+                              ? "border-success/40 bg-success/[0.06]"
+                              : "border-input bg-secondary/30 hover:border-primary/35 hover:bg-secondary/50"
+                          }`}
+                        >
+                          <span
+                            className={`grid size-9 place-items-center rounded-full ${
+                              evidence
+                                ? "bg-success/12 text-success"
+                                : "bg-card text-muted-foreground ring-1 ring-inset ring-border/70"
+                            }`}
+                          >
+                            <Upload className="size-4" aria-hidden="true" />
+                          </span>
+                          <span className="max-w-full truncate text-xs font-semibold">
+                            {evidence?.name ?? t.chooseReceipt}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">{t.upload}</span>
                           <input
                             required
                             type="file"
@@ -383,16 +371,16 @@ export default function OrderTrackingPage() {
                             className="sr-only"
                             onChange={(event) => setEvidence(event.target.files?.[0] ?? null)}
                           />
-                        </span>
-                      </Label>
-                      <small className="block text-[11px] text-muted-foreground">{t.upload}</small>
+                        </label>
+                      </div>
+
                       <p className="text-[11px] leading-relaxed text-muted-foreground">{t.note}</p>
                       {error && (
                         <p role="alert" className="text-xs text-destructive">
                           {error}
                         </p>
                       )}
-                      <Button className="w-full" disabled={busy || !evidence}>
+                      <Button className="w-full rounded-full" disabled={busy || !evidence || !methodId}>
                         {busy ? t.sending : t.submit}
                         <Check className="size-4" aria-hidden="true" />
                       </Button>

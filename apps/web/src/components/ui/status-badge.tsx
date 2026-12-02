@@ -7,13 +7,13 @@ const neutralStates = ["NEW", "UNPAID", "NOT_ARRANGED", "DRAFT", "ARCHIVED"];
 
 export function statusTone(
   value: string,
-): "success" | "warning" | "destructive" | "muted" | "gold" {
+): "success" | "warning" | "destructive" | "muted" | "accent" {
   const state = value.toUpperCase();
   if (successStates.includes(state)) return "success";
   if (warningStates.includes(state)) return "warning";
   if (dangerStates.includes(state)) return "destructive";
   if (neutralStates.includes(state)) return "muted";
-  return "gold";
+  return "accent";
 }
 
 export function StatusBadge({

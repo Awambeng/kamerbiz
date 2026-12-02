@@ -6,5 +6,5 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatMoney(value: number) {
-  return new Intl.NumberFormat("fr-CM").format(value) + " FCFA";
+  return new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 }

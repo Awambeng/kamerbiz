@@ -9,7 +9,6 @@ import {
   Plus,
   Settings2,
   ShoppingBag,
-  Sparkles,
   Store,
   Truck,
   Wallet,
@@ -35,7 +34,6 @@ import ProductPage from "./catalog/ProductPage";
 import DashboardPage from "./dashboard/DashboardPage";
 import OrdersPage from "./orders/OrdersPage";
 import PaymentsPage from "./orders/PaymentsPage";
-import AgentPortalPage from "./agent/AgentPortalPage";
 import OrderTrackingPage from "./storefront/OrderTrackingPage";
 import StorefrontPage from "./storefront/StorefrontPage";
 
@@ -89,8 +87,10 @@ const translations = {
   en: {
     eyebrow: "YOUR BUSINESS, READY TO GROW",
     title: "Bring your business online.",
+    titleLead: "Bring your business",
+    titleAccent: "online.",
     intro:
-      "Create your KamerBiz business space and keep your products, orders and payments in one place.",
+      "Your storefront, orders and payments in one calm place, built for how business is done here.",
     createTitle: "Set up your business",
     createHelp: "Start with your business name. You can add the rest at any time.",
     businessName: "Business name",
@@ -98,7 +98,7 @@ const translations = {
     create: "Create business",
     businesses: "Your businesses",
     addBusiness: "Add business",
-    empty: "Your business space starts here. Add your first business to continue.",
+    empty: "No business yet. Create one to open your storefront.",
     profile: "Business profile",
     description: "A short description",
     logo: "Logo URL",
@@ -126,9 +126,9 @@ const translations = {
     storeConflict: "This store address is already in use.",
     validationError: "Please check the information you entered.",
     identityError: "Identity service is not configured. Check the VITE_KEYCLOAK settings in .env.",
-    helpTitle: "Help and settings",
+    workspace: "Workspace",
+    storefront: "Storefront",
     viewStore: "View store",
-    agentPortal: "Agent portal",
     overview: "Overview",
     products: "Products",
     orders: "Orders",
@@ -137,9 +137,9 @@ const translations = {
     menu: "Open menu",
     closeMenu: "Close menu",
     welcomePoints: [
-      "A public storefront for your products",
-      "Orders, payments and stock in one dashboard",
-      "A growing network of independent sales agents",
+      "A storefront you can share on WhatsApp",
+      "Orders, Mobile Money payments and stock in one place",
+      "Prices, receipts and payouts in FCFA",
     ],
     welcomeTrust: "Built for small businesses in Cameroon",
     footerTagline: "Stronger businesses. A stronger Cameroon.",
@@ -149,8 +149,10 @@ const translations = {
   fr: {
     eyebrow: "VOTRE ENTREPRISE, PRÊTE À GRANDIR",
     title: "Mettez votre entreprise en ligne.",
+    titleLead: "Mettez votre entreprise",
+    titleAccent: "en ligne.",
     intro:
-      "Créez votre espace KamerBiz et rassemblez vos produits, commandes et paiements au même endroit.",
+      "Votre boutique, vos commandes et vos paiements au même endroit, pensés pour la façon dont on travaille ici.",
     createTitle: "Configurez votre entreprise",
     createHelp: "Commencez par le nom. Vous pourrez compléter le reste plus tard.",
     businessName: "Nom de l'entreprise",
@@ -158,7 +160,7 @@ const translations = {
     create: "Créer l'entreprise",
     businesses: "Vos entreprises",
     addBusiness: "Ajouter une entreprise",
-    empty: "Votre espace professionnel commence ici. Ajoutez votre première entreprise.",
+    empty: "Aucune entreprise pour le moment. Créez-en une pour ouvrir votre boutique.",
     profile: "Profil de l'entreprise",
     description: "Une courte description",
     logo: "Adresse du logo",
@@ -187,9 +189,9 @@ const translations = {
     validationError: "Veuillez vérifier les informations saisies.",
     identityError:
       "Le service d'identité n'est pas configuré. Vérifiez les paramètres VITE_KEYCLOAK dans .env.",
-    helpTitle: "Aide et paramètres",
+    workspace: "Espace de travail",
+    storefront: "Boutique",
     viewStore: "Voir la boutique",
-    agentPortal: "Espace agent",
     overview: "Vue d'ensemble",
     products: "Produits",
     orders: "Commandes",
@@ -198,9 +200,9 @@ const translations = {
     menu: "Ouvrir le menu",
     closeMenu: "Fermer le menu",
     welcomePoints: [
-      "Une boutique publique pour vos produits",
-      "Commandes, paiements et stock dans un seul espace",
-      "Un réseau croissant d'agents commerciaux indépendants",
+      "Une boutique à partager sur WhatsApp",
+      "Commandes, paiements Mobile Money et stock au même endroit",
+      "Prix, reçus et encaissements en FCFA",
     ],
     welcomeTrust: "Conçu pour les petites entreprises du Cameroun",
     footerTagline: "Des entreprises plus fortes. Un Cameroun plus fort.",
@@ -231,9 +233,6 @@ export default function App() {
   }
   if (window.location.pathname.startsWith("/track/")) {
     return <OrderTrackingPage />;
-  }
-  if (window.location.pathname.startsWith("/agent")) {
-    return <AgentPortalPage />;
   }
   return <BusinessWorkspace />;
 }
@@ -368,8 +367,8 @@ function BusinessWorkspace() {
   const roleLabel = selected ? t[selected.role.toLowerCase() as "owner" | "manager" | "staff"] : "";
 
   const sidebar = (
-    <div className="on-forest relative flex h-full flex-col gap-6 overflow-y-auto bg-[radial-gradient(130%_70%_at_0%_-8%,#26594a_0%,#173d32_42%,#102f28_100%)] px-4 py-5 text-primary-foreground shadow-[inset_-1px_0_0_rgb(255_255_255/0.06)]">
-      <div className="flex items-center justify-between px-1">
+    <div className="on-forest flex h-full flex-col overflow-hidden bg-[linear-gradient(180deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground shadow-[inset_-1px_0_0_rgb(255_255_255/0.06)]">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-5 pb-2 pt-5">
         <a href="/" className="rounded-lg focus-visible:outline-none" aria-label="KamerBiz home">
           <Logo inverted />
         </a>
@@ -386,119 +385,134 @@ function BusinessWorkspace() {
         </Button>
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/50">
-            {t.businesses}
-          </span>
-          <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-primary-foreground/70">
-            {businesses.length}
-          </span>
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-5 pt-4">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between px-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
+              {t.businesses}
+            </span>
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-primary-foreground/70 tabular-nums">
+              {businesses.length}
+            </span>
+          </div>
+          <div className="space-y-1">
+            {businesses.map((business) => {
+              const active = selected?.id === business.id;
+              return (
+                <button
+                  key={business.id}
+                  type="button"
+                  onClick={() => {
+                    setSelected(business);
+                    setActiveSection("overview");
+                    setNotice("");
+                    setMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                    active
+                      ? "bg-white/12 shadow-[inset_0_1px_0_rgb(255_255_255/0.09)] ring-1 ring-inset ring-white/10"
+                      : "hover:bg-white/[0.07]"
+                  }`}
+                  aria-current={active ? "true" : undefined}
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-terracotta text-xs font-bold text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
+                    {business.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold leading-tight">
+                      {business.name}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11px] text-primary-foreground/45">
+                      /{business.slug}
+                    </span>
+                  </span>
+                  {active && <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setCreateOpen(true);
+              setMenuOpen(false);
+            }}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 px-2.5 py-2 text-xs font-semibold text-primary-foreground/65 transition-colors hover:border-accent/60 hover:bg-white/[0.04] hover:text-primary-foreground"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            {t.addBusiness}
+          </button>
         </div>
+
         <div className="space-y-1">
-          {businesses.map((business) => {
-            const active = selected?.id === business.id;
+          <span className="block px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
+            {t.workspace}
+          </span>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeSection === item.id;
             return (
               <button
-                key={business.id}
+                key={item.id}
                 type="button"
-                onClick={() => {
-                  setSelected(business);
-                  setActiveSection("overview");
-                  setNotice("");
-                  setMenuOpen(false);
-                }}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                disabled={!selected}
+                onClick={() => navigate(item.id)}
+                aria-current={active ? "page" : undefined}
+                className={`group relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors disabled:opacity-40 ${
                   active
-                    ? "bg-white/12 shadow-[inset_0_1px_0_rgb(255_255_255/0.09)] ring-1 ring-inset ring-white/10"
-                    : "hover:bg-white/[0.07]"
+                    ? "bg-white/12 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] ring-1 ring-inset ring-white/10"
+                    : "text-primary-foreground/70 hover:bg-white/[0.07] hover:text-primary-foreground"
                 }`}
-                aria-current={active ? "true" : undefined}
               >
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[linear-gradient(180deg,#f1d07e,#e0af3f)] text-xs font-bold text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_4px_10px_-6px_rgb(229_185_79/0.9)]">
-                  {business.name.slice(0, 1).toUpperCase()}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold">{business.name}</span>
-                  <span className="block truncate text-[11px] text-primary-foreground/50">
-                    /{business.slug}
-                  </span>
-                </span>
-                {active && <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-brand-sage"
+                  />
+                )}
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{item.label}</span>
               </button>
             );
           })}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setCreateOpen(true);
-            setMenuOpen(false);
-          }}
-          className="flex w-full items-center gap-2 rounded-xl border border-dashed border-white/20 px-2.5 py-2 text-xs font-semibold text-primary-foreground/70 transition-colors hover:border-accent/60 hover:text-primary-foreground"
-        >
-          <Plus className="size-3.5" aria-hidden="true" />
-          {t.addBusiness}
-        </button>
-      </div>
 
-      <div className="flex-1 space-y-1">
-        <span className="block px-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/50">
-          {t.helpTitle}
-        </span>
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              disabled={!selected}
-              onClick={() => navigate(item.id)}
-              className={`group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors disabled:opacity-40 ${
-                active
-                  ? "bg-[linear-gradient(180deg,#f1d07e_0%,#e5b94f_58%,#d8a73a_100%)] text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.5),0_8px_18px_-10px_rgb(229_185_79/0.85)]"
-                  : "text-primary-foreground/72 hover:bg-white/[0.07] hover:text-primary-foreground"
-              }`}
-            >
-              <Icon className="size-4" aria-hidden="true" />
-              {item.label}
-            </button>
-          );
-        })}
-        <a
-          href="/agent"
-          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-primary-foreground/72 transition-colors hover:bg-white/[0.07] hover:text-primary-foreground"
-        >
-          <Sparkles className="size-4" aria-hidden="true" />
-          {t.agentPortal}
-          <ArrowUpRight className="ml-auto size-3.5 opacity-60" aria-hidden="true" />
-        </a>
         {selected && (
-          <a
-            href={`/store/${selected.slug}`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-primary-foreground/72 transition-colors hover:bg-white/[0.07] hover:text-primary-foreground"
-          >
-            <Store className="size-4" aria-hidden="true" />
-            {t.viewStore}
-            <ArrowUpRight className="ml-auto size-3.5 opacity-60" aria-hidden="true" />
-          </a>
+          <div className="space-y-1.5">
+            <span className="block px-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
+              {t.storefront}
+            </span>
+            <a
+              href={`/store/${selected.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className="group flex w-full items-center gap-2.5 rounded-xl bg-white/[0.04] px-2.5 py-2 text-[13px] font-medium text-primary-foreground/80 ring-1 ring-inset ring-white/[0.08] transition-colors hover:bg-white/[0.07] hover:text-primary-foreground"
+            >
+              <Store className="size-4 shrink-0 text-primary-foreground/60" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{t.viewStore}</span>
+              <ArrowUpRight
+                className="size-3.5 shrink-0 opacity-50 transition-opacity group-hover:opacity-100"
+                aria-hidden="true"
+              />
+            </a>
+            <p className="truncate px-1.5 font-mono text-[10px] text-primary-foreground/40">
+              /store/{selected.slug}
+            </p>
+          </div>
         )}
       </div>
 
-      <div className="space-y-3 border-t border-white/10 pt-4">
-        <div className="flex items-center gap-2 px-1">
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,#2f6b4f,#1c463a)] text-xs font-bold shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] ring-1 ring-white/10">
+      <div className="shrink-0 space-y-3 border-t border-white/10 bg-black/10 px-4 py-4">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,#3a6b52,#264d3b)] text-xs font-bold shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] ring-1 ring-white/10">
             {(auth.displayName ?? "K").slice(0, 1).toUpperCase()}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-semibold">
+            <span className="block truncate text-xs font-semibold leading-tight">
               {auth.displayName ?? "KamerBiz user"}
             </span>
             {selected && (
-              <span className="block truncate text-[10px] text-primary-foreground/50">
+              <span className="mt-0.5 block truncate text-[10px] text-primary-foreground/45">
                 {roleLabel}
               </span>
             )}
@@ -510,10 +524,11 @@ function BusinessWorkspace() {
               <button
                 type="button"
                 onClick={() => setLanguage("en")}
+                aria-pressed={language === "en"}
                 className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${
                   language === "en"
                     ? "bg-accent text-accent-foreground"
-                    : "text-primary-foreground/60"
+                    : "text-primary-foreground/60 hover:text-primary-foreground"
                 }`}
               >
                 EN
@@ -521,10 +536,11 @@ function BusinessWorkspace() {
               <button
                 type="button"
                 onClick={() => setLanguage("fr")}
+                aria-pressed={language === "fr"}
                 className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${
                   language === "fr"
                     ? "bg-accent text-accent-foreground"
-                    : "text-primary-foreground/60"
+                    : "text-primary-foreground/60 hover:text-primary-foreground"
                 }`}
               >
                 FR
@@ -539,7 +555,7 @@ function BusinessWorkspace() {
             variant="ghost"
             size="sm"
             onClick={auth.signOut}
-            className="text-primary-foreground/60 hover:bg-white/8 hover:text-primary-foreground"
+            className="h-7 gap-1.5 px-2 text-[11px] text-primary-foreground/60 hover:bg-white/8 hover:text-primary-foreground"
           >
             <LogOut className="size-3.5" aria-hidden="true" />
             {t.signOut}
@@ -578,7 +594,7 @@ function BusinessWorkspace() {
   if (!auth.authenticated) {
     return (
       <div className="flex min-h-screen flex-col">
-        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
+        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
           <Logo />
           <div className="flex items-center gap-2">
             <ThemeToggle label={t.themeToggle} />
@@ -607,12 +623,13 @@ function BusinessWorkspace() {
 
         <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-20">
           <section className="animate-rise">
-            <p className="inline-flex items-center gap-2.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-gold-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] dark:shadow-none">
-              <span className="size-1.5 rounded-full bg-brand-coral shadow-[0_0_0_4px_rgb(228_119_92_/_0.16)]" />
+            <p className="inline-flex items-center gap-2.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] dark:shadow-none">
+              <span className="size-1.5 rounded-full bg-brand-terracotta shadow-[0_0_0_4px_rgb(185_111_80_/_0.16)]" />
               {t.eyebrow}
             </p>
-            <h1 className="mt-5 text-balance text-4xl font-extrabold leading-[1.03] tracking-[-0.045em] text-brand-forest sm:text-5xl lg:text-6xl">
-              {t.title}
+            <h1 className="display-title mt-5 text-balance text-[2.75rem] leading-[0.98] text-brand-forest sm:text-6xl lg:text-[4.25rem]">
+              {t.titleLead}{" "}
+              <span className="italic text-terracotta-ink">{t.titleAccent}</span>
             </h1>
             <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground">
               {t.intro}
@@ -632,17 +649,17 @@ function BusinessWorkspace() {
                 {t.signIn}
                 <ArrowUpRight className="size-4" aria-hidden="true" />
               </Button>
-              <span className="text-xs text-muted-foreground">{t.welcomeTrust}</span>
             </div>
+            <p className="mt-4 text-xs text-muted-foreground">{t.welcomeTrust}</p>
           </section>
 
           <section className="relative animate-rise" aria-hidden="true">
-            <div className="absolute -inset-8 rounded-[3rem] bg-[radial-gradient(60%_60%_at_25%_15%,rgb(229_185_79/0.3),transparent_70%),radial-gradient(55%_55%_at_85%_85%,rgb(228_119_92/0.18),transparent_70%)] blur-2xl dark:opacity-50" />
-            <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-[linear-gradient(165deg,#fffefa_0%,#fbf8ef_52%,#f5efe0_100%)] p-5 shadow-float ring-1 ring-primary/[0.04] dark:border-white/10 dark:bg-[linear-gradient(165deg,#16281f_0%,#122019_52%,#101b16_100%)]">
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-gold" />
+            <div className="absolute -inset-8 rounded-[3rem] bg-[radial-gradient(60%_60%_at_25%_15%,rgb(107_143_122/0.24),transparent_70%),radial-gradient(55%_55%_at_85%_85%,rgb(185_111_80/0.16),transparent_70%)] blur-2xl dark:opacity-50" />
+            <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-[linear-gradient(165deg,#fffdf9_0%,#faf6ec_52%,#f3ede0_100%)] p-5 shadow-float ring-1 ring-primary/[0.04] dark:border-white/10 dark:bg-[linear-gradient(165deg,#16281f_0%,#122019_52%,#101b16_100%)]">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-sage" />
               <div className="flex items-center justify-between border-b border-border/60 pb-4">
                 <div className="flex items-center gap-2.5">
-                  <span className="grid size-9 place-items-center rounded-xl bg-[linear-gradient(180deg,#215345,#16392f)] text-xs font-bold text-primary-foreground on-forest shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_4px_12px_-8px_rgb(23_61_50/0.8)]">
+                  <span className="grid size-9 place-items-center rounded-xl bg-[linear-gradient(180deg,#2a5b45,#1e4534)] text-xs font-bold text-primary-foreground on-forest shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_4px_12px_-8px_rgb(23_61_50/0.8)]">
                     G
                   </span>
                   <div>
@@ -674,10 +691,10 @@ function BusinessWorkspace() {
                     tone: "from-success/[0.12]",
                   },
                   {
-                    label: "Agent sales",
+                    label: "Pickup orders",
                     value: "7",
-                    dot: "bg-brand-coral",
-                    tone: "from-brand-coral/[0.12]",
+                    dot: "bg-brand-terracotta",
+                    tone: "from-brand-terracotta/[0.12]",
                   },
                 ].map((metric) => (
                   <div
@@ -712,20 +729,20 @@ function BusinessWorkspace() {
                       key={index}
                       className={`flex-1 rounded-t-[3px] ${
                         index > 9
-                          ? "bg-[linear-gradient(180deg,#f1d07e,#d9a63a)]"
-                          : "bg-[linear-gradient(180deg,#2f6b4f,#173d32)] dark:bg-[linear-gradient(180deg,#6fc79b,#2f6b4f)]"
+                          ? "bg-[linear-gradient(180deg,#cd8867,#b96f50)]"
+                          : "bg-[linear-gradient(180deg,#3a6b52,#24523d)] dark:bg-[linear-gradient(180deg,#9ecfb3,#6b9d80)]"
                       } opacity-90`}
                       style={{ height: `${height * 0.55}px` }}
                     />
                   ))}
                 </div>
               </div>
-              <div className="on-forest mt-4 flex items-center justify-between rounded-xl bg-[linear-gradient(120deg,#1d4a3e,#173d32_60%,#123329)] px-4 py-3 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_24px_-18px_rgb(16_47_40/0.9)] ring-1 ring-white/10">
+              <div className="on-forest mt-4 flex items-center justify-between rounded-xl bg-[linear-gradient(120deg,#24523d,#1e4534_60%,#193b2c)] px-4 py-3 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_24px_-18px_rgb(16_47_40/0.9)] ring-1 ring-white/10">
                 <div>
                   <p className="text-[10px] text-primary-foreground/60">Order KB-2401</p>
                   <p className="text-sm font-semibold">Blue jeans × 2</p>
                 </div>
-                <span className="rounded-full bg-[linear-gradient(180deg,#f1d07e,#dcaa39)] px-2.5 py-1 text-[10px] font-bold text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.5)]">
+                <span className="rounded-full bg-[#dcebdd] px-2.5 py-1 text-[10px] font-bold text-[#24523d] shadow-[inset_0_1px_0_rgb(255_255_255/0.5)]">
                   Verified
                 </span>
               </div>
@@ -743,9 +760,18 @@ function BusinessWorkspace() {
           </section>
         </main>
 
-        <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 border-t border-border/70 px-5 py-6 text-[11px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <span>© {new Date().getFullYear()} KamerBiz</span>
-          <span>{t.footerTagline}</span>
+        <footer className="on-forest mt-4 bg-[linear-gradient(120deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground">
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-5 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <div>
+              <Logo inverted />
+              <p className="mt-3 max-w-sm text-xs leading-relaxed text-primary-foreground/65">
+                {t.footerTagline}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-primary-foreground/65">
+              <span>© {new Date().getFullYear()} KamerBiz</span>
+            </div>
+          </div>
         </footer>
       </div>
     );
@@ -800,7 +826,7 @@ function BusinessWorkspace() {
                 <>
                   <span aria-hidden="true">/</span>
                   <span className="truncate font-medium text-foreground/70">{selected.name}</span>
-                  <Badge variant="gold" className="ml-1">
+                  <Badge variant="accent" className="ml-1">
                     {roleLabel}
                   </Badge>
                 </>
@@ -894,7 +920,7 @@ function BusinessWorkspace() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="gold">{roleLabel}</Badge>
+                      <Badge variant="accent">{roleLabel}</Badge>
                       <a
                         href={`/store/${selected.slug}`}
                         target="_blank"

@@ -8,7 +8,7 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "border-transparent bg-primary/10 text-primary ring-1 ring-inset ring-primary/10",
-        gold: "border-transparent bg-accent/20 text-gold-ink ring-1 ring-inset ring-accent/30",
+        accent: "border-transparent bg-accent/12 text-accent-ink ring-1 ring-inset ring-accent/25",
         success: "border-transparent bg-success/12 text-success ring-1 ring-inset ring-success/15",
         warning: "border-transparent bg-warning/15 text-warning ring-1 ring-inset ring-warning/20",
         destructive:

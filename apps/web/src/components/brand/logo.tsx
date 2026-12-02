@@ -1,47 +1,38 @@
 import { cn } from "@/lib/utils";
 
-export function BrandMark({ className }: { className?: string }) {
+/**
+ * The KamerBiz leaf-K: a forest-green K whose stem is a grass blade and whose
+ * upper arm is a leaf, with a terracotta leaf nested underneath.
+ */
+export function BrandMark({
+  className,
+  inverted = false,
+}: {
+  className?: string;
+  inverted?: boolean;
+}) {
   return (
     <svg
-      viewBox="0 0 48 48"
+      viewBox="0 0 58 52"
       role="img"
       aria-label="KamerBiz"
-      className={cn("size-10 shrink-0", className)}
+      className={cn("h-9 w-auto shrink-0", inverted ? "text-primary-foreground" : "text-brand-forest", className)}
     >
-      <defs>
-        <linearGradient
-          id="kb-mark-bg"
-          x1="4"
-          y1="0"
-          x2="44"
-          y2="48"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#215345" />
-          <stop offset="0.55" stopColor="#173D32" />
-          <stop offset="1" stopColor="#0F2C25" />
-        </linearGradient>
-      </defs>
-      <rect width="48" height="48" rx="14" fill="url(#kb-mark-bg)" />
-      <rect
-        x="0.5"
-        y="0.5"
-        width="47"
-        height="47"
-        rx="13.5"
-        fill="none"
-        stroke="rgb(255 255 255 / 0.14)"
-      />
-      <path d="M17 13v22" stroke="#FFFDF6" strokeWidth="5" strokeLinecap="round" />
+      {/* Stem, tapering to a leaf point */}
       <path
-        d="M31.5 13.5 20 24l11.5 10.5"
-        stroke="#FFFDF6"
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M0.2 0.1 H11.4 V20.6 C17 25.6 15 32 11.4 38.4 C8 45 4 49.6 0.2 50.8 Z"
+        fill="currentColor"
       />
-      <circle cx="34.5" cy="13.5" r="4" fill="#E5B94F" />
-      <circle cx="34.5" cy="13.5" r="4" fill="none" stroke="rgb(255 255 255 / 0.35)" />
+      {/* Upper leaf of the K */}
+      <path
+        d="M33.8 0.2 C40 0.2 47 0.2 52.2 0.4 C47.6 4 42.4 8.4 37 13.2 C32.6 17 29.6 19.2 27.4 20.4 C22 20.8 17 21 12.4 21.2 C16.6 17.8 22.6 12.6 27.4 8.4 C30.4 5.8 32.4 2.8 33.8 0.2 Z"
+        fill="currentColor"
+      />
+      {/* Seedling leaf */}
+      <path
+        d="M14.2 34.1 C18 29.6 23 26.3 28.4 25.2 C34.6 23.9 41 26 45.6 30.2 C50.2 34.4 54.2 40.6 56.2 45.4 C56.8 47 57.2 49 57.4 50.9 C52.8 48.9 47.6 46.2 42.6 44.2 C37.6 42.2 33 39.2 30.6 35.4 C28.8 32.4 26.4 32.8 23.6 34 C20.6 35.3 17.2 34.9 14.2 34.1 Z"
+        className={inverted ? "fill-[#d9936f]" : "fill-brand-terracotta"}
+      />
     </svg>
   );
 }
@@ -57,24 +48,25 @@ export function Logo({
 }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", inverted && "on-forest", className)}>
-      <BrandMark className={compact ? "size-8" : undefined} />
+      <BrandMark className={compact ? "h-7" : "h-8"} inverted={inverted} />
       <span className="flex flex-col leading-none">
         <span
           className={cn(
-            "text-[1.05rem] font-bold tracking-[-0.035em]",
+            "font-display text-[1.5rem] font-bold leading-[0.95] tracking-[-0.01em]",
             inverted ? "text-primary-foreground" : "text-brand-forest",
           )}
         >
-          KamerBiz
+          Kamer
+          <span className={inverted ? "text-[#d9936f]" : "text-brand-terracotta"}>Biz</span>
         </span>
         {!compact && (
           <span
             className={cn(
-              "mt-1 text-[8px] font-semibold uppercase tracking-[0.2em]",
-              inverted ? "text-primary-foreground/55" : "text-muted-foreground",
+              "mt-1.5 text-[8px] font-semibold tracking-[0.04em]",
+              inverted ? "text-primary-foreground/60" : "text-brand-forest/65",
             )}
           >
-            Sell · Manage · Grow
+            Stronger businesses. A stronger Cameroon.
           </span>
         )}
       </span>

@@ -34,14 +34,19 @@ These are draft messages. Test them with business owners before treating them as
 
 ## Visual direction
 
-| Colour        | Hex value | Intended meaning            |
-| ------------- | --------- | --------------------------- |
-| Forest green  | `#173D32` | Trust, growth and stability |
-| Golden yellow | `#E5B94F` | Hope and opportunity        |
-| Warm ivory    | `#F7F5EF` | Clarity and warmth          |
-| Coral         | `#E4775C` | Energy and friendliness     |
+| Colour     | Hex value | Intended meaning            |
+| ---------- | --------- | --------------------------- |
+| Forest     | `#24523D` | Trust, growth and stability |
+| Cream      | `#F5F1E8` | Clarity and warmth          |
+| Terracotta | `#B96F50` | Energy and friendliness     |
+| Sage       | `#6B8F7A` | Calm, support, growth       |
+| Charcoal   | `#1F1F1F` | Readable body text          |
 
 Use the colours with care. Pages must remain easy to read and accessible.
+
+## Logo
+
+The mark is a K built from leaves: a forest-green stem whose upper arm is a leaf, with a terracotta seedling leaf nested under it. The wordmark is “KamerBiz” in a serif, with “Kamer” in forest and “Biz” in terracotta, and the line “Stronger businesses. A stronger Cameroon.” sits underneath in the UI sans. The mark is drawn in `src/components/brand/logo.tsx` so it inherits brand colours and stays sharp at every size.
 
 ## Design principles
 

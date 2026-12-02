@@ -19,6 +19,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 type Order = {
   id: string;
   reference: string;
+  customerName: string;
   status: string;
   fulfilmentStatus: string;
   paymentStatus: string;
@@ -107,7 +108,7 @@ const words = {
   },
 } as const;
 
-const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value) + " FCFA";
+const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
 const statusLabel = (value: string, language: "en" | "fr") => {
   const labels = {
@@ -262,7 +263,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
       label: t.pendingPayments,
       value: payments.filter((payment) => payment.status === "SUBMITTED").length,
       icon: CreditCard,
-      tone: "bg-accent/20 text-gold-ink",
+      tone: "bg-accent/20 text-accent-ink",
       action: () => onNavigate("payments"),
       actionLabel: t.viewPayments,
     },
@@ -270,7 +271,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
       label: t.inventoryAlerts,
       value: lowStockProducts.length + outOfStockProducts.length,
       icon: PackageSearch,
-      tone: "bg-brand-coral/12 text-coral-ink",
+      tone: "bg-brand-terracotta/12 text-terracotta-ink",
       action: () => onNavigate("products"),
       actionLabel: t.viewProducts,
     },
@@ -295,7 +296,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
           const Icon = metric.icon;
           return (
             <Card key={metric.label} className="group card-interactive overflow-hidden">
-              <div className="pointer-events-none absolute inset-x-5 top-0 h-px hairline-gold opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+              <div className="pointer-events-none absolute inset-x-5 top-0 h-px hairline-sage opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
               <CardContent className="p-5">
                 <div className="flex items-start justify-between gap-3">
                   <span
@@ -326,9 +327,9 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
         })}
       </div>
 
-      <Card className="on-forest relative overflow-hidden border-white/10 bg-[radial-gradient(120%_140%_at_100%_0%,#2f6b4f_0%,#173d32_45%,#102f28_100%)] text-primary-foreground">
+      <Card className="on-forest relative overflow-hidden border-white/10 bg-[linear-gradient(120deg,#3a6b52_0%,#24523d_50%,#1a3f30_100%)] text-primary-foreground">
         <div className="pointer-events-none absolute -right-16 -top-24 size-64 rounded-full bg-accent/20 blur-3xl" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-gold opacity-70" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-sage opacity-70" />
         <CardContent className="relative flex flex-wrap items-end justify-between gap-6 p-6">
           <div>
             <div className="flex items-center gap-2 text-primary-foreground/60">
@@ -375,9 +376,9 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
                     className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-secondary/25 sm:px-6"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold">{order.reference}</p>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        {dateLabel(order.createdAt, language)}
+                      <p className="truncate text-sm font-semibold">{order.customerName}</p>
+                      <p className="mt-0.5 truncate font-mono text-[10.5px] text-muted-foreground">
+                        {order.reference} · {dateLabel(order.createdAt, language)}
                       </p>
                     </div>
                     <div className="text-right">

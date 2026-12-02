@@ -4,96 +4,96 @@
 
 :root {
   color-scheme: light;
-  --radius: 0.9rem;
+  --radius: 0.75rem;
 
-  /* KamerBiz brand palette */
-  --brand-forest: #173d32;
-  --brand-forest-deep: #102f28;
-  --brand-gold: #e5b94f;
-  --brand-ivory: #f7f5ef;
-  --brand-coral: #e4775c;
+  /* KamerBiz brand palette — from the brand board */
+  --brand-forest: #24523d;
+  --brand-forest-deep: #1a3f30;
+  --brand-sage: #6b8f7a;
+  --brand-cream: #f5f1e8;
+  --brand-terracotta: #b96f50;
 
   /* shadcn/ui semantic tokens */
-  --background: #f7f5ef;
-  --foreground: #1a3129;
-  --card: #fffefa;
-  --card-foreground: #1a3129;
-  --popover: #fffefa;
-  --popover-foreground: #1a3129;
-  --primary: #173d32;
-  --primary-foreground: #fffdf6;
-  --secondary: #efe9d8;
-  --secondary-foreground: #224236;
-  --muted: #efede3;
-  --muted-foreground: #67776e;
-  --accent: #e5b94f;
-  --accent-foreground: #2c2410;
-  --destructive: #b8513c;
-  --destructive-foreground: #fff9f5;
-  --success: #2f6b4f;
+  --background: #f5f1e8;
+  --foreground: #1f1f1f;
+  --card: #fffdf9;
+  --card-foreground: #1f1f1f;
+  --popover: #fffdf9;
+  --popover-foreground: #1f1f1f;
+  --primary: #24523d;
+  --primary-foreground: #fbf9f3;
+  --secondary: #ece6d9;
+  --secondary-foreground: #24523d;
+  --muted: #ebe6d9;
+  --muted-foreground: #656a63;
+  --accent: #b96f50;
+  --accent-foreground: #fdf8f3;
+  --destructive: #a9402f;
+  --destructive-foreground: #fff8f5;
+  --success: #3c6b50;
   --success-foreground: #f4fbf6;
-  --warning: #a9761f;
+  --warning: #a9762a;
   --warning-foreground: #fff9ec;
-  --border: #e4e0d2;
-  --input: #d9d4c4;
-  --ring: #b78c2e;
+  --border: #e1dbcb;
+  --input: #d5cebc;
+  --ring: #24523d;
 
   /* Accent inks that need their own dark values */
-  --eyebrow: #8a6a20;
-  --gold-ink: #7a5a10;
-  --coral-ink: #a84a35;
+  --eyebrow: #6b8f7a;
+  --accent-ink: #8f5136;
+  --terracotta-ink: #8f5136;
 
   /* Warm, forest-tinted elevation. Utilities read these so dark mode can retune them. */
   --elevation-card:
-    inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(23 61 50 / 0.05),
-    0 14px 32px -22px rgb(23 61 50 / 0.4);
+    inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(36 82 61 / 0.05),
+    0 14px 32px -24px rgb(36 82 61 / 0.35);
   --elevation-lifted:
-    inset 0 1px 0 rgb(255 255 255 / 0.75), 0 2px 5px rgb(23 61 50 / 0.06),
-    0 30px 60px -30px rgb(23 61 50 / 0.42);
+    inset 0 1px 0 rgb(255 255 255 / 0.75), 0 2px 5px rgb(36 82 61 / 0.06),
+    0 28px 56px -32px rgb(36 82 61 / 0.4);
   --elevation-float:
-    0 1px 2px rgb(16 47 40 / 0.06), 0 18px 40px -24px rgb(16 47 40 / 0.4),
-    0 48px 100px -48px rgb(16 47 40 / 0.5);
-  --elevation-gold:
-    inset 0 1px 0 rgb(255 255 255 / 0.45), 0 1px 2px rgb(122 90 16 / 0.2),
-    0 12px 26px -14px rgb(229 185 79 / 0.75);
+    0 1px 2px rgb(26 63 48 / 0.06), 0 18px 40px -26px rgb(26 63 48 / 0.38),
+    0 48px 100px -48px rgb(26 63 48 / 0.45);
+  --elevation-accent:
+    inset 0 1px 0 rgb(255 255 255 / 0.35), 0 1px 2px rgb(143 81 54 / 0.18),
+    0 12px 26px -14px rgb(185 111 80 / 0.6);
 }
 
 .dark {
   color-scheme: dark;
 
-  --brand-forest: #e8f2ec;
-  --brand-forest-deep: #07120e;
-  --brand-gold: #e8bd57;
-  --brand-ivory: #0c1815;
-  --brand-coral: #f0917a;
+  --brand-forest: #dbe8e0;
+  --brand-forest-deep: #0a1712;
+  --brand-sage: #8fb59d;
+  --brand-cream: #12211b;
+  --brand-terracotta: #d9936f;
 
-  --background: #0c1815;
-  --foreground: #e9f1ec;
-  --card: #13231e;
-  --card-foreground: #e9f1ec;
-  --popover: #15261f;
-  --popover-foreground: #e9f1ec;
-  --primary: #86cbaa;
+  --background: #12211b;
+  --foreground: #e9efe9;
+  --card: #182a22;
+  --card-foreground: #e9efe9;
+  --popover: #1a2d24;
+  --popover-foreground: #e9efe9;
+  --primary: #8fc3a6;
   --primary-foreground: #081712;
-  --secondary: #1c3028;
+  --secondary: #1e332a;
   --secondary-foreground: #dce8e1;
-  --muted: #172822;
-  --muted-foreground: #9db1a7;
-  --accent: #e8bd57;
-  --accent-foreground: #211a06;
+  --muted: #1b2e26;
+  --muted-foreground: #a0b2a8;
+  --accent: #d9936f;
+  --accent-foreground: #2a140c;
   --destructive: #f08a74;
   --destructive-foreground: #2b0e09;
   --success: #6fc79b;
   --success-foreground: #06231a;
-  --warning: #e6bb63;
+  --warning: #e0b467;
   --warning-foreground: #241a05;
-  --border: #263b32;
-  --input: #2e463b;
-  --ring: #d9ad48;
+  --border: #2a3d33;
+  --input: #32463a;
+  --ring: #8fc3a6;
 
-  --eyebrow: #e8bd57;
-  --gold-ink: #f0d18c;
-  --coral-ink: #f3a08c;
+  --eyebrow: #9fc4ae;
+  --accent-ink: #eaa987;
+  --terracotta-ink: #eaa987;
 
   --elevation-card:
     inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.5),
@@ -104,9 +104,9 @@
   --elevation-float:
     0 1px 2px rgb(0 0 0 / 0.5), 0 24px 50px -28px rgb(0 0 0 / 0.8),
     0 60px 120px -50px rgb(0 0 0 / 0.9);
-  --elevation-gold:
-    inset 0 1px 0 rgb(255 255 255 / 0.45), 0 1px 2px rgb(0 0 0 / 0.4),
-    0 14px 30px -14px rgb(232 189 87 / 0.55);
+  --elevation-accent:
+    inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 2px rgb(0 0 0 / 0.4),
+    0 14px 30px -14px rgb(217 147 111 / 0.45);
 }
 
 /* Fixed forest surfaces (sidebar, hero panels) keep light ink even when the
@@ -117,8 +117,11 @@
 
 @theme inline {
   --font-sans:
-    "Inter Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+    "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --font-display:
+    "Cormorant Garamond Variable", "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype",
+    Palatino, Georgia, serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -146,9 +149,9 @@
 
   --color-brand-forest: var(--brand-forest);
   --color-brand-forest-deep: var(--brand-forest-deep);
-  --color-brand-gold: var(--brand-gold);
-  --color-brand-ivory: var(--brand-ivory);
-  --color-brand-coral: var(--brand-coral);
+  --color-brand-sage: var(--brand-sage);
+  --color-brand-cream: var(--brand-cream);
+  --color-brand-terracotta: var(--brand-terracotta);
 
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 3px);
@@ -171,8 +174,8 @@
   box-shadow: var(--elevation-float);
 }
 
-@utility shadow-gold {
-  box-shadow: var(--elevation-gold);
+@utility shadow-accent {
+  box-shadow: var(--elevation-accent);
 }
 
 @layer base {
@@ -197,17 +200,17 @@
       "ss01" 1;
     font-optical-sizing: auto;
     background-image:
-      radial-gradient(ellipse 62rem 36rem at 4% -10%, rgb(229 185 79 / 0.17), transparent 60%),
-      radial-gradient(ellipse 54rem 32rem at 102% -4%, rgb(23 61 50 / 0.09), transparent 62%),
-      linear-gradient(180deg, #f9f7f2 0%, #f7f5ef 32rem, #f6f3ec 100%);
+      radial-gradient(ellipse 52rem 32rem at 100% -8%, rgb(107 143 122 / 0.1), transparent 64%),
+      radial-gradient(ellipse 44rem 28rem at -6% 4%, rgb(185 111 80 / 0.07), transparent 62%),
+      linear-gradient(180deg, #f8f4eb 0%, #f5f1e8 32rem, #f2ede2 100%);
     background-attachment: fixed;
   }
 
   .dark body {
     background-image:
-      radial-gradient(ellipse 62rem 36rem at 4% -10%, rgb(232 189 87 / 0.1), transparent 60%),
-      radial-gradient(ellipse 54rem 32rem at 102% -4%, rgb(111 199 155 / 0.08), transparent 62%),
-      linear-gradient(180deg, #0e1c17 0%, #0c1815 32rem, #0a1511 100%);
+      radial-gradient(ellipse 52rem 32rem at 100% -8%, rgb(143 181 157 / 0.08), transparent 64%),
+      radial-gradient(ellipse 44rem 28rem at -6% 4%, rgb(217 147 111 / 0.06), transparent 62%),
+      linear-gradient(180deg, #14241d 0%, #12211b 32rem, #0f1c17 100%);
   }
 
   h1,
@@ -221,7 +224,7 @@
   }
 
   ::selection {
-    background: rgb(229 185 79 / 0.4);
+    background: rgb(107 143 122 / 0.32);
     color: var(--brand-forest-deep);
   }
 
@@ -252,12 +255,12 @@
     color: var(--eyebrow);
   }
 
-  .text-gold-ink {
-    color: var(--gold-ink);
+  .text-accent-ink {
+    color: var(--accent-ink);
   }
 
-  .text-coral-ink {
-    color: var(--coral-ink);
+  .text-terracotta-ink {
+    color: var(--terracotta-ink);
   }
 
   .surface-grid {
@@ -282,13 +285,44 @@
     @apply transition-[transform,box-shadow,border-color] duration-300 ease-out-expo hover:-translate-y-0.5 hover:shadow-lifted;
   }
 
-  .hairline-gold {
+  .display-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.02;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Warm cream used behind editorial public pages. */
+  .surface-paper {
+    background-image:
+      radial-gradient(ellipse 42rem 26rem at 100% -8%, rgb(107 143 122 / 0.11), transparent 65%),
+      radial-gradient(ellipse 34rem 22rem at -6% 12%, rgb(185 111 80 / 0.07), transparent 62%),
+      linear-gradient(180deg, #f8f4eb 0%, #f5f1e8 28rem, #f2ede1 100%);
+  }
+
+  .dark .surface-paper {
+    background-image:
+      radial-gradient(ellipse 42rem 26rem at 100% -8%, rgb(143 181 157 / 0.08), transparent 65%),
+      radial-gradient(ellipse 34rem 22rem at -6% 12%, rgb(217 147 111 / 0.06), transparent 62%),
+      linear-gradient(180deg, #14241d 0%, #12211b 28rem, #0f1c17 100%);
+  }
+
+  .hairline-sage {
     background-image: linear-gradient(
       90deg,
       transparent,
-      rgb(229 185 79 / 0.55) 18%,
-      rgb(229 185 79 / 0.8) 50%,
-      rgb(229 185 79 / 0.55) 82%,
+      rgb(107 143 122 / 0.45) 18%,
+      rgb(107 143 122 / 0.7) 50%,
+      rgb(107 143 122 / 0.45) 82%,
       transparent
     );
   }

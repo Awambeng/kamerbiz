@@ -16,7 +16,7 @@ Give the agent this file plus the task. The agent must:
 
 ### Agent brief (copy-paste)
 
-> You are implementing UI in the KamerBiz web app (`apps/web`): React 19, TypeScript, Vite, Tailwind CSS v4 and shadcn/ui primitives. Read `docs/03-brand/design-system.md` first. Use the existing tokens (`bg-background`, `bg-card`, `text-primary`, `bg-accent`, `text-muted-foreground`, `border-border`), the components in `src/components/ui`, and the existing page patterns. Do not introduce a new colour palette, a second component library, or inline hex colours except brand-tinted artwork. Keep every string bilingual (`en`/`fr`), format money with `Intl.NumberFormat("fr-CM")` plus `" FCFA"`, and keep the vendor shell, storefront and agent portal visually distinct but from the same system. Verify with typecheck, tests and build.
+> You are implementing UI in the KamerBiz web app (`apps/web`): React 19, TypeScript, Vite, Tailwind CSS v4 and shadcn/ui primitives. Read `docs/03-brand/design-system.md` first. Use the existing tokens (`bg-background`, `bg-card`, `text-primary`, `bg-accent`, `text-muted-foreground`, `border-border`), the components in `src/components/ui`, and the existing page patterns. Do not introduce a new colour palette, a second component library, or inline hex colours except brand-tinted artwork. Keep every string bilingual (`en`/`fr`), format money with `Intl.NumberFormat("fr-CM")` plus `" FCFA"`, and keep the vendor shell, storefront and tracking page visually distinct but from the same system. Verify with typecheck, tests and build.
 
 ## 2. Stack and file map
 
@@ -27,7 +27,7 @@ Give the agent this file plus the task. The agent must:
 | Component system | shadcn/ui conventions, hand-maintained                     |
 | Primitives       | Radix UI (`dialog`, `slot`), CVA, `clsx`, `tailwind-merge` |
 | Icons            | `lucide-react`                                             |
-| Type             | Inter Variable, bundled locally                            |
+| Type             | DM Sans Variable (UI) and Cormorant Garamond Variable (display), bundled locally |
 | Tests            | `node:test` + `react-dom/server` rendering tests           |
 
 Key files:
@@ -39,28 +39,30 @@ Key files:
 - `apps/web/src/components/brand/logo.tsx` — logo mark and wordmark.
 - `apps/web/src/lib/utils.ts` — `cn()` class merge and `formatMoney()`.
 - `apps/web/src/App.tsx` — vendor workspace shell and routing.
-- Feature screens: `catalog/`, `orders/`, `dashboard/`, `storefront/`, `agent/`.
+- Feature screens: `catalog/`, `orders/`, `dashboard/`, `storefront/`.
 
 ## 3. Brand foundations
 
-KamerBiz should feel **hopeful, helpful, modern and welcoming**: calm surfaces, strong forest-green structure, gold used for emphasis, coral only for small signals. Never use more than one accent per view.
+KamerBiz should feel **hopeful, helpful, modern and welcoming**: cream surfaces, forest-green structure, sage for calm signals and terracotta for warmth and actions. Never use more than one accent per view.
 
 ### Colour tokens
 
 Defined in `src/styles.css` and exposed as Tailwind utilities.
 
-| Token                 | Value     | Utility examples             | Use                                      |
-| --------------------- | --------- | ---------------------------- | ---------------------------------------- |
-| `--brand-forest`      | `#173D32` | `bg-primary`, `text-primary` | Sidebar, primary buttons, headings       |
-| `--brand-forest-deep` | `#102F28` | `bg-brand-forest-deep`       | Hover, overlays                          |
-| `--brand-gold`        | `#E5B94F` | `bg-accent`, `text-accent`   | Active nav, highlights, commission       |
-| `--brand-ivory`       | `#F7F5EF` | `bg-background`              | Page canvas                              |
-| `--brand-coral`       | `#E4775C` | `bg-brand-coral`             | Small attention signals, never body text |
-| `--success`           | `#2F6B4F` | `text-success`               | Verified, paid, completed                |
-| `--warning`           | `#A9761F` | `text-warning`               | Pending, submitted, low stock            |
-| `--destructive`       | `#B8513C` | `text-destructive`           | Rejected, failed, destructive actions    |
-| `--muted-foreground`  | `#67776E` | `text-muted-foreground`      | Secondary text                           |
-| `--border`            | `#E4E0D2` | `border-border`              | Dividers and outlines                    |
+| Token                    | Value     | Utility examples                | Use                                           |
+| ------------------------ | --------- | ------------------------------- | --------------------------------------------- |
+| `--brand-forest`         | `#24523D` | `bg-primary`, `text-primary`    | Sidebar, primary buttons, headings            |
+| `--brand-forest-deep`    | `#1A3F30` | `bg-brand-forest-deep`          | Overlays, gradients                           |
+| `--brand-sage`           | `#6B8F7A` | `bg-brand-sage`, `text-brand-sage` | Calm signals, active nav indicator, eyebrows |
+| `--brand-cream`          | `#F5F1E8` | `bg-brand-cream`                | Page canvas                                   |
+| `--brand-terracotta`     | `#B96F50` | `bg-accent`, `bg-brand-terracotta` | Accent buttons, the logo leaf, editorial emphasis |
+| `--success`              | `#3C6B50` | `text-success`                  | Verified, paid, completed                     |
+| `--warning`              | `#A9762A` | `text-warning`                  | Pending, submitted, low stock                 |
+| `--destructive`          | `#A9402F` | `text-destructive`              | Rejected, failed, destructive actions         |
+| `--muted-foreground`     | `#656A63` | `text-muted-foreground`         | Secondary text                                |
+| `--border`               | `#E1DBCB` | `border-border`                 | Dividers and outlines                         |
+
+Charcoal `#1F1F1F` is `--foreground`. There is no gold in the palette: earlier gold tokens were replaced by sage and terracotta.
 
 Semantic tokens (`background`, `foreground`, `card`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `border`, `input`, `ring`) follow shadcn/ui naming so generated components work without translation.
 
@@ -72,48 +74,52 @@ KamerBiz ships a dark theme built on the same semantic tokens. The `.dark` class
 
 | Token                | Light     | Dark      |
 | -------------------- | --------- | --------- |
-| `--background`       | `#F7F5EF` | `#0C1815` |
-| `--card`             | `#FFFEFA` | `#13231E` |
-| `--foreground`       | `#1A3129` | `#E9F1EC` |
-| `--primary`          | `#173D32` | `#86CBAA` |
-| `--secondary`        | `#EFE9D8` | `#1C3028` |
-| `--border`           | `#E4E0D2` | `#263B32` |
-| `--muted-foreground` | `#67776E` | `#9DB1A7` |
+| `--background`       | `#F5F1E8` | `#12211B` |
+| `--card`             | `#FFFDF9` | `#182A22` |
+| `--foreground`       | `#1F1F1F` | `#E9EFE9` |
+| `--primary`          | `#24523D` | `#8FC3A6` |
+| `--secondary`        | `#ECE6D9` | `#1E332A` |
+| `--accent`           | `#B96F50` | `#D9936F` |
+| `--border`           | `#E1DBCB` | `#2A3D33` |
+| `--muted-foreground` | `#656A63` | `#A0B2A8` |
 
 Rules:
 
 - Default to the system preference. `src/lib/theme.ts` persists an explicit choice in `kamerbiz-theme`; the inline script in `index.html` applies it before paint so there is no flash.
-- Every shell repeats `ThemeToggle` beside its language control: workspace sidebar and mobile bar, landing header, storefront header, tracking header, agent sidebar and agent mobile bar. Labels come from the screen's `words` object (`themeToggle`).
+- Every shell repeats `ThemeToggle` beside its language control: workspace sidebar and mobile bar, landing header, storefront header and tracking header. Labels come from the screen's `words` object (`themeToggle`).
 - `--primary` is a light accent in dark mode, so text set on the fixed forest sidebar and hero panels uses `.on-forest`, which locally restores light `--primary-foreground`.
-- Elevation utilities (`shadow-card`, `shadow-lifted`, `shadow-float`, `shadow-gold`) read `--elevation-*`, which dark mode retunes to black-tinted shadows.
+- Elevation utilities (`shadow-card`, `shadow-lifted`, `shadow-float`, `shadow-accent`) read `--elevation-*`, which dark mode retunes to black-tinted shadows.
 - If a surface uses a hard-coded light gradient (hero artwork, chart tiles), add a `dark:` counterpart instead of changing the token. Use `dark:shadow-none` on white inset highlights.
-- Gold tints use `text-gold-ink` and coral tints `text-coral-ink`; both have dark values. Never use raw `#7A5A10` for new work.
-- Keep dark-mode artwork within the forest/gold palette; do not introduce a second dark accent.
+- Accent tints use `text-accent-ink` (terracotta) and `text-terracotta-ink`; both have dark values. Never hard-code `#8F5136` for new work.
+- Keep dark-mode artwork within the forest/sage/terracotta palette; do not introduce a second dark accent.
 
 ### Typography
 
-- Family: `"Inter Variable"` via `@fontsource-variable/inter`; utility `font-sans`.
-- Page title: `text-2xl sm:text-3xl font-bold tracking-tight`.
+- UI family: `"DM Sans Variable"` via `@fontsource-variable/dm-sans`; utility `font-sans`.
+- Display family: `"Cormorant Garamond Variable"` via `@fontsource-variable/cormorant-garamond`; utilities `font-display` and `display-title`.
+- Workspace page title: `text-2xl sm:text-3xl font-bold tracking-tight`.
+- Public editorial title: `display-title text-4xl sm:text-5xl text-brand-forest`; reserve the serif for the landing, storefront, product and checkout headings, not for dashboard/chrome.
+- An italic serif word in `text-terracotta-ink` can carry one emphasis in a public headline (for example “Grow *together*”). Never gradient or outline text.
 - Section title: `text-base font-semibold`.
 - Body: `text-sm leading-relaxed text-muted-foreground`.
 - Meta: `text-[11px] text-muted-foreground`.
-- Eyebrow: `eyebrow` utility (11px, bold, uppercase, `#8a6a20`). Use it instead of the raw classes.
+- Eyebrow: `eyebrow` utility (11px, bold, uppercase, sage `#6B8F7A`). Use it instead of the raw classes.
 - Money and metrics: `font-extrabold tracking-tight`; add `tabular-nums` wherever values stack or align.
-- Inter is loaded with `cv02`–`cv04`, `cv11` and `ss01` enabled; headings use `tracking-[-0.03em]`.
+- DM Sans is loaded as a variable font; headings use `tracking-[-0.03em]`.
 
 Use `text-balance` for large headings and `line-clamp-*` for product copy.
 
 ### Shape, spacing and elevation
 
 - Radius: cards `rounded-2xl`, controls `rounded-xl`, pills `rounded-full`.
-- Page padding: `px-4 sm:px-6 lg:px-8` (public pages cap at `max-w-6xl`; workspace at `max-w-[1240px]`).
+- Page padding: `px-4 sm:px-6 lg:px-8` (storefront and product pages use `max-w-7xl`; landing and tracking `max-w-6xl`; workspace at `max-w-[1240px]`).
 - Card padding: `p-5 sm:p-6`; dense list rows `px-5 py-4`.
 - Vertical rhythm: `space-y-6` between page blocks, `gap-3`/`gap-4` inside grids.
-- Elevation: `shadow-card` (default surface), `shadow-lifted` (hover on interactive cards), `shadow-float` (dialogs and the welcome preview), `shadow-gold` (gold CTAs).
+- Elevation: `shadow-card` (default surface), `shadow-lifted` (hover on interactive cards), `shadow-float` (dialogs and the welcome preview), `shadow-accent` (terracotta CTAs).
 - Shadows are warm and forest-tinted, never flat black; each token carries a 1px inset highlight so raised edges catch the light.
 - Borders first, shadows second. KamerBiz should look calm, not floaty: no element is lifted off the page without a hover or dialog reason.
 - Glass is reserved for sticky headers and the dialog overlay (`bg-background/75 backdrop-blur-xl saturate-150`). Content cards stay opaque.
-- Gold hairlines (`.hairline-gold`) mark the top edge of dialogs, dark panels and hero surfaces; use at most one per surface.
+- Sage hairlines (`.hairline-sage`) mark the top edge of dialogs, dark panels and hero surfaces; use at most one per surface.
 
 ### Motion
 
@@ -128,20 +134,22 @@ Components live in `src/components/ui` and are imported with the `@/` alias.
 
 | Component                                                      | Use                                            | Notes                                                                                                                      |
 | -------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `Button`                                                       | Every action                                   | Variants: `default`, `gold`, `secondary`, `outline`, `ghost`, `destructive`, `link`. Sizes: `sm`, `default`, `lg`, `icon`. |
+| `Button`                                                       | Every action                                   | Variants: `default`, `accent`, `secondary`, `outline`, `ghost`, `destructive`, `link`. Sizes: `sm`, `default`, `lg`, `icon`. |
 | `Card`, `CardHeader`, `CardTitle`, `CardContent`, `CardFooter` | Grouped content and panels                     | Use `Card` for any bordered surface outside the shell.                                                                     |
-| `Badge`                                                        | Status, counts, labels                         | Tones: `default`, `gold`, `success`, `warning`, `destructive`, `muted`, `outline`.                                         |
+| `Badge`                                                        | Status, counts, labels                         | Tones: `default`, `accent`, `success`, `warning`, `destructive`, `muted`, `outline`.                                       |
 | `StatusBadge`                                                  | Order, payment and fulfilment state            | Wraps `Badge` and maps status strings to tones.                                                                            |
+| `PaymentMark`                                                  | Mobile Money operator mark                     | Yellow MTN MoMo or orange Orange Money tile with a monogram. Decorative; always pair with the written method name.         |
+| `PaymentMethodCard`                                            | Pay-to details, method choice                  | Static card at checkout with a copy button; pass `onSelect` for the radio-style choice on the tracking page.              |
 | `Input`, `Textarea`, `Label`                                   | Form fields                                    | `Label` renders a stacked uppercase label; wrap the control.                                                               |
 | `Dialog` + parts                                               | Create/edit forms, evidence, mobile navigation | Radix handles focus and escape. Use `showClose={false}` only when the content provides its own close control.              |
-| `Table` + parts                                                | Dense tabular data (agent links, commissions)  | On mobile, prefer stacked cards over wide tables.                                                                          |
+| `Table` + parts                                                | Dense tabular data (stock, order lines)        | On mobile, prefer stacked cards over wide tables.                                                                          |
 | `EmptyState`                                                   | Zero-data states                               | Provide `title`; add `description` and one action when useful.                                                             |
-| `Logo`, `BrandMark`                                            | Brand lockup                                   | Use `inverted` on forest surfaces, `compact` in headers.                                                                   |
+| `Logo`, `BrandMark`                                            | Brand lockup                                   | Leaf-K mark (forest stem and upper leaf, terracotta seedling leaf) plus serif “KamerBiz” wordmark with terracotta “Biz”. Use `inverted` on forest surfaces, `compact` in headers. |
 
 ### Button rules
 
 - One primary action per view. Secondary actions use `secondary`, `outline` or `ghost`.
-- Destructive actions must use `destructive` or `text-destructive` on ghost; never gold.
+- Destructive actions must use `destructive` or `text-destructive` on ghost; never terracotta.
 - Loading text replaces the label (`Saving…`), and the button is disabled while busy.
 - Icon buttons need `aria-label`.
 
@@ -162,10 +170,11 @@ Components live in `src/components/ui` and are imported with the `@/` alias.
 
 ### Vendor workspace (`App.tsx`)
 
-- Fixed forest sidebar at `lg` and above: brand, business switcher, section nav, agent portal, store link, user and language.
+- Fixed forest sidebar at `lg` and above, in four bands: brand, business switcher (`Your businesses` + count, then `Add business`), a scrollable middle with the `Workspace` nav and a `Storefront` link block, and a pinned footer with the signed-in person, language, theme and sign out. The middle scrolls on short screens; the footer never scrolls away.
+- Section labels are small uppercase captions (`Workspace`, `Storefront`); nav rows are 36px high, icons are fixed-width, labels truncate rather than wrap.
 - Below `lg`: sticky top bar with compact logo, store shortcut and menu dialog.
 - Main column: breadcrumb row, feedback banners, then the active screen.
-- Active nav uses gold fill with forest text. Never use gold for two nav items at once.
+- Active nav uses a translucent white fill with a 3px sage bar on the left edge. Only one nav item is active at a time.
 - Theme toggle sits with the language switch; the mobile bar repeats it so the theme is always one tap away.
 
 ### Screen header
@@ -191,30 +200,41 @@ Components live in `src/components/ui` and are imported with the `@/` alias.
 
 ### Public storefront and tracking
 
-- Warmer and more editorial than the workspace: large hero, rounded `[2rem]` surfaces, store initial as artwork, gold/ivory gradients.
-- Same tokens, same buttons; do not import workspace chrome.
+- Warmer and more editorial than the workspace: cream canvas, sticky cream header with inline search and a forest cart pill, forest gradient hero (no customer photo is used as a banner; there is no banner upload yet), white store card (logo, verified check, location, contact pills), serif section titles.
+- Catalogue: white cards on cream, product photo on a `#F1ECE0` tile with a light stock pill, name, forest price and a full-width forest “Add to cart” pill. Category rail uses radio-style rows with counts; sorting is a pill select.
+- Root path is `/store/{slug}` and a product is `/store/{slug}/p/{productId}`. Product links are real anchors; clicks update the URL with `history.pushState` and `popstate` restores the view.
+- The catalogue only presents data the public store API returns: name, description, category, price, stock and image. Category counts, search and sorting are client-side views of that data. Do not invent ratings, reviews, favourites, discounts, colours, sizes or a multi-store marketplace.
+- Stock is shown honestly: `In stock`, `Low stock` (five or fewer) and `Sold out`, derived from `stockQuantity`.
+- Same tokens, same buttons; do not import workspace chrome. The footer may use the fixed forest surface with `on-forest`.
 - Guest checkout must never show sign-in or account prompts.
 - Payment evidence stays private; the customer only sees their own tracking token view.
 
-### Agent portal (`src/agent/AgentPortalPage.tsx`)
+### Mobile Money payments
 
-- Preview only until the agent API exists. It uses sample data and must keep the visible preview banner.
-- Visual language: discovery-first, commission terms always visible next to price, eligibility state explicit.
-- Attribution and commission copy must stay honest: 30-day window, last referral wins, vendor pays outside KamerBiz.
-- Do not invent backend calls or present sample data as real.
+Mobile Money is the payment rail. Show it the way customers already know it from their own apps.
+
+- **Operator marks.** `PaymentMark` renders MTN MoMo on `#FFCB05` with a dark monogram and Orange Money on `#FF7900` with white text. These two brand colours are the only exception to the palette rule; never tint surrounding text or surfaces with them. `PaymentMethodCard` adds a 2px top edge in the operator colour.
+- **Amount first.** Both basket checkout and order tracking open the payment block with a forest gradient panel: the amount in `display-title` (serif, tabular), an “Amount to pay” label, and marks for the enabled methods only. Never show an operator mark the store has not configured.
+- **Pay-to cards.** `PaymentMethodCard` shows the operator, recipient and number, plus a copy button. The number sits in mono so it can be read out and checked digit by digit.
+- **Choosing a method.** On the tracking page the cards are a labelled `role="group"` of toggle buttons (`aria-pressed`) bound to the submitted `methodId`; the checkout page has nothing to choose because payment happens after the order is placed.
+- **Vendor settings.** Two cards side by side (`md:grid-cols-2`): a tinted header with the operator mark, the method name and an on/off switch; then `Recipient name`, `Payment number` (mono, `tel` keyboard) and a full-width `Save method` button with a save icon. The tint is a low-alpha wash of the operator colour over the card, so it survives dark mode. The switch knob sits left when off and right when on; keep `role="switch"` with `aria-checked` and a label that names the method.
+- **Receipt upload.** Dashed dropzone, one image, `JPG, PNG or WebP · up to 5 MB`. After a file is chosen the zone turns green and shows the filename. Keep the submit button disabled until a method and a receipt are present.
+- **Honesty.** A receipt is not proof of payment. Say “the store checks its own Mobile Money account”; never imply automatic verification. Mark the flow “Payment not submitted”, “Payment submitted”, “Payment verified” or “Payment rejected” — never collapse it into the order status.
 
 ## 6. Content and localisation
 
 - Every screen owns a `words = { en: {...}, fr: {...} } as const` object. Add both languages in the same change.
 - English is the default; French must be a complete translation, not a partial fallback.
-- Money: `new Intl.NumberFormat("fr-CM").format(value) + " FCFA"`.
+- Money: `new Intl.NumberFormat("fr-CM").format(value)` + `" FCFA"`, with the locale's narrow no-break space replaced by a regular space so serif headings keep the gap (`format(value).replace(/[\u202f\u00a0]/g, " ")`).
 - Dates: `Intl.DateTimeFormat` with `fr-CM`/`en-CM` or `fr-FR`/`en-GB` as already used per screen.
-- Prefer plain words over technical terms. Say "payment evidence", not "blob"; "store address", not "slug".
+- Prefer plain words over technical terms. Say "receipt" or "proof of payment", not "blob" or "evidence"; "store address", not "slug".
+- Payment copy: “send the total on Mobile Money”, “upload the receipt”, “the store confirms the transfer”. Address the reader directly and keep sentences short.
+- Avoid stock marketing filler (“seamless”, “empowering”, “unlock”). Say what the screen does and what happens next.
 - Never promise growth, automatic payment confirmation, or that a screenshot proves payment.
 
 ## 7. Accessibility
 
-- Target WCAG 2.2 AA contrast. Forest on ivory, ivory on forest and dark text on gold pass; coral and muted gold are for signals, not body copy.
+- Target WCAG 2.2 AA contrast. Forest on cream, cream on forest and dark text on terracotta pass; sage and muted terracotta are for signals, not body copy.
 - Keep the global `:focus-visible` ring and per-control ring styles.
 - Dialogs come from Radix; always include `DialogTitle` (use `sr-only` when the title is visual only).
 - Icon-only controls need `aria-label`. Decorative icons use `aria-hidden="true"`.
@@ -251,6 +271,6 @@ Components live in `src/components/ui` and are imported with the `@/` alias.
 
 ## 10. Current gaps
 
-- The agent portal is UI scaffolding with sample data; no agent, referral, attribution or commission API exists yet.
-- Marketing pages, pricing, settings, team management and admin are not designed yet.
-- Product categories are still free text in the catalogue.
+- Marketing pages, pricing, settings, team management and admin are not designed yet. The agent network has no UI until its API exists.
+- Product categories are still free text in the catalogue, so the storefront groups them exactly as the vendor typed them.
+- A public multi-store marketplace (featured stores, cross-store search, ratings) is not implemented; the storefront is the supported public surface.

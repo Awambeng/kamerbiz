@@ -83,7 +83,7 @@ const words = {
   },
 } as const;
 
-const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value) + " FCFA";
+const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
 function paymentLabel(order: Order, language: "en" | "fr") {
   if (order.paymentStatus === "VERIFIED") return language === "fr" ? "Vérifié" : "Verified";
@@ -241,7 +241,7 @@ export default function OrdersPage({ businessId, language }: Props) {
                         </p>
                       )}
                       {order.note && (
-                        <p className="rounded-lg bg-accent/10 px-3 py-2 text-xs leading-relaxed text-gold-ink">
+                        <p className="rounded-lg bg-accent/10 px-3 py-2 text-xs leading-relaxed text-accent-ink">
                           <span className="font-semibold">{t.note}: </span>
                           {order.note}
                         </p>
@@ -267,7 +267,7 @@ export default function OrdersPage({ businessId, language }: Props) {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-[linear-gradient(180deg,rgb(239_233_216/0.25),rgb(239_233_216/0.45))] px-5 py-3 sm:px-6">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-[linear-gradient(180deg,rgb(239_233_216/0.25),rgb(239_233_216/0.45))] px-5 py-3 sm:px-6 dark:bg-[linear-gradient(180deg,rgb(255_255_255/0.015),rgb(255_255_255/0.045))]">
                     {order.status === "NEW" ? (
                       <>
                         <Button

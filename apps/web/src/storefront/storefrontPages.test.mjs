@@ -46,6 +46,9 @@ const ui = {
   DialogContent: passthrough(),
   DialogHeader: passthrough(),
   DialogFooter: passthrough(),
+  PaymentMark: () => React.createElement("span"),
+  PaymentMethodCard: ({ type, paymentNumber }) =>
+    React.createElement("span", null, `${type} `, paymentNumber),
   DialogTitle: passthrough("h2"),
   DialogDescription: passthrough("p"),
 };
@@ -337,7 +340,7 @@ test("customer tracking page renders the translated order progress", async () =>
   assert.match(html, /Nouvelle/);
   assert.match(html, /Non planifiée/);
   assert.match(html, /Montant à payer/);
-  assert.match(html, /Capture du paiement/);
+  assert.match(html, /Reçu de paiement/);
   assert.match(html, /Envoyer la preuve de paiement/);
 });
 
@@ -363,9 +366,10 @@ test("vendor payment workspace exposes bilingual payment controls", async () => 
   const html = renderToStaticMarkup(
     React.createElement(PaymentsPage, { businessId: "business-1", language: "fr", role: "OWNER" }),
   );
-  assert.match(html, /Instructions de paiement/);
+  assert.match(html, /Moyens de paiement/);
   assert.match(html, /MTN Mobile Money/);
   assert.match(html, /Orange Money/);
+  assert.match(html, /Numéro de paiement/);
   assert.match(html, /Preuves de paiement/);
   assert.match(html, /Enregistrer/);
 });
@@ -385,7 +389,7 @@ test("customer tracking renders verified and rejected payment states in French",
   ]);
   const verified = renderToStaticMarkup(React.createElement(verifiedPage));
   assert.match(verified, /Paiement vérifié/);
-  assert.doesNotMatch(verified, /Capture du paiement/);
+  assert.doesNotMatch(verified, /Reçu de paiement/);
 
   const rejectedPage = await loadPage("./OrderTrackingPage.tsx", [
     {
@@ -409,7 +413,7 @@ test("customer tracking renders verified and rejected payment states in French",
   const rejected = renderToStaticMarkup(React.createElement(rejectedPage));
   assert.match(rejected, /Paiement refusé/);
   assert.match(rejected, /Montant incorrect/);
-  assert.match(rejected, /Capture du paiement/);
+  assert.match(rejected, /Reçu de paiement/);
 });
 
 test("vendor payment queue shows the customer order reference and review actions in French", async () => {
