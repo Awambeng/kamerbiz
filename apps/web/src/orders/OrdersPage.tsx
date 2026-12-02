@@ -279,6 +279,11 @@ export default function OrdersPage({ businessId, language }: Props) {
                           <Check className="size-3.5" aria-hidden="true" />
                           {t.accept}
                         </Button>
+                        {order.paymentStatus !== "VERIFIED" && (
+                          <span className="text-xs text-muted-foreground">
+                            {t.paymentPending}
+                          </span>
+                        )}
                         <Button
                           variant="ghost"
                           size="sm"

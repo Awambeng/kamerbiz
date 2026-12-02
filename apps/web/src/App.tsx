@@ -477,29 +477,6 @@ function BusinessWorkspace() {
           })}
         </div>
 
-        {selected && (
-          <div className="space-y-1.5">
-            <span className="block px-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
-              {t.storefront}
-            </span>
-            <a
-              href={`/store/${selected.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="group flex w-full items-center gap-2.5 rounded-xl bg-white/[0.04] px-2.5 py-2 text-[13px] font-medium text-primary-foreground/80 ring-1 ring-inset ring-white/[0.08] transition-colors hover:bg-white/[0.07] hover:text-primary-foreground"
-            >
-              <Store className="size-4 shrink-0 text-primary-foreground/60" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">{t.viewStore}</span>
-              <ArrowUpRight
-                className="size-3.5 shrink-0 opacity-50 transition-opacity group-hover:opacity-100"
-                aria-hidden="true"
-              />
-            </a>
-            <p className="truncate px-1.5 font-mono text-[10px] text-primary-foreground/40">
-              /store/{selected.slug}
-            </p>
-          </div>
-        )}
       </div>
 
       <div className="shrink-0 space-y-3 border-t border-white/10 bg-black/10 px-4 py-4">
