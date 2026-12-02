@@ -11,6 +11,51 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const jsxRuntimeUrl = pathToFileURL(require.resolve("react/jsx-runtime")).href;
 let moduleSequence = 0;
 
+const passthrough = (Tag = "div") =>
+  function Stub({ children, ...props }) {
+    return React.createElement(
+      Tag,
+      {
+        ...(props.disabled !== undefined ? { disabled: props.disabled } : {}),
+        ...(props.href !== undefined ? { href: props.href } : {}),
+      },
+      children,
+    );
+  };
+
+const ui = {
+  Button: passthrough("button"),
+  Input: (props) =>
+    React.createElement("input", {
+      disabled: props.disabled,
+      placeholder: props.placeholder,
+      "aria-label": props["aria-label"],
+    }),
+  Textarea: passthrough("textarea"),
+  Label: passthrough("label"),
+  Badge: passthrough("span"),
+  Card: passthrough(),
+  CardContent: passthrough(),
+  CardHeader: passthrough(),
+  CardTitle: passthrough("h3"),
+  CardDescription: passthrough("p"),
+  EmptyState: ({ title, description, action }) =>
+    React.createElement("div", null, title, description, action),
+  StatusBadge: ({ label }) => React.createElement("span", null, label),
+  Dialog: ({ open, children }) => (open ? React.createElement("div", null, children) : null),
+  DialogContent: passthrough(),
+  DialogHeader: passthrough(),
+  DialogFooter: passthrough(),
+  PaymentMark: () => React.createElement("span"),
+  PaymentMethodCard: ({ type, paymentNumber }) =>
+    React.createElement("span", null, `${type} `, paymentNumber),
+  DialogTitle: passthrough("h2"),
+  DialogDescription: passthrough("p"),
+};
+
+const icons = new Proxy({}, { get: () => () => React.createElement("span") });
+const BrandLogo = () => React.createElement("span", null, "KamerBiz");
+
 const orderStatusLabel = (language, value) => {
   const labels = {
     en: {
@@ -88,10 +133,30 @@ async function loadPage(path, stateValues = []) {
     .replace(/import "\.\/orders\.css";/, "")
     .replace(/import "\.\/storefront\.css";/, "")
     .replace(/import "\.\.\/orders\/payment\.css";/, "")
-    .replace(/import "\.\/payment\.css";/, "");
+    .replace(/import "\.\/payment\.css";/, "")
+    .replace(
+      /import \{([^;]*?)\} from "[^"]*components\/ui\/[^"]+";/g,
+      (_, names) => `const {${names}} = globalThis.__pageMocks.UI;`,
+    )
+    .replace(
+      /import \{ ThemeToggle \} from "[^"]*components\/theme-toggle";/,
+      "const { ThemeToggle } = globalThis.__pageMocks;",
+    )
+    .replace(
+      /import \{ Logo \} from "[^"]*components\/brand\/logo";/,
+      "const { Logo } = globalThis.__pageMocks;",
+    )
+    .replace(
+      /import \{([^;]*?)\} from "lucide-react";/g,
+      (_, names) => `const {${names}} = globalThis.__pageMocks.Icons;`,
+    );
 
   globalThis.__pageMocks = {
     React: mockReact(stateValues),
+    UI: ui,
+    Icons: icons,
+    Logo: BrandLogo,
+    ThemeToggle: () => React.createElement("button", { type: "button", "aria-label": "Theme" }),
     useApi: () => async () => ({ ok: true, json: async () => [] }),
     orderStatusLabel,
     nextFulfilmentStatuses,
@@ -275,7 +340,7 @@ test("customer tracking page renders the translated order progress", async () =>
   assert.match(html, /Nouvelle/);
   assert.match(html, /Non planifiée/);
   assert.match(html, /Montant à payer/);
-  assert.match(html, /Capture du paiement/);
+  assert.match(html, /Reçu de paiement/);
   assert.match(html, /Envoyer la preuve de paiement/);
 });
 
@@ -301,9 +366,10 @@ test("vendor payment workspace exposes bilingual payment controls", async () => 
   const html = renderToStaticMarkup(
     React.createElement(PaymentsPage, { businessId: "business-1", language: "fr", role: "OWNER" }),
   );
-  assert.match(html, /Instructions de paiement/);
+  assert.match(html, /Moyens de paiement/);
   assert.match(html, /MTN Mobile Money/);
   assert.match(html, /Orange Money/);
+  assert.match(html, /Numéro de paiement/);
   assert.match(html, /Preuves de paiement/);
   assert.match(html, /Enregistrer/);
 });
@@ -323,7 +389,7 @@ test("customer tracking renders verified and rejected payment states in French",
   ]);
   const verified = renderToStaticMarkup(React.createElement(verifiedPage));
   assert.match(verified, /Paiement vérifié/);
-  assert.doesNotMatch(verified, /Capture du paiement/);
+  assert.doesNotMatch(verified, /Reçu de paiement/);
 
   const rejectedPage = await loadPage("./OrderTrackingPage.tsx", [
     {
@@ -347,7 +413,7 @@ test("customer tracking renders verified and rejected payment states in French",
   const rejected = renderToStaticMarkup(React.createElement(rejectedPage));
   assert.match(rejected, /Paiement refusé/);
   assert.match(rejected, /Montant incorrect/);
-  assert.match(rejected, /Capture du paiement/);
+  assert.match(rejected, /Reçu de paiement/);
 });
 
 test("vendor payment queue shows the customer order reference and review actions in French", async () => {

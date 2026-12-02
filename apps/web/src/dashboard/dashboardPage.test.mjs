@@ -11,6 +11,35 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const jsxRuntimeUrl = pathToFileURL(require.resolve("react/jsx-runtime")).href;
 let moduleSequence = 0;
 
+const passthrough = (Tag = "div") =>
+  function Stub({ children, ...props }) {
+    return React.createElement(
+      Tag,
+      {
+        ...(props.disabled !== undefined ? { disabled: props.disabled } : {}),
+        ...(props.href !== undefined ? { href: props.href } : {}),
+      },
+      children,
+    );
+  };
+
+const ui = {
+  Button: passthrough("button"),
+  Input: passthrough("input"),
+  Label: passthrough("label"),
+  Badge: passthrough("span"),
+  Card: passthrough(),
+  CardContent: passthrough(),
+  CardHeader: passthrough(),
+  CardTitle: passthrough("h3"),
+  CardFooter: passthrough(),
+  EmptyState: ({ title, description, action }) =>
+    React.createElement("div", null, title, description, action),
+  StatusBadge: ({ label }) => React.createElement("span", null, label),
+};
+
+const icons = new Proxy({}, { get: () => () => React.createElement("span") });
+
 function mockReact(stateValues) {
   let index = 0;
   return {
@@ -38,10 +67,20 @@ async function loadDashboard(stateValues) {
       /import \{ useApi \} from "\.\.\/auth\/api";/,
       "const { useApi } = globalThis.__dashboardMocks;",
     )
-    .replace(/import "\.\/dashboard\.css";/, "");
+    .replace(/import "\.\/dashboard\.css";/, "")
+    .replace(
+      /import \{([^;]*?)\} from "[^"]*components\/ui\/[^"]+";/g,
+      (_, names) => `const {${names}} = globalThis.__dashboardMocks.UI;`,
+    )
+    .replace(
+      /import \{([^;]*?)\} from "lucide-react";/g,
+      (_, names) => `const {${names}} = globalThis.__dashboardMocks.Icons;`,
+    );
 
   globalThis.__dashboardMocks = {
     React: mockReact(stateValues),
+    UI: ui,
+    Icons: icons,
     useApi: () => async () => ({ ok: true, json: async () => [] }),
   };
   const compiled = await transformWithOxc(transformed, path, { jsx: { runtime: "automatic" } });
@@ -162,7 +201,7 @@ test("dashboard excludes verified orders older than 30 days and counts stock ale
   const html = renderToStaticMarkup(React.createElement(DashboardPage, props));
   assert.match(html, /12\s*500,5 FCFA/);
   assert.doesNotMatch(html, /102\s*500,5 FCFA/);
-  assert.match(html, /<strong>3<\/strong>/);
+  assert.match(html, /<strong[^>]*>3<\/strong>/);
   assert.match(html, /Low one/);
   assert.match(html, /Low two/);
   assert.match(html, /Empty one/);

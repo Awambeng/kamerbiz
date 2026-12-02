@@ -16,12 +16,13 @@ KamerBiz is building simple, accessible tools to help Cameroonian small business
 4. [Technical overview](docs/04-technical/technical-overview.md)
 5. [Development workflow](docs/05-delivery/development-workflow.md)
 6. [Security baseline](docs/04-technical/security-baseline.md)
-7. [Contributing and onboarding](CONTRIBUTING.md)
-8. [Architecture Decision Records](docs/06-decisions/README.md)
+7. [Design system](docs/03-brand/design-system.md)
+8. [Contributing and onboarding](CONTRIBUTING.md)
+9. [Architecture Decision Records](docs/06-decisions/README.md)
 
 ## Repository structure
 
-- `apps/web`: React + TypeScript web experience.
+- `apps/web`: React + TypeScript web experience. UI follows the [design system](docs/03-brand/design-system.md).
 - `services/api`: Java 21 + Spring Boot modular monolith API.
 - `docs`: product, technical, delivery and architecture documentation.
 - `.github`: issue and PR templates, ownership, dependency updates and CI.

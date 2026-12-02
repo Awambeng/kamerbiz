@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { ImagePlus, Upload } from "lucide-react";
 import { useApi } from "../auth/api";
 import { matchProductImages, type ProductImageTarget } from "./productImageMatching.mjs";
 import {
   hasValidProductImageSelection,
   uploadAndAssignProductImages,
 } from "./productImageUploadWorkflow.mjs";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 
 type Props = {
   businessId: string;
@@ -93,43 +96,63 @@ export default function ProductImageUploader({
   }
 
   return (
-    <div className="product-import">
-      <div>
-        <strong>{t.title}</strong>
-        <p>{t.help}</p>
-      </div>
-      <input
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        multiple
-        disabled={busy}
-        onChange={(event) => selectFiles(Array.from(event.target.files ?? []))}
-      />
-      {files.length > 0 && (
-        <div className="product-import-result">
-          <strong>
-            {matches.filter((match) => match.product).length} {t.matched}
-          </strong>
-          {matches.map(({ file, product, ambiguous }) => (
-            <p key={file.name}>
-              {file.name} {"→"} {product?.name ?? (ambiguous ? t.ambiguous : t.unmatched)}
-            </p>
-          ))}
+    <Card>
+      <CardContent className="space-y-4 p-5">
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
+            <ImagePlus className="size-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold">{t.title}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t.help}</p>
+          </div>
         </div>
-      )}
-      <button
-        className="subtle-button"
-        disabled={files.length === 0 || busy || !matches.some((match) => match.product)}
-        onClick={() => void upload()}
-      >
-        {busy ? t.uploading : t.upload}
-      </button>
-      {message && <p>{message}</p>}
-      {error && (
-        <p className="product-error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input bg-card px-3 py-2 text-xs font-semibold transition-colors hover:border-primary/30">
+            <Upload className="size-3.5" aria-hidden="true" />
+            {t.title}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              disabled={busy}
+              className="sr-only"
+              onChange={(event) => selectFiles(Array.from(event.target.files ?? []))}
+            />
+          </label>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={files.length === 0 || busy || !matches.some((match) => match.product)}
+            onClick={() => void upload()}
+          >
+            {busy ? t.uploading : t.upload}
+          </Button>
+        </div>
+
+        {files.length > 0 && (
+          <div className="rounded-xl bg-secondary/40 p-3">
+            <strong className="text-xs font-semibold">
+              {matches.filter((match) => match.product).length} {t.matched}
+            </strong>
+            <ul className="mt-1.5 space-y-0.5 text-[11px] text-muted-foreground">
+              {matches.map(({ file, product, ambiguous }) => (
+                <li key={file.name} className="truncate">
+                  {file.name} {"→"} {product?.name ?? (ambiguous ? t.ambiguous : t.unmatched)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {message && <p className="text-xs font-medium text-success">{message}</p>}
+        {error && (
+          <p className="text-xs text-destructive" role="alert">
+            {error}
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

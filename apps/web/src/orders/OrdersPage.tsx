@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { Check, MapPin, Phone, Truck, X } from "lucide-react";
 import { useApi } from "../auth/api";
 import { nextFulfilmentStatuses, orderStatusLabel } from "./orderStatus";
-import "./orders.css";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 type Item = {
   name: string;
@@ -50,6 +55,9 @@ const words = {
     paymentVerified: "Verified",
     paymentPending: "Awaiting payment verification",
     failed: "Could not load or update orders.",
+    items: "items",
+    total: "Total",
+    note: "Customer note",
   },
   fr: {
     title: "Commandes",
@@ -69,10 +77,23 @@ const words = {
     paymentVerified: "Vérifié",
     paymentPending: "En attente de vérification",
     failed: "Impossible de charger ou modifier les commandes.",
+    items: "articles",
+    total: "Total",
+    note: "Note du client",
   },
 } as const;
 
-const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value) + " FCFA";
+const money = (value: number) =>
+  new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
+
+function paymentLabel(order: Order, language: "en" | "fr") {
+  if (order.paymentStatus === "VERIFIED") return language === "fr" ? "Vérifié" : "Verified";
+  if (order.paymentStatus === "SUBMITTED") {
+    return language === "fr" ? "En attente de vérification" : "Awaiting verification";
+  }
+  if (order.paymentStatus === "REJECTED") return language === "fr" ? "Refusé" : "Rejected";
+  return language === "fr" ? "Non payé" : "Unpaid";
+}
 
 export default function OrdersPage({ businessId, language }: Props) {
   const api = useApi();
@@ -135,121 +156,171 @@ export default function OrdersPage({ businessId, language }: Props) {
   }
 
   return (
-    <section className="orders-page">
-      <header>
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">{t.title}</p>
-          <h2>{t.title}</h2>
-          <p>{t.intro}</p>
+          <h1 className="mt-2 text-2xl font-bold tracking-[-0.03em] sm:text-3xl">{t.title}</h1>
+          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">{t.intro}</p>
         </div>
-        <span className="orders-count">{orders.length}</span>
+        <Badge variant="outline" className="px-3 py-1.5 text-xs">
+          {orders.length} {t.items}
+        </Badge>
       </header>
+
       {error && (
-        <p role="alert" className="orders-error">
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive"
+        >
           {error}
         </p>
       )}
+
       {loading ? (
-        <p className="orders-empty">{t.loading}</p>
-      ) : orders.length === 0 && !error ? (
-        <p className="orders-empty">{t.empty}</p>
-      ) : (
-        <div className="orders-list">
-          {orders.map((order) => (
-            <article className="vendor-order" key={order.id}>
-              <div className="vendor-order-heading">
-                <div>
-                  <strong>{order.reference}</strong>
-                  <small>
-                    {new Date(order.createdAt).toLocaleString(
-                      language === "fr" ? "fr-FR" : "en-GB",
-                    )}
-                  </small>
-                </div>
-                <span className={`order-status status-${order.status.toLowerCase()}`}>
-                  {orderStatusLabel(language, order.status)}
-                </span>
-              </div>
-              <div className="vendor-order-customer">
-                <strong>{order.customerName}</strong>
-                <a href={`tel:${order.phone}`}>{order.phone}</a>
-                <span>{order.fulfilmentMethod === "DELIVERY" ? t.delivery : t.pickup}</span>
-              </div>
-              {order.deliveryAddress && (
-                <p className="vendor-order-address">{order.deliveryAddress}</p>
-              )}
-              <div className="vendor-order-items">
-                {order.items.map((item, index) => (
-                  <div key={index}>
-                    <span>
-                      {item.quantity} × {item.name}
-                    </span>
-                    <strong>{money(item.total)}</strong>
-                  </div>
-                ))}
-              </div>
-              <div className="vendor-order-total">
-                <span>Total</span>
-                <strong>{money(order.total)}</strong>
-              </div>
-              <p className="vendor-order-note">
-                {t.payment}:{" "}
-                {order.paymentStatus === "VERIFIED"
-                  ? t.paymentVerified
-                  : order.paymentStatus === "SUBMITTED"
-                    ? t.paymentPending
-                    : order.paymentStatus === "REJECTED"
-                      ? language === "fr"
-                        ? "Refusé"
-                        : "Rejected"
-                      : language === "fr"
-                        ? "Non payé"
-                        : "Unpaid"}
-              </p>
-              {order.note && <p className="vendor-order-note">{order.note}</p>}
-              <footer>
-                {order.status === "NEW" ? (
-                  <>
-                    <button
-                      disabled={busy === order.id || order.paymentStatus !== "VERIFIED"}
-                      title={order.paymentStatus !== "VERIFIED" ? t.paymentPending : undefined}
-                      onClick={() => void decide(order, "ACCEPT")}
-                    >
-                      {t.accept}
-                    </button>
-                    <button
-                      className="order-reject"
-                      disabled={busy === order.id}
-                      onClick={() => void decide(order, "REJECT")}
-                    >
-                      {t.reject}
-                    </button>
-                  </>
-                ) : order.status === "ACCEPTED" &&
-                  nextFulfilmentStatuses(order.fulfilmentMethod, order.fulfilmentStatus).length >
-                    0 ? (
-                  <select
-                    disabled={busy === order.id}
-                    value={order.fulfilmentStatus}
-                    onChange={(event) => void update(order, event.target.value)}
-                  >
-                    <option value={order.fulfilmentStatus}>
-                      {orderStatusLabel(language, order.fulfilmentStatus)}
-                    </option>
-                    {nextFulfilmentStatuses(order.fulfilmentMethod, order.fulfilmentStatus).map(
-                      (status) => (
-                        <option key={status} value={status}>
-                          {orderStatusLabel(language, status)}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                ) : (
-                  <span>{orderStatusLabel(language, order.fulfilmentStatus)}</span>
-                )}
-              </footer>
-            </article>
+        <div className="space-y-3">
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="h-44 animate-pulse rounded-2xl bg-secondary/60" />
           ))}
+          <p className="sr-only">{t.loading}</p>
+        </div>
+      ) : orders.length === 0 && !error ? (
+        <EmptyState icon={<Truck className="size-5" aria-hidden="true" />} title={t.empty} />
+      ) : (
+        <div className="space-y-4">
+          {orders.map((order) => {
+            const nextStatuses = nextFulfilmentStatuses(
+              order.fulfilmentMethod,
+              order.fulfilmentStatus,
+            );
+            return (
+              <Card
+                key={order.id}
+                className="overflow-hidden transition-shadow duration-300 hover:shadow-lifted"
+              >
+                <CardContent className="p-0">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
+                    <div>
+                      <p className="font-mono text-xs font-semibold tracking-wide">
+                        {order.reference}
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {new Date(order.createdAt).toLocaleString(
+                          language === "fr" ? "fr-FR" : "en-GB",
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge
+                        value={order.paymentStatus}
+                        label={`${t.payment}: ${paymentLabel(order, language)}`}
+                      />
+                      <StatusBadge
+                        value={order.status}
+                        label={orderStatusLabel(language, order.status)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-5 px-5 py-4 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold">{order.customerName}</p>
+                      <a
+                        href={`tel:${order.phone}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                      >
+                        <Phone className="size-3.5" aria-hidden="true" />
+                        {order.phone}
+                      </a>
+                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <MapPin className="size-3.5" aria-hidden="true" />
+                        {order.fulfilmentMethod === "DELIVERY" ? t.delivery : t.pickup}
+                      </p>
+                      {order.deliveryAddress && (
+                        <p className="rounded-lg bg-secondary/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                          {order.deliveryAddress}
+                        </p>
+                      )}
+                      {order.note && (
+                        <p className="rounded-lg bg-accent/10 px-3 py-2 text-xs leading-relaxed text-accent-ink">
+                          <span className="font-semibold">{t.note}: </span>
+                          {order.note}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {order.items.map((item, index) => (
+                        <div
+                          key={index}
+                          className="flex items-center justify-between gap-3 text-xs"
+                        >
+                          <span className="text-muted-foreground">
+                            {item.quantity} × {item.name}
+                          </span>
+                          <span className="font-semibold">{money(item.total)}</span>
+                        </div>
+                      ))}
+                      <div className="flex items-center justify-between border-t border-border/70 pt-2 text-sm">
+                        <span className="text-muted-foreground">{t.total}</span>
+                        <strong className="font-bold">{money(order.total)}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-[linear-gradient(180deg,rgb(239_233_216/0.25),rgb(239_233_216/0.45))] px-5 py-3 sm:px-6 dark:bg-[linear-gradient(180deg,rgb(255_255_255/0.015),rgb(255_255_255/0.045))]">
+                    {order.status === "NEW" ? (
+                      <>
+                        <Button
+                          size="sm"
+                          disabled={busy === order.id || order.paymentStatus !== "VERIFIED"}
+                          title={order.paymentStatus !== "VERIFIED" ? t.paymentPending : undefined}
+                          onClick={() => void decide(order, "ACCEPT")}
+                        >
+                          <Check className="size-3.5" aria-hidden="true" />
+                          {t.accept}
+                        </Button>
+                        {order.paymentStatus !== "VERIFIED" && (
+                          <span className="text-xs text-muted-foreground">{t.paymentPending}</span>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:bg-destructive/8 hover:text-destructive"
+                          disabled={busy === order.id}
+                          onClick={() => void decide(order, "REJECT")}
+                        >
+                          <X className="size-3.5" aria-hidden="true" />
+                          {t.reject}
+                        </Button>
+                      </>
+                    ) : order.status === "ACCEPTED" && nextStatuses.length > 0 ? (
+                      <select
+                        disabled={busy === order.id}
+                        value={order.fulfilmentStatus}
+                        onChange={(event) => void update(order, event.target.value)}
+                        className="h-9 rounded-lg border border-input bg-card px-3 text-xs font-semibold focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 focus-visible:outline-none"
+                      >
+                        <option value={order.fulfilmentStatus}>
+                          {orderStatusLabel(language, order.fulfilmentStatus)}
+                        </option>
+                        {nextStatuses.map((status) => (
+                          <option key={status} value={status}>
+                            {orderStatusLabel(language, status)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                        <Truck className="size-3.5" aria-hidden="true" />
+                        {orderStatusLabel(language, order.fulfilmentStatus)}
+                      </span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
     </section>
