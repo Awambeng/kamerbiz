@@ -20,15 +20,15 @@ Give the agent this file plus the task. The agent must:
 
 ## 2. Stack and file map
 
-| Concern          | Choice                                                     |
-| ---------------- | ---------------------------------------------------------- |
-| Framework        | React 19 + TypeScript (strict), Vite 8                     |
-| Styling          | Tailwind CSS v4 through `@tailwindcss/vite`                |
-| Component system | shadcn/ui conventions, hand-maintained                     |
-| Primitives       | Radix UI (`dialog`, `slot`), CVA, `clsx`, `tailwind-merge` |
-| Icons            | `lucide-react`                                             |
+| Concern          | Choice                                                                           |
+| ---------------- | -------------------------------------------------------------------------------- |
+| Framework        | React 19 + TypeScript (strict), Vite 8                                           |
+| Styling          | Tailwind CSS v4 through `@tailwindcss/vite`                                      |
+| Component system | shadcn/ui conventions, hand-maintained                                           |
+| Primitives       | Radix UI (`dialog`, `slot`), CVA, `clsx`, `tailwind-merge`                       |
+| Icons            | `lucide-react`                                                                   |
 | Type             | DM Sans Variable (UI) and Cormorant Garamond Variable (display), bundled locally |
-| Tests            | `node:test` + `react-dom/server` rendering tests           |
+| Tests            | `node:test` + `react-dom/server` rendering tests                                 |
 
 Key files:
 
@@ -49,18 +49,18 @@ KamerBiz should feel **hopeful, helpful, modern and welcoming**: cream surfaces,
 
 Defined in `src/styles.css` and exposed as Tailwind utilities.
 
-| Token                    | Value     | Utility examples                | Use                                           |
-| ------------------------ | --------- | ------------------------------- | --------------------------------------------- |
-| `--brand-forest`         | `#24523D` | `bg-primary`, `text-primary`    | Sidebar, primary buttons, headings            |
-| `--brand-forest-deep`    | `#1A3F30` | `bg-brand-forest-deep`          | Overlays, gradients                           |
-| `--brand-sage`           | `#6B8F7A` | `bg-brand-sage`, `text-brand-sage` | Calm signals, active nav indicator, eyebrows |
-| `--brand-cream`          | `#F5F1E8` | `bg-brand-cream`                | Page canvas                                   |
-| `--brand-terracotta`     | `#B96F50` | `bg-accent`, `bg-brand-terracotta` | Accent buttons, the logo leaf, editorial emphasis |
-| `--success`              | `#3C6B50` | `text-success`                  | Verified, paid, completed                     |
-| `--warning`              | `#A9762A` | `text-warning`                  | Pending, submitted, low stock                 |
-| `--destructive`          | `#A9402F` | `text-destructive`              | Rejected, failed, destructive actions         |
-| `--muted-foreground`     | `#656A63` | `text-muted-foreground`         | Secondary text                                |
-| `--border`               | `#E1DBCB` | `border-border`                 | Dividers and outlines                         |
+| Token                 | Value     | Utility examples                   | Use                                               |
+| --------------------- | --------- | ---------------------------------- | ------------------------------------------------- |
+| `--brand-forest`      | `#24523D` | `bg-primary`, `text-primary`       | Sidebar, primary buttons, headings                |
+| `--brand-forest-deep` | `#1A3F30` | `bg-brand-forest-deep`             | Overlays, gradients                               |
+| `--brand-sage`        | `#6B8F7A` | `bg-brand-sage`, `text-brand-sage` | Calm signals, active nav indicator, eyebrows      |
+| `--brand-cream`       | `#F5F1E8` | `bg-brand-cream`                   | Page canvas                                       |
+| `--brand-terracotta`  | `#B96F50` | `bg-accent`, `bg-brand-terracotta` | Accent buttons, the logo leaf, editorial emphasis |
+| `--success`           | `#3C6B50` | `text-success`                     | Verified, paid, completed                         |
+| `--warning`           | `#A9762A` | `text-warning`                     | Pending, submitted, low stock                     |
+| `--destructive`       | `#A9402F` | `text-destructive`                 | Rejected, failed, destructive actions             |
+| `--muted-foreground`  | `#656A63` | `text-muted-foreground`            | Secondary text                                    |
+| `--border`            | `#E1DBCB` | `border-border`                    | Dividers and outlines                             |
 
 Charcoal `#1F1F1F` is `--foreground`. There is no gold in the palette: earlier gold tokens were replaced by sage and terracotta.
 
@@ -99,7 +99,7 @@ Rules:
 - Display family: `"Cormorant Garamond Variable"` via `@fontsource-variable/cormorant-garamond`; utilities `font-display` and `display-title`.
 - Workspace page title: `text-2xl sm:text-3xl font-bold tracking-tight`.
 - Public editorial title: `display-title text-4xl sm:text-5xl text-brand-forest`; reserve the serif for the landing, storefront, product and checkout headings, not for dashboard/chrome.
-- An italic serif word in `text-terracotta-ink` can carry one emphasis in a public headline (for example “Grow *together*”). Never gradient or outline text.
+- An italic serif word in `text-terracotta-ink` can carry one emphasis in a public headline (for example “Grow _together_”). Never gradient or outline text.
 - Section title: `text-base font-semibold`.
 - Body: `text-sm leading-relaxed text-muted-foreground`.
 - Meta: `text-[11px] text-muted-foreground`.
@@ -132,18 +132,18 @@ Use `text-balance` for large headings and `line-clamp-*` for product copy.
 
 Components live in `src/components/ui` and are imported with the `@/` alias.
 
-| Component                                                      | Use                                            | Notes                                                                                                                      |
-| -------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `Button`                                                       | Every action                                   | Variants: `default`, `accent`, `secondary`, `outline`, `ghost`, `destructive`, `link`. Sizes: `sm`, `default`, `lg`, `icon`. |
-| `Card`, `CardHeader`, `CardTitle`, `CardContent`, `CardFooter` | Grouped content and panels                     | Use `Card` for any bordered surface outside the shell.                                                                     |
-| `Badge`                                                        | Status, counts, labels                         | Tones: `default`, `accent`, `success`, `warning`, `destructive`, `muted`, `outline`.                                       |
-| `StatusBadge`                                                  | Order, payment and fulfilment state            | Wraps `Badge` and maps status strings to tones.                                                                            |
-| `PaymentMark`                                                  | Mobile Money operator mark                     | Yellow MTN MoMo or orange Orange Money tile with a monogram. Decorative; always pair with the written method name.         |
-| `PaymentMethodCard`                                            | Pay-to details, method choice                  | Static card at checkout with a copy button; pass `onSelect` for the radio-style choice on the tracking page.              |
-| `Input`, `Textarea`, `Label`                                   | Form fields                                    | `Label` renders a stacked uppercase label; wrap the control.                                                               |
-| `Dialog` + parts                                               | Create/edit forms, evidence, mobile navigation | Radix handles focus and escape. Use `showClose={false}` only when the content provides its own close control.              |
-| `Table` + parts                                                | Dense tabular data (stock, order lines)        | On mobile, prefer stacked cards over wide tables.                                                                          |
-| `EmptyState`                                                   | Zero-data states                               | Provide `title`; add `description` and one action when useful.                                                             |
+| Component                                                      | Use                                            | Notes                                                                                                                                                                             |
+| -------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`                                                       | Every action                                   | Variants: `default`, `accent`, `secondary`, `outline`, `ghost`, `destructive`, `link`. Sizes: `sm`, `default`, `lg`, `icon`.                                                      |
+| `Card`, `CardHeader`, `CardTitle`, `CardContent`, `CardFooter` | Grouped content and panels                     | Use `Card` for any bordered surface outside the shell.                                                                                                                            |
+| `Badge`                                                        | Status, counts, labels                         | Tones: `default`, `accent`, `success`, `warning`, `destructive`, `muted`, `outline`.                                                                                              |
+| `StatusBadge`                                                  | Order, payment and fulfilment state            | Wraps `Badge` and maps status strings to tones.                                                                                                                                   |
+| `PaymentMark`                                                  | Mobile Money operator mark                     | Yellow MTN MoMo or orange Orange Money tile with a monogram. Decorative; always pair with the written method name.                                                                |
+| `PaymentMethodCard`                                            | Pay-to details, method choice                  | Static card at checkout with a copy button; pass `onSelect` for the radio-style choice on the tracking page.                                                                      |
+| `Input`, `Textarea`, `Label`                                   | Form fields                                    | `Label` renders a stacked uppercase label; wrap the control.                                                                                                                      |
+| `Dialog` + parts                                               | Create/edit forms, evidence, mobile navigation | Radix handles focus and escape. Use `showClose={false}` only when the content provides its own close control.                                                                     |
+| `Table` + parts                                                | Dense tabular data (stock, order lines)        | On mobile, prefer stacked cards over wide tables.                                                                                                                                 |
+| `EmptyState`                                                   | Zero-data states                               | Provide `title`; add `description` and one action when useful.                                                                                                                    |
 | `Logo`, `BrandMark`                                            | Brand lockup                                   | Leaf-K mark (forest stem and upper leaf, terracotta seedling leaf) plus serif “KamerBiz” wordmark with terracotta “Biz”. Use `inverted` on forest surfaces, `compact` in headers. |
 
 ### Button rules

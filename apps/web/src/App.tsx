@@ -423,7 +423,9 @@ function BusinessWorkspace() {
                       {business.name}
                     </span>
                   </span>
-                  {active && <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />}
+                  {active && (
+                    <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                  )}
                 </button>
               );
             })}
@@ -473,7 +475,6 @@ function BusinessWorkspace() {
             );
           })}
         </div>
-
       </div>
 
       <div className="shrink-0 space-y-3 border-t border-white/10 bg-black/10 px-4 py-4">
@@ -602,8 +603,7 @@ function BusinessWorkspace() {
               {t.eyebrow}
             </p>
             <h1 className="display-title mt-5 text-balance text-[2.75rem] leading-[0.98] text-brand-forest sm:text-6xl lg:text-[4.25rem]">
-              {t.titleLead}{" "}
-              <span className="italic text-terracotta-ink">{t.titleAccent}</span>
+              {t.titleLead} <span className="italic text-terracotta-ink">{t.titleAccent}</span>
             </h1>
             <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground">
               {t.intro}

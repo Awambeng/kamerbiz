@@ -97,8 +97,7 @@ const words = {
     howTwo: "The store confirms your order and the delivery or pickup.",
     howThree: "Send the payment to the store and upload the receipt.",
     payTitle: "Payment",
-    payHelp:
-      "You pay the store directly. They confirm the transfer before preparing your order.",
+    payHelp: "You pay the store directly. They confirm the transfer before preparing your order.",
     visit: "Visit the store",
     footerHelp: "Order directly from independent Cameroonian businesses.",
     checkout: "Checkout",
@@ -222,7 +221,8 @@ const words = {
   },
 } as const;
 
-const money = (price: number) => new Intl.NumberFormat("fr-CM").format(price).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
+const money = (price: number) =>
+  new Intl.NumberFormat("fr-CM").format(price).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
 function paymentLabel(type: string, fallback: string) {
   if (type === "MTN_MOMO") return "MTN Mobile Money";
@@ -230,10 +230,7 @@ function paymentLabel(type: string, fallback: string) {
   return type || fallback;
 }
 
-function stockState(
-  product: Product,
-  t: { soldOut: string; lowStock: string; inStock: string },
-) {
+function stockState(product: Product, t: { soldOut: string; lowStock: string; inStock: string }) {
   if (product.stockQuantity < 1)
     return { label: t.soldOut, tone: "bg-secondary text-muted-foreground" };
   if (product.stockQuantity <= 5)
@@ -729,7 +726,11 @@ export default function StorefrontPage() {
                     </p>
                   )}
 
-                  <Button className="w-full rounded-full" size="lg" disabled={busy || lines.length === 0}>
+                  <Button
+                    className="w-full rounded-full"
+                    size="lg"
+                    disabled={busy || lines.length === 0}
+                  >
                     {busy ? t.placing : t.place}
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Button>
@@ -817,7 +818,9 @@ export default function StorefrontPage() {
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-muted-foreground">{t.fulfilment}</dt>
-                      <dd className="text-right">{method === "DELIVERY" ? t.delivery : t.pickup}</dd>
+                      <dd className="text-right">
+                        {method === "DELIVERY" ? t.delivery : t.pickup}
+                      </dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
                       <dt className="text-sm font-semibold">{t.orderTotal}</dt>
@@ -868,7 +871,9 @@ export default function StorefrontPage() {
       )
       .slice(0, 4);
     const alternatives =
-      related.length > 0 ? related : products.filter((product) => product.id !== activeProduct.id).slice(0, 4);
+      related.length > 0
+        ? related
+        : products.filter((product) => product.id !== activeProduct.id).slice(0, 4);
     const stock = stockState(activeProduct, t);
 
     return (
@@ -932,7 +937,9 @@ export default function StorefrontPage() {
 
             <div className="flex flex-col">
               <div className="flex flex-wrap items-center gap-2">
-                {activeProduct.category && <Badge variant="outline">{activeProduct.category}</Badge>}
+                {activeProduct.category && (
+                  <Badge variant="outline">{activeProduct.category}</Badge>
+                )}
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <Store className="size-3" aria-hidden="true" />
                   {store.name}
@@ -1125,7 +1132,10 @@ export default function StorefrontPage() {
                 {store.description || t.tagline}
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-2.5">
-                <Button asChild className="rounded-full bg-primary-foreground text-[#24523d] hover:bg-primary-foreground/90">
+                <Button
+                  asChild
+                  className="rounded-full bg-primary-foreground text-[#24523d] hover:bg-primary-foreground/90"
+                >
                   <a href="#products">
                     {t.browse}
                     <ArrowRight className="size-4" aria-hidden="true" />
@@ -1210,8 +1220,7 @@ export default function StorefrontPage() {
               {t.catalogueTitle}
             </h2>
             <p className="mt-1.5 text-xs text-muted-foreground">
-              {visibleProducts.length}{" "}
-              {visibleProducts.length === 1 ? t.product : t.products}
+              {visibleProducts.length} {visibleProducts.length === 1 ? t.product : t.products}
             </p>
           </div>
           <label className="relative block w-full sm:w-auto">
@@ -1537,4 +1546,3 @@ function ChevronDownMark() {
     </svg>
   );
 }
-

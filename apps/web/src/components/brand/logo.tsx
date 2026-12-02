@@ -16,7 +16,11 @@ export function BrandMark({
       viewBox="0 0 58 52"
       role="img"
       aria-label="KamerBiz"
-      className={cn("h-9 w-auto shrink-0", inverted ? "text-primary-foreground" : "text-brand-forest", className)}
+      className={cn(
+        "h-9 w-auto shrink-0",
+        inverted ? "text-primary-foreground" : "text-brand-forest",
+        className,
+      )}
     >
       {/* Stem, tapering to a leaf point */}
       <path

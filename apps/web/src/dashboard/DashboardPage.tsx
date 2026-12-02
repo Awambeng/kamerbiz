@@ -108,7 +108,8 @@ const words = {
   },
 } as const;
 
-const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
+const money = (value: number) =>
+  new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
 const statusLabel = (value: string, language: "en" | "fr") => {
   const labels = {

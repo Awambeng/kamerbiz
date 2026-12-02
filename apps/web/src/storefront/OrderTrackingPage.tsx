@@ -1,12 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  Check,
-  CreditCard,
-  Package,
-  ShieldCheck,
-  Truck,
-  Upload,
-} from "lucide-react";
+import { Check, CreditCard, Package, ShieldCheck, Truck, Upload } from "lucide-react";
 import { orderStatusLabel } from "../orders/orderStatus";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,7 +69,8 @@ const words = {
     evidence: "Reçu de paiement",
     submit: "Envoyer la preuve de paiement",
     sending: "Envoi...",
-    noMethods: "La boutique n'a pas encore ajouté de numéro Mobile Money. Contactez-la directement.",
+    noMethods:
+      "La boutique n'a pas encore ajouté de numéro Mobile Money. Contactez-la directement.",
     upload: "JPG, PNG ou WebP · 5 Mo maximum.",
     chooseReceipt: "Choisir une image",
     failed: "Impossible d'envoyer la preuve. Veuillez réessayer.",
@@ -91,7 +85,8 @@ const words = {
     themeToggle: "Passer en mode clair ou sombre",
   },
 } as const;
-const money = (amount: number) => new Intl.NumberFormat("fr-CM").format(amount).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
+const money = (amount: number) =>
+  new Intl.NumberFormat("fr-CM").format(amount).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
 export default function OrderTrackingPage() {
   const token = window.location.pathname.split("/").filter(Boolean)[1] ?? "";
@@ -380,7 +375,10 @@ export default function OrderTrackingPage() {
                           {error}
                         </p>
                       )}
-                      <Button className="w-full rounded-full" disabled={busy || !evidence || !methodId}>
+                      <Button
+                        className="w-full rounded-full"
+                        disabled={busy || !evidence || !methodId}
+                      >
                         {busy ? t.sending : t.submit}
                         <Check className="size-4" aria-hidden="true" />
                       </Button>

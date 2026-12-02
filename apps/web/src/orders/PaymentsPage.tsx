@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  Check,
-  Eye,
-  ImageIcon,
-  ReceiptText,
-  Save,
-  ShieldCheck,
-  Smartphone,
-  X,
-} from "lucide-react";
+import { Check, Eye, ImageIcon, ReceiptText, Save, ShieldCheck, Smartphone, X } from "lucide-react";
 import { useApi } from "../auth/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,7 +119,8 @@ const words = {
       "Seuls les propriétaires et gestionnaires peuvent modifier les instructions ou vérifier les paiements.",
   },
 } as const;
-const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
+const money = (value: number) =>
+  new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
 export default function PaymentsPage({ businessId, language, role }: Props) {
   const api = useApi();
@@ -381,9 +373,7 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
                     <Button
                       className="w-full rounded-lg"
                       disabled={
-                        saving ||
-                        !method.recipientName.trim() ||
-                        !method.paymentNumber.trim()
+                        saving || !method.recipientName.trim() || !method.paymentNumber.trim()
                       }
                       onClick={() => void save(method)}
                     >

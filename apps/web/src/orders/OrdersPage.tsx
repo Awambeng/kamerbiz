@@ -83,7 +83,8 @@ const words = {
   },
 } as const;
 
-const money = (value: number) => new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
+const money = (value: number) =>
+  new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
 function paymentLabel(order: Order, language: "en" | "fr") {
   if (order.paymentStatus === "VERIFIED") return language === "fr" ? "Vérifié" : "Verified";
@@ -280,9 +281,7 @@ export default function OrdersPage({ businessId, language }: Props) {
                           {t.accept}
                         </Button>
                         {order.paymentStatus !== "VERIFIED" && (
-                          <span className="text-xs text-muted-foreground">
-                            {t.paymentPending}
-                          </span>
+                          <span className="text-xs text-muted-foreground">{t.paymentPending}</span>
                         )}
                         <Button
                           variant="ghost"
