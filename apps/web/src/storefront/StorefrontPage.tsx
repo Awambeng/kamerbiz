@@ -51,7 +51,7 @@ type Store = {
   products: Product[];
 };
 
-type Sort = "featured" | "price-asc" | "price-desc" | "name";
+type Sort = "default" | "price-asc" | "price-desc" | "name";
 
 const words = {
   en: {
@@ -67,7 +67,7 @@ const words = {
     all: "All products",
     categories: "Shop by category",
     sort: "Sort by",
-    sortFeatured: "Featured",
+    sortDefault: "Default order",
     sortPriceAsc: "Price: low to high",
     sortPriceDesc: "Price: high to low",
     sortName: "Name A–Z",
@@ -149,7 +149,7 @@ const words = {
     all: "Tous les produits",
     categories: "Parcourir par catégorie",
     sort: "Trier par",
-    sortFeatured: "Sélection",
+    sortDefault: "Ordre par défaut",
     sortPriceAsc: "Prix : croissant",
     sortPriceDesc: "Prix : décroissant",
     sortName: "Nom A–Z",
@@ -266,7 +266,7 @@ export default function StorefrontPage() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [productId, setProductId] = useState(initialProductId);
   const [category, setCategory] = useState("all");
-  const [sort, setSort] = useState<Sort>("featured");
+  const [sort, setSort] = useState<Sort>("default");
   const [quantity, setQuantity] = useState(1);
   const [copiedMethod, setCopiedMethod] = useState("");
 
@@ -1230,7 +1230,7 @@ export default function StorefrontPage() {
               onChange={(event) => setSort(event.target.value as Sort)}
               className="h-10 w-full cursor-pointer appearance-none rounded-full border border-border bg-card pl-4 pr-9 text-xs font-semibold text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 focus-visible:outline-none sm:w-auto"
             >
-              <option value="featured">{t.sortFeatured}</option>
+              <option value="default">{t.sortDefault}</option>
               <option value="price-asc">{t.sortPriceAsc}</option>
               <option value="price-desc">{t.sortPriceDesc}</option>
               <option value="name">{t.sortName}</option>
