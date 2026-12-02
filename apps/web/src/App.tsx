@@ -422,9 +422,6 @@ function BusinessWorkspace() {
                     <span className="block truncate text-[13px] font-semibold leading-tight">
                       {business.name}
                     </span>
-                    <span className="mt-0.5 block truncate text-[11px] text-primary-foreground/45">
-                      /{business.slug}
-                    </span>
                   </span>
                   {active && <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />}
                 </button>
