@@ -228,6 +228,115 @@
     color: var(--brand-forest-deep);
   }
 
+  /*
+   * KamerBiz is an app surface, not a document. The pointer never turns into a
+   * text I-beam anywhere in the app, and ordinary copy does not select itself
+   * when clicked. Only real text-entry fields keep normal editing behaviour.
+   *
+   * `cursor` and `user-select` inherit, so the root covers every piece of copy
+   * while the two groups below override the controls and editable fields.
+   */
+  html {
+    cursor: default;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  a,
+  button,
+  [role="button"],
+  [role="link"],
+  [role="menuitem"],
+  [role="tab"],
+  [role="option"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="switch"],
+  label,
+  summary,
+  select,
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  input[type="range"],
+  input[type="color"] {
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"],
+  [role="textbox"] {
+    cursor: default;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled,
+  [aria-disabled="true"] {
+    cursor: default;
+  }
+
+  /*
+   * Language switches cross-fade only the page's <main> content. The header,
+   * background and decorations are excluded so the screen does not flash or
+   * look like it re-rendered. The root opts out of snapshotting entirely.
+   */
+  html {
+    view-transition-name: none;
+  }
+
+  main {
+    view-transition-name: kb-copy;
+  }
+
+  ::view-transition-group(kb-copy) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  ::view-transition-old(kb-copy) {
+    animation: kb-copy-out 140ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+
+  ::view-transition-new(kb-copy) {
+    animation: kb-copy-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes kb-copy-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes kb-copy-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
+  }
+
+  /* The tilted hero card is projected outside its box; clip it so it cannot widen the page. */
+  .landing-surface {
+    overflow-x: hidden;
+  }
+
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
@@ -338,6 +447,39 @@
   .animate-pulse-soft {
     animation: pulse-soft 2.8s ease-in-out infinite;
   }
+
+  .scene-3d {
+    perspective: 1100px;
+    perspective-origin: 50% 45%;
+  }
+
+  /*
+   * Below the two-column layout the card is much wider, so the same
+   * perspective throws its edges further from the container margin. Easing the
+   * projection keeps the card aligned with the text column.
+   */
+  @media (max-width: 1023px) {
+    .scene-3d {
+      perspective: 2000px;
+    }
+  }
+
+  .animate-tilt {
+    transform-style: preserve-3d;
+    animation: tilt 9s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  /* On phones the tilted card would spill past the viewport edge, so it stays flat. */
+  @media (max-width: 639px) {
+    .scene-3d {
+      perspective: none;
+    }
+
+    .animate-tilt {
+      animation: none;
+    }
+  }
 }
 
 @keyframes rise {
@@ -360,6 +502,16 @@
   }
 }
 
+@keyframes tilt {
+  0%,
+  100% {
+    transform: rotateX(4deg) rotateY(-8deg) translateY(0);
+  }
+  50% {
+    transform: rotateX(-3deg) rotateY(8deg) translateY(-12px);
+  }
+}
+
 @keyframes pulse-soft {
   0%,
   100% {
@@ -373,6 +525,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-tilt {
+    animation: none !important;
+    transform: none !important;
+  }
+
   *,
   *::before,
   *::after {

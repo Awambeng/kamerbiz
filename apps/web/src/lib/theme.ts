@@ -26,7 +26,7 @@ function apply(theme: Theme) {
   root.style.colorScheme = theme;
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", theme === "dark" ? "#0C1815" : "#173D32");
+    ?.setAttribute("content", theme === "dark" ? "#12211B" : "#24523D");
   listeners.forEach((listener) => listener());
 }
 

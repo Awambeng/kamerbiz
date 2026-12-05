@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { updateWithViewTransition } from "@/lib/view-transition";
 
 type Product = {
   id: string;
@@ -121,6 +122,7 @@ const words = {
     copyNumber: "Copy",
     copiedNumber: "Copied",
     copyNumberDone: "Number copied. Paste it in your Mobile Money app.",
+    copyFailed: "Could not copy automatically. Select the number to copy it manually.",
     unknownPaymentMethod: "Other payment method",
     paymentAfterOrder:
       "Place your order, then send the total to the store on Mobile Money. Upload the receipt from your tracking link.",
@@ -134,6 +136,7 @@ const words = {
     increase: "Increase quantity",
     secure: "Your order goes directly to the store",
     themeToggle: "Switch between light and dark mode",
+    language: "Language",
     footerTagline: "Stronger businesses. A stronger Cameroon.",
   },
   fr: {
@@ -204,6 +207,7 @@ const words = {
     copyNumber: "Copier",
     copiedNumber: "Copié",
     copyNumberDone: "Numéro copié. Collez-le dans votre application Mobile Money.",
+    copyFailed: "Copie impossible. Sélectionnez le numéro pour le copier manuellement.",
     unknownPaymentMethod: "Autre moyen de paiement",
     paymentAfterOrder:
       "Passez votre commande, puis envoyez le total à la boutique par Mobile Money. Téléversez le reçu depuis votre lien de suivi.",
@@ -217,6 +221,7 @@ const words = {
     increase: "Augmenter la quantité",
     secure: "Votre commande va directement à la boutique",
     themeToggle: "Passer en mode clair ou sombre",
+    language: "Langue",
     footerTagline: "Des entreprises plus fortes. Un Cameroun plus fort.",
   },
 } as const;
@@ -269,6 +274,7 @@ export default function StorefrontPage() {
   const [sort, setSort] = useState<Sort>("default");
   const [quantity, setQuantity] = useState(1);
   const [copiedMethod, setCopiedMethod] = useState("");
+  const [copyFailed, setCopyFailed] = useState(false);
 
   useEffect(() => {
     fetch(`/api/v1/public/stores/${encodeURIComponent(slug)}`)
@@ -298,6 +304,15 @@ export default function StorefrontPage() {
     window.addEventListener("popstate", syncFromUrl);
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
+
+  useEffect(() => {
+    if (!copiedMethod && !copyFailed) return;
+    const timeout = window.setTimeout(() => {
+      setCopiedMethod("");
+      setCopyFailed(false);
+    }, 3000);
+    return () => window.clearTimeout(timeout);
+  }, [copiedMethod, copyFailed]);
 
   const products = store?.products ?? [];
   const categories = products.reduce<{ name: string; count: number }[]>((list, product) => {
@@ -366,6 +381,18 @@ export default function StorefrontPage() {
   function clearFilters() {
     setQuery("");
     setCategory("all");
+  }
+
+  async function copyPaymentNumber(number: string) {
+    setCopyFailed(false);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(number);
+      setCopiedMethod(number);
+    } catch {
+      setCopiedMethod("");
+      setCopyFailed(true);
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -465,45 +492,47 @@ export default function StorefrontPage() {
               {location}
             </span>
           )}
-          <div className="flex rounded-full border border-border bg-card p-0.5">
-            <button
-              type="button"
-              onClick={() => setLang("en")}
-              className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${
-                lang === "en"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+          <span className="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
+          <div className="flex items-center gap-1.5">
+            <span
+              role="group"
+              aria-label={t.language}
+              className="flex h-10 items-center gap-0.5 rounded-full border border-border bg-card p-0.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] dark:shadow-none"
             >
-              EN
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang("fr")}
-              className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${
-                lang === "fr"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              FR
-            </button>
+              {(["en", "fr"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => updateWithViewTransition(() => setLang(code))}
+                  aria-pressed={lang === code}
+                  title={code === "en" ? "English" : "Français"}
+                  className={`flex h-9 items-center rounded-full px-2.5 text-[10px] font-bold tracking-wide transition-colors sm:px-3 sm:text-[11px] ${
+                    lang === code
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                  }`}
+                >
+                  {code.toUpperCase()}
+                </button>
+              ))}
+            </span>
+            <ThemeToggle label={t.themeToggle} />
           </div>
-          <ThemeToggle label={t.themeToggle} />
-          {lines.length > 0 && !checkout && !reference && (
-            <button
-              type="button"
-              onClick={() => setCheckout(true)}
-              className="relative grid size-11 place-items-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              <ShoppingBag className="size-4" aria-hidden="true" />
-              <span className="absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-brand-terracotta px-1 py-0.5 text-[10px] font-bold tabular-nums text-white ring-2 ring-[#fffdf9] dark:ring-card">
-                {cartCount}
-              </span>
-              <span className="sr-only">{t.basket}</span>
-            </button>
-          )}
         </div>
+
+        {lines.length > 0 && !checkout && !reference && (
+          <button
+            type="button"
+            onClick={() => setCheckout(true)}
+            className="relative grid size-11 place-items-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <ShoppingBag className="size-4" aria-hidden="true" />
+            <span className="absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-brand-terracotta px-1 py-0.5 text-[10px] font-bold tabular-nums text-white ring-2 ring-[#fffdf9] dark:ring-card">
+              {cartCount}
+            </span>
+            <span className="sr-only">{t.basket}</span>
+          </button>
+        )}
       </div>
 
       <div className="px-4 pb-3 md:hidden">
@@ -701,10 +730,7 @@ export default function StorefrontPage() {
                             copyLabel={
                               copiedMethod === item.paymentNumber ? t.copiedNumber : t.copyNumber
                             }
-                            onCopy={() => {
-                              void navigator.clipboard?.writeText(item.paymentNumber);
-                              setCopiedMethod(item.paymentNumber);
-                            }}
+                            onCopy={() => void copyPaymentNumber(item.paymentNumber)}
                           />
                         ))}
                       </div>
@@ -716,6 +742,11 @@ export default function StorefrontPage() {
                     {copiedMethod && (
                       <p role="status" className="text-[11px] font-medium text-success">
                         {t.copyNumberDone}
+                      </p>
+                    )}
+                    {copyFailed && (
+                      <p role="alert" className="text-[11px] font-medium text-destructive">
+                        {t.copyFailed}
                       </p>
                     )}
                   </section>
@@ -1404,28 +1435,28 @@ export default function StorefrontPage() {
       </section>
 
       <footer className="on-forest mt-auto bg-[linear-gradient(160deg,#24523d_0%,#1e4534_60%,#193b2c_100%)] text-primary-foreground">
-        <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.2fr_1fr_1fr]">
-          <div>
-            <a href="/" aria-label="KamerBiz home" className="inline-block">
-              <Logo inverted />
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <a href="/" aria-label="KamerBiz home" className="inline-block rounded-lg">
+              <Logo inverted compact />
             </a>
-            <p className="mt-4 max-w-xs text-xs leading-relaxed text-primary-foreground/65">
-              {t.footerHelp}
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary-foreground/60">
-              {t.visit}
-            </p>
-            <p className="mt-3 text-sm font-semibold">{store.name}</p>
-            {location && <p className="mt-1 text-xs text-primary-foreground/65">{location}</p>}
-            <div className="mt-3 flex flex-col items-start gap-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-primary-foreground/85">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-primary-foreground">
+                <Store className="size-4" aria-hidden="true" />
+                {store.name}
+              </span>
+              {location && (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="size-4" aria-hidden="true" />
+                  {location}
+                </span>
+              )}
               {store.phone && (
                 <a
                   href={`tel:${store.phone}`}
-                  className="inline-flex items-center gap-1.5 text-primary-foreground/75 hover:text-primary-foreground"
+                  className="inline-flex items-center gap-1.5 transition-colors hover:text-primary-foreground"
                 >
-                  <Phone className="size-3.5" aria-hidden="true" />
+                  <Phone className="size-4" aria-hidden="true" />
                   {store.phone}
                 </a>
               )}
@@ -1434,42 +1465,44 @@ export default function StorefrontPage() {
                   href={whatsappHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-primary-foreground/75 hover:text-primary-foreground"
+                  className="inline-flex items-center gap-1.5 transition-colors hover:text-primary-foreground"
                 >
-                  <MessageCircle className="size-3.5" aria-hidden="true" />
+                  <MessageCircle className="size-4" aria-hidden="true" />
                   {t.whatsapp}
                 </a>
               )}
             </div>
           </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary-foreground/60">
-              {t.payTitle}
-            </p>
-            <p className="mt-3 text-xs leading-relaxed text-primary-foreground/65">{t.payHelp}</p>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {paymentMethods.length > 0 && (
-              <ul className="mt-3 space-y-1.5 text-xs font-medium text-primary-foreground/70">
-                {paymentMethods.slice(0, 3).map((item) => (
-                  <li key={item.id} className="flex items-center gap-2">
-                    <PaymentMark type={item.type} className="h-6 w-9 rounded" />
-                    {paymentLabel(item.type, t.unknownPaymentMethod)}
-                  </li>
-                ))}
-              </ul>
+              <div className="flex items-center gap-2.5">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-foreground/70">
+                  {t.payTitle}
+                </span>
+                <ul className="flex items-center gap-1.5">
+                  {paymentMethods.slice(0, 3).map((item) => (
+                    <li key={item.id} title={paymentLabel(item.type, t.unknownPaymentMethod)}>
+                      <PaymentMark type={item.type} className="h-6 w-9 rounded" />
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
-          </div>
-        </div>
-        <div className="border-t border-white/10">
-          <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-4 text-[10.5px] text-primary-foreground/60 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <span>
-              © {new Date().getFullYear()} KamerBiz · {t.footerTagline}
-            </span>
             <a
               href="/"
-              className="text-primary-foreground/65 transition-colors hover:text-primary-foreground"
+              className="text-xs font-semibold text-primary-foreground/85 transition-colors hover:text-primary-foreground"
             >
               {t.sell}
             </a>
+          </div>
+        </div>
+        <div className="border-t border-white/12">
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-3 text-[11.5px] text-primary-foreground/80 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <span>
+              © {new Date().getFullYear()} KamerBiz · {t.footerHelp}
+            </span>
+            <span className="text-primary-foreground/70">{t.footerTagline}</span>
           </div>
         </div>
       </footer>

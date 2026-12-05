@@ -143,6 +143,10 @@ async function loadPage(path, stateValues = []) {
       "const { ThemeToggle } = globalThis.__pageMocks;",
     )
     .replace(
+      /import \{ updateWithViewTransition \} from "[^"]*lib\/view-transition";/,
+      "const { updateWithViewTransition } = globalThis.__pageMocks;",
+    )
+    .replace(
       /import \{ Logo \} from "[^"]*components\/brand\/logo";/,
       "const { Logo } = globalThis.__pageMocks;",
     )
@@ -157,6 +161,7 @@ async function loadPage(path, stateValues = []) {
     Icons: icons,
     Logo: BrandLogo,
     ThemeToggle: () => React.createElement("button", { type: "button", "aria-label": "Theme" }),
+    updateWithViewTransition: (update) => update(),
     useApi: () => async () => ({ ok: true, json: async () => [] }),
     orderStatusLabel,
     nextFulfilmentStatuses,

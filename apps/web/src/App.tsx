@@ -17,6 +17,7 @@ import { useAuth } from "./auth/KeycloakProvider";
 import { useApi } from "./auth/api";
 import { Logo } from "./components/brand/logo";
 import { ThemeToggle } from "./components/theme-toggle";
+import { ProfileLogoUpload } from "./components/ProfileLogoUpload";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
 import { Card, CardContent } from "./components/ui/card";
@@ -30,6 +31,7 @@ import {
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { Textarea } from "./components/ui/textarea";
+import { updateWithViewTransition } from "./lib/view-transition";
 import ProductPage from "./catalog/ProductPage";
 import DashboardPage from "./dashboard/DashboardPage";
 import OrdersPage from "./orders/OrdersPage";
@@ -137,7 +139,7 @@ const translations = {
     menu: "Open menu",
     closeMenu: "Close menu",
     welcomePoints: [
-      "A storefront you can share on WhatsApp",
+      "A storefront you can share anywhere",
       "Orders, Mobile Money payments and stock in one place",
       "Prices, receipts and payouts in FCFA",
     ],
@@ -145,6 +147,7 @@ const translations = {
     footerTagline: "Stronger businesses. A stronger Cameroon.",
     profileHelp: "These details appear on your public storefront.",
     themeToggle: "Switch between light and dark mode",
+    language: "Language",
   },
   fr: {
     eyebrow: "VOTRE ENTREPRISE, PRÊTE À GRANDIR",
@@ -200,7 +203,7 @@ const translations = {
     menu: "Ouvrir le menu",
     closeMenu: "Fermer le menu",
     welcomePoints: [
-      "Une boutique à partager sur WhatsApp",
+      "Une boutique à partager partout",
       "Commandes, paiements Mobile Money et stock au même endroit",
       "Prix, reçus et encaissements en FCFA",
     ],
@@ -208,6 +211,7 @@ const translations = {
     footerTagline: "Des entreprises plus fortes. Un Cameroun plus fort.",
     profileHelp: "Ces informations apparaissent sur votre boutique publique.",
     themeToggle: "Passer en mode clair ou sombre",
+    language: "Langue",
   },
 } as const;
 
@@ -241,6 +245,9 @@ function BusinessWorkspace() {
   const auth = useAuth();
   const apiFetch = useApi();
   const [language, setLanguage] = useState<Language>("en");
+  const changeLanguage = useCallback((next: Language) => {
+    updateWithViewTransition(() => setLanguage(next));
+  }, []);
   const t = translations[language];
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [selected, setSelected] = useState<Business | null>(null);
@@ -368,21 +375,67 @@ function BusinessWorkspace() {
 
   const sidebar = (
     <div className="on-forest flex h-full flex-col overflow-hidden bg-[linear-gradient(180deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground shadow-[inset_-1px_0_0_rgb(255_255_255/0.06)]">
-      <div className="flex shrink-0 items-center justify-between gap-2 px-5 pb-2 pt-5">
-        <a href="/" className="rounded-lg focus-visible:outline-none" aria-label="KamerBiz home">
-          <Logo inverted />
-        </a>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="text-primary-foreground/70 hover:bg-white/10 hover:text-primary-foreground lg:hidden"
-          onClick={() => setMenuOpen(false)}
-          aria-label={t.closeMenu}
-        >
-          <span aria-hidden="true" className="text-xl leading-none">
-            ×
+      <div className="shrink-0 px-5 pb-3 pt-5">
+        <div className="flex items-center justify-between gap-2">
+          <a href="/" className="rounded-lg focus-visible:outline-none" aria-label="KamerBiz home">
+            <Logo inverted />
+          </a>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-primary-foreground/70 hover:bg-white/10 hover:text-primary-foreground lg:hidden"
+            onClick={() => setMenuOpen(false)}
+            aria-label={t.closeMenu}
+          >
+            <span aria-hidden="true" className="text-xl leading-none">
+              ×
+            </span>
+          </Button>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
+            {t.language}
           </span>
-        </Button>
+          <div className="flex items-center gap-1.5">
+            <div
+              role="group"
+              aria-label={t.language}
+              className="flex h-8 items-center gap-0.5 rounded-full bg-white/10 p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => changeLanguage("en")}
+                aria-pressed={language === "en"}
+                title="English"
+                className={`flex h-7 items-center rounded-full px-2.5 text-[10px] font-bold transition-colors ${
+                  language === "en"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-primary-foreground/60 hover:text-primary-foreground"
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => changeLanguage("fr")}
+                aria-pressed={language === "fr"}
+                title="Français"
+                className={`flex h-7 items-center rounded-full px-2.5 text-[10px] font-bold transition-colors ${
+                  language === "fr"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-primary-foreground/60 hover:text-primary-foreground"
+                }`}
+              >
+                FR
+              </button>
+            </div>
+            <ThemeToggle
+              label={t.themeToggle}
+              className="size-8 rounded-full text-primary-foreground/70 hover:bg-white/10 hover:text-primary-foreground"
+            />
+          </div>
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-5 pt-4">
@@ -493,49 +546,15 @@ function BusinessWorkspace() {
             )}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <div className="flex rounded-full bg-white/8 p-0.5" aria-label="Language">
-              <button
-                type="button"
-                onClick={() => setLanguage("en")}
-                aria-pressed={language === "en"}
-                className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${
-                  language === "en"
-                    ? "bg-accent text-accent-foreground"
-                    : "text-primary-foreground/60 hover:text-primary-foreground"
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLanguage("fr")}
-                aria-pressed={language === "fr"}
-                className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${
-                  language === "fr"
-                    ? "bg-accent text-accent-foreground"
-                    : "text-primary-foreground/60 hover:text-primary-foreground"
-                }`}
-              >
-                FR
-              </button>
-            </div>
-            <ThemeToggle
-              label={t.themeToggle}
-              className="size-8 rounded-full text-primary-foreground/60 hover:bg-white/8 hover:text-primary-foreground"
-            />
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={auth.signOut}
-            className="h-7 gap-1.5 px-2 text-[11px] text-primary-foreground/60 hover:bg-white/8 hover:text-primary-foreground"
-          >
-            <LogOut className="size-3.5" aria-hidden="true" />
-            {t.signOut}
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={auth.signOut}
+          className="h-8 w-full justify-start gap-2 px-2 text-[11px] text-primary-foreground/60 hover:bg-white/8 hover:text-primary-foreground"
+        >
+          <LogOut className="size-3.5" aria-hidden="true" />
+          {t.signOut}
+        </Button>
       </div>
     </div>
   );
@@ -568,36 +587,42 @@ function BusinessWorkspace() {
 
   if (!auth.authenticated) {
     return (
-      <div className="flex min-h-screen flex-col">
-        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-          <Logo />
-          <div className="flex items-center gap-2">
-            <ThemeToggle label={t.themeToggle} />
-            <div className="flex items-center gap-1 rounded-full border border-border bg-card/80 p-0.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_4px_12px_-8px_rgb(23_61_50/0.4)]">
-              <button
-                type="button"
-                onClick={() => setLanguage("en")}
-                className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors ${
-                  language === "en" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLanguage("fr")}
-                className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors ${
-                  language === "fr" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-                }`}
-              >
-                FR
-              </button>
+      <div className="landing-surface flex min-h-screen flex-col">
+        <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+          <Logo compact className="sm:hidden" />
+          <Logo className="hidden sm:inline-flex" />
+          <div className="flex shrink-0 items-center gap-2">
+            <div
+              role="group"
+              aria-label={t.language}
+              className="flex h-9 items-center gap-0.5 rounded-full border border-border bg-card/80 p-0.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_4px_12px_-8px_rgb(23_61_50/0.4)] dark:shadow-none"
+            >
+              {(["en", "fr"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => changeLanguage(code)}
+                  aria-pressed={language === code}
+                  title={code === "en" ? "English" : "Français"}
+                  className={`flex h-8 items-center rounded-full px-2.5 text-[11px] font-semibold tracking-wide transition-colors sm:px-3 ${
+                    language === code
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                  }`}
+                >
+                  {code.toUpperCase()}
+                </button>
+              ))}
             </div>
+            <ThemeToggle
+              label={t.themeToggle}
+              className="size-9 rounded-full border border-border bg-card/80 text-muted-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] hover:bg-secondary/60 dark:shadow-none"
+            />
           </div>
         </header>
 
         <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-20">
-          <section className="animate-rise">
+          <section className="min-w-0 animate-rise">
             <p className="inline-flex items-center gap-2.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] dark:shadow-none">
               <span className="size-1.5 rounded-full bg-brand-terracotta shadow-[0_0_0_4px_rgb(185_111_80_/_0.16)]" />
               {t.eyebrow}
@@ -605,12 +630,15 @@ function BusinessWorkspace() {
             <h1 className="display-title mt-5 text-balance text-[2.75rem] leading-[0.98] text-brand-forest sm:text-6xl lg:text-[4.25rem]">
               {t.titleLead} <span className="italic text-terracotta-ink">{t.titleAccent}</span>
             </h1>
-            <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground">
+            <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.65] text-foreground/75">
               {t.intro}
             </p>
-            <ul className="mt-7 space-y-2.5">
+            <ul className="mt-7 space-y-3">
               {t.welcomePoints.map((point) => (
-                <li key={point} className="flex items-start gap-2.5 text-sm text-foreground/80">
+                <li
+                  key={point}
+                  className="flex items-start gap-2.5 text-[15px] leading-relaxed text-foreground/90"
+                >
                   <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent/25 text-accent-foreground">
                     <Check className="size-3" aria-hidden="true" />
                   </span>
@@ -624,127 +652,137 @@ function BusinessWorkspace() {
                 <ArrowUpRight className="size-4" aria-hidden="true" />
               </Button>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">{t.welcomeTrust}</p>
+            <p className="mt-5 text-[12.5px] text-foreground/65">{t.welcomeTrust}</p>
           </section>
 
-          <section className="relative animate-rise" aria-hidden="true">
+          <section className="scene-3d relative min-w-0 animate-rise" aria-hidden="true">
             <div className="absolute -inset-8 rounded-[3rem] bg-[radial-gradient(60%_60%_at_25%_15%,rgb(107_143_122/0.24),transparent_70%),radial-gradient(55%_55%_at_85%_85%,rgb(185_111_80/0.16),transparent_70%)] blur-2xl dark:opacity-50" />
-            <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-[linear-gradient(165deg,#fffdf9_0%,#faf6ec_52%,#f3ede0_100%)] p-5 shadow-float ring-1 ring-primary/[0.04] dark:border-white/10 dark:bg-[linear-gradient(165deg,#16281f_0%,#122019_52%,#101b16_100%)]">
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-sage" />
-              <div className="flex items-center justify-between border-b border-border/60 pb-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid size-9 place-items-center rounded-xl bg-[linear-gradient(180deg,#2a5b45,#1e4534)] text-xs font-bold text-primary-foreground on-forest shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_4px_12px_-8px_rgb(23_61_50/0.8)]">
-                    G
-                  </span>
-                  <div>
-                    <p className="text-xs font-semibold tracking-[-0.01em]">Grace Fashion</p>
-                    <p className="text-[10px] text-muted-foreground">kamerbiz.cm/grace-fashion</p>
+            <div className="animate-tilt relative">
+              <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-[linear-gradient(165deg,#fffdf9_0%,#faf6ec_52%,#f3ede0_100%)] p-5 shadow-float ring-1 ring-primary/[0.04] dark:border-white/10 dark:bg-[linear-gradient(165deg,#16281f_0%,#122019_52%,#101b16_100%)]">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-sage" />
+                <div className="flex items-center justify-between border-b border-border/60 pb-4">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid size-9 place-items-center rounded-xl bg-[linear-gradient(180deg,#2a5b45,#1e4534)] text-xs font-bold text-primary-foreground on-forest shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_4px_12px_-8px_rgb(23_61_50/0.8)]">
+                      G
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold tracking-[-0.01em]">Grace Fashion</p>
+                      <p className="text-[10px] text-muted-foreground">kamerbiz.cm/grace-fashion</p>
+                    </div>
                   </div>
-                </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success/[0.08] px-2.5 py-1 text-[10px] font-semibold text-success shadow-[inset_0_1px_0_rgb(255_255_255/0.5)] dark:shadow-none">
-                  <span className="relative flex size-1.5">
-                    <span className="absolute inline-flex size-full animate-pulse-soft rounded-full bg-success/60" />
-                    <span className="relative inline-flex size-1.5 rounded-full bg-success" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success/[0.08] px-2.5 py-1 text-[10px] font-semibold text-success shadow-[inset_0_1px_0_rgb(255_255_255/0.5)] dark:shadow-none">
+                    <span className="relative flex size-1.5">
+                      <span className="absolute inline-flex size-full animate-pulse-soft rounded-full bg-success/60" />
+                      <span className="relative inline-flex size-1.5 rounded-full bg-success" />
+                    </span>
+                    Live
                   </span>
-                  Live
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-3 py-4">
-                {[
-                  {
-                    label: "New orders",
-                    value: "12",
-                    dot: "bg-primary",
-                    tone: "from-secondary/80",
-                  },
-                  { label: "To verify", value: "4", dot: "bg-accent", tone: "from-accent/[0.16]" },
-                  {
-                    label: "30-day sales",
-                    value: "284 500",
-                    dot: "bg-success",
-                    tone: "from-success/[0.12]",
-                  },
-                  {
-                    label: "Pickup orders",
-                    value: "7",
-                    dot: "bg-brand-terracotta",
-                    tone: "from-brand-terracotta/[0.12]",
-                  },
-                ].map((metric) => (
-                  <div
-                    key={metric.label}
-                    className={`rounded-xl border border-border/50 bg-gradient-to-br ${metric.tone} to-card p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] dark:shadow-none`}
-                  >
-                    <p className="flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
-                      <span className={`size-1.5 rounded-full ${metric.dot}`} />
-                      {metric.label}
-                    </p>
-                    <p className="mt-1 text-lg font-bold tracking-tight text-foreground tabular-nums">
-                      {metric.value}
-                      {metric.label === "30-day sales" && (
-                        <span className="ml-1 text-[9px] font-semibold text-muted-foreground">
-                          FCFA
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <div className="rounded-xl border border-border/60 bg-card/70 p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.8)] dark:shadow-none">
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-                    Last 30 days
-                  </p>
-                  <span className="text-[9px] font-semibold text-muted-foreground">May</span>
                 </div>
-                <div className="flex h-14 items-end gap-1.5">
-                  {[38, 52, 44, 68, 58, 82, 74, 96, 88, 100, 92, 100].map((height, index) => (
-                    <span
-                      key={index}
-                      className={`flex-1 rounded-t-[3px] ${
-                        index > 9
-                          ? "bg-[linear-gradient(180deg,#cd8867,#b96f50)]"
-                          : "bg-[linear-gradient(180deg,#3a6b52,#24523d)] dark:bg-[linear-gradient(180deg,#9ecfb3,#6b9d80)]"
-                      } opacity-90`}
-                      style={{ height: `${height * 0.55}px` }}
-                    />
+                <div className="grid grid-cols-2 gap-3 py-4">
+                  {[
+                    {
+                      label: "New orders",
+                      value: "12",
+                      dot: "bg-primary",
+                      tone: "from-secondary/80",
+                    },
+                    {
+                      label: "To verify",
+                      value: "4",
+                      dot: "bg-accent",
+                      tone: "from-accent/[0.16]",
+                    },
+                    {
+                      label: "30-day sales",
+                      value: "284 500",
+                      dot: "bg-success",
+                      tone: "from-success/[0.12]",
+                    },
+                    {
+                      label: "Pickup orders",
+                      value: "7",
+                      dot: "bg-brand-terracotta",
+                      tone: "from-brand-terracotta/[0.12]",
+                    },
+                  ].map((metric) => (
+                    <div
+                      key={metric.label}
+                      className={`rounded-xl border border-border/50 bg-gradient-to-br ${metric.tone} to-card p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] dark:shadow-none`}
+                    >
+                      <p className="flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
+                        <span className={`size-1.5 rounded-full ${metric.dot}`} />
+                        {metric.label}
+                      </p>
+                      <p className="mt-1 text-lg font-bold tracking-tight text-foreground tabular-nums">
+                        {metric.value}
+                        {metric.label === "30-day sales" && (
+                          <span className="ml-1 text-[9px] font-semibold text-muted-foreground">
+                            FCFA
+                          </span>
+                        )}
+                      </p>
+                    </div>
                   ))}
                 </div>
-              </div>
-              <div className="on-forest mt-4 flex items-center justify-between rounded-xl bg-[linear-gradient(120deg,#24523d,#1e4534_60%,#193b2c)] px-4 py-3 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_24px_-18px_rgb(16_47_40/0.9)] ring-1 ring-white/10">
-                <div>
-                  <p className="text-[10px] text-primary-foreground/60">Order KB-2401</p>
-                  <p className="text-sm font-semibold">Blue jeans × 2</p>
+                <div className="rounded-xl border border-border/60 bg-card/70 p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.8)] dark:shadow-none">
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                      Last 30 days
+                    </p>
+                    <span className="text-[10px] font-semibold text-muted-foreground">May</span>
+                  </div>
+                  <div className="flex h-14 items-end gap-1.5">
+                    {[38, 52, 44, 68, 58, 82, 74, 96, 88, 100, 92, 100].map((height, index) => (
+                      <span
+                        key={index}
+                        className={`flex-1 rounded-t-[3px] ${
+                          index > 9
+                            ? "bg-[linear-gradient(180deg,#cd8867,#b96f50)]"
+                            : "bg-[linear-gradient(180deg,#3a6b52,#24523d)] dark:bg-[linear-gradient(180deg,#9ecfb3,#6b9d80)]"
+                        } opacity-90`}
+                        style={{ height: `${height * 0.55}px` }}
+                      />
+                    ))}
+                  </div>
                 </div>
-                <span className="rounded-full bg-[#dcebdd] px-2.5 py-1 text-[10px] font-bold text-[#24523d] shadow-[inset_0_1px_0_rgb(255_255_255/0.5)]">
-                  Verified
+                <div className="on-forest mt-4 flex items-center justify-between rounded-xl bg-[linear-gradient(120deg,#24523d,#1e4534_60%,#193b2c)] px-4 py-3 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_24px_-18px_rgb(16_47_40/0.9)] ring-1 ring-white/10">
+                  <div>
+                    <p className="text-[10px] text-primary-foreground/75">Order KB-2401</p>
+                    <p className="text-sm font-semibold">Blue jeans × 2</p>
+                  </div>
+                  <span className="rounded-full bg-[#dcebdd] px-2.5 py-1 text-[10px] font-bold text-[#24523d] shadow-[inset_0_1px_0_rgb(255_255_255/0.5)]">
+                    Verified
+                  </span>
+                </div>
+              </div>
+
+              <div className="absolute -bottom-6 -left-5 hidden items-center gap-2.5 rounded-2xl border border-white/70 bg-card/95 px-3.5 py-2.5 shadow-lifted backdrop-blur dark:border-white/10 sm:flex">
+                <span className="grid size-8 place-items-center rounded-full bg-success/12 text-success ring-1 ring-inset ring-success/15">
+                  <Check className="size-4" aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block text-[10px] text-muted-foreground">Payment verified</span>
+                  <span className="block text-xs font-bold tabular-nums">18 500 FCFA</span>
                 </span>
               </div>
-            </div>
-
-            <div className="absolute -bottom-6 -left-5 hidden items-center gap-2.5 rounded-2xl border border-white/70 bg-card/95 px-3.5 py-2.5 shadow-lifted backdrop-blur dark:border-white/10 sm:flex">
-              <span className="grid size-8 place-items-center rounded-full bg-success/12 text-success ring-1 ring-inset ring-success/15">
-                <Check className="size-4" aria-hidden="true" />
-              </span>
-              <span>
-                <span className="block text-[10px] text-muted-foreground">Payment verified</span>
-                <span className="block text-xs font-bold tabular-nums">18 500 FCFA</span>
-              </span>
             </div>
           </section>
         </main>
 
-        <footer className="on-forest mt-4 bg-[linear-gradient(120deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-5 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-            <div>
-              <Logo inverted />
-              <p className="mt-3 max-w-sm text-xs leading-relaxed text-primary-foreground/65">
+        <footer className="on-forest bg-[linear-gradient(120deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground">
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <a href="/" aria-label="KamerBiz home" className="inline-block rounded-lg">
+                <Logo inverted compact />
+              </a>
+              <span className="hidden h-4 w-px bg-white/20 sm:block" aria-hidden="true" />
+              <span className="text-[12.5px] font-medium text-primary-foreground/90">
                 {t.footerTagline}
-              </p>
+              </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-primary-foreground/65">
-              <span>© {new Date().getFullYear()} KamerBiz</span>
-            </div>
+            <span className="text-[12px] text-primary-foreground/80">
+              © {new Date().getFullYear()} KamerBiz
+            </span>
           </div>
         </footer>
       </div>
@@ -933,16 +971,14 @@ function BusinessWorkspace() {
                               onChange={(event) => updateField("slug", event.target.value)}
                             />
                           </Label>
-                          <Label htmlFor="profile-logo">
-                            {t.logo}
-                            <Input
-                              id="profile-logo"
-                              type="url"
-                              maxLength={1000}
+                          <div className="sm:col-span-2">
+                            <ProfileLogoUpload
+                              businessId={selected.id}
+                              language={language}
                               value={profile.logoUrl}
-                              onChange={(event) => updateField("logoUrl", event.target.value)}
+                              onChange={(url) => updateField("logoUrl", url)}
                             />
-                          </Label>
+                          </div>
                           <Label className="sm:col-span-2" htmlFor="profile-description">
                             {t.description}
                             <Textarea
