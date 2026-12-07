@@ -96,6 +96,7 @@ class PaymentControllerTest {
             "699000000",
             new BigDecimal("24000"),
             "TX-123",
+            true,
             "REJECTED",
             "Incorrect amount.",
             Instant.parse("2026-11-29T10:00:00Z"));

@@ -264,6 +264,7 @@ export default function ProductPage({ businessId, role, language }: Props) {
             ...draft,
             price: Number(draft.price),
             stockQuantity: Number(draft.stockQuantity),
+            expectedStockQuantity: items.find((item) => item.id === editing)?.stockQuantity,
           }),
         },
       );

@@ -51,6 +51,18 @@ public class CustomerOrder {
   @Column(name = "total_amount", nullable = false, precision = 18, scale = 2)
   private BigDecimal totalAmount;
 
+  @Column(name = "reservation_expires_at")
+  private Instant reservationExpiresAt;
+
+  @Column(name = "checkout_payment_method_id")
+  private UUID checkoutPaymentMethodId;
+
+  @Column(name = "checkout_recipient_name", length = 160)
+  private String checkoutRecipientName;
+
+  @Column(name = "checkout_payment_number", length = 32)
+  private String checkoutPaymentNumber;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
@@ -91,6 +103,30 @@ public class CustomerOrder {
       throw new IllegalArgumentException("Unsupported payment status.");
     }
     this.paymentStatus = status;
+    this.updatedAt = Instant.now();
+  }
+
+  public void reserveUntil(Instant expiry, VendorPaymentMethod method) {
+    this.reservationExpiresAt = expiry;
+    this.checkoutPaymentMethodId = method.getId();
+    this.checkoutRecipientName = method.getRecipientName();
+    this.checkoutPaymentNumber = method.getPaymentNumber();
+  }
+
+  public boolean hasCheckoutReservation() {
+    return reservationExpiresAt != null;
+  }
+
+  public boolean isUnpaidReservation() {
+    return hasCheckoutReservation() && "NEW".equals(orderStatus) && "UNPAID".equals(paymentStatus);
+  }
+
+  public boolean reservationExpiredAt(Instant now) {
+    return isUnpaidReservation() && !reservationExpiresAt.isAfter(now);
+  }
+
+  public void closeReservation(String status) {
+    this.orderStatus = status;
     this.updatedAt = Instant.now();
   }
 
@@ -185,6 +221,22 @@ public class CustomerOrder {
 
   public BigDecimal getTotalAmount() {
     return totalAmount;
+  }
+
+  public Instant getReservationExpiresAt() {
+    return reservationExpiresAt;
+  }
+
+  public UUID getCheckoutPaymentMethodId() {
+    return checkoutPaymentMethodId;
+  }
+
+  public String getCheckoutRecipientName() {
+    return checkoutRecipientName;
+  }
+
+  public String getCheckoutPaymentNumber() {
+    return checkoutPaymentNumber;
   }
 
   public Instant getCreatedAt() {

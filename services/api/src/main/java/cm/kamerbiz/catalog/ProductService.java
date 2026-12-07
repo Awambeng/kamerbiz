@@ -288,6 +288,15 @@ public class ProductService {
     validate(request);
     validateImageReference(jwt, businessId, request.imageUrl());
     Product product = findProduct(businessId, productId);
+    int stock = request.stockQuantity();
+    if (request.expectedStockQuantity() != null) {
+      if (stock == request.expectedStockQuantity()) {
+        stock = product.getStockQuantity();
+      } else if (product.getStockQuantity() != request.expectedStockQuantity()) {
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT, "Stock has changed. Refresh the catalogue.");
+      }
+    }
     if (request.productCode() != null
         && !request.productCode().isBlank()
         && !normalizeCode(request.productCode()).equals(product.getProductCode())) {
@@ -300,7 +309,7 @@ public class ProductService {
         clean(request.description()),
         clean(request.category()),
         request.price(),
-        request.stockQuantity(),
+        stock,
         nextImageUrl);
     Product saved = products.save(product);
     enqueueReplacedImageCleanup(businessId, previousImageUrl, nextImageUrl);
@@ -338,7 +347,7 @@ public class ProductService {
 
   private Product findProduct(UUID businessId, UUID productId) {
     return products
-        .findByIdAndBusinessId(productId, businessId)
+        .findForUpdate(productId, businessId)
         .orElseThrow(() -> new AccessDeniedException("Product access denied."));
   }
 
@@ -446,7 +455,19 @@ public class ProductService {
       @Size(max = 120) String category,
       @NotNull @DecimalMin(value = "0.00", inclusive = false) BigDecimal price,
       @PositiveOrZero int stockQuantity,
-      @Size(max = 1000) String imageUrl) {}
+      @Size(max = 1000) String imageUrl,
+      @PositiveOrZero Integer expectedStockQuantity) {
+    public ProductRequest(
+        String productCode,
+        String name,
+        String description,
+        String category,
+        BigDecimal price,
+        int stockQuantity,
+        String imageUrl) {
+      this(productCode, name, description, category, price, stockQuantity, imageUrl, null);
+    }
+  }
 
   public record ProductResponse(
       UUID id,

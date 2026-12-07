@@ -43,26 +43,27 @@ Key files:
 
 ## 3. Brand foundations
 
-KamerBiz should feel **hopeful, helpful, modern and welcoming**: cream surfaces, forest-green structure, sage for calm signals and terracotta for warmth and actions. Never use more than one accent per view.
+Forest green and cream carry the KamerBiz brand. Pumpkin orange highlights the main action and reinforces the logo. Sage is a supporting tint of green. Keep warning, success and error colours tied to their respective meanings.
 
 ### Colour tokens
 
 Defined in `src/styles.css` and exposed as Tailwind utilities.
 
-| Token                 | Value     | Utility examples                   | Use                                               |
-| --------------------- | --------- | ---------------------------------- | ------------------------------------------------- |
-| `--brand-forest`      | `#24523D` | `bg-primary`, `text-primary`       | Sidebar, primary buttons, headings                |
-| `--brand-forest-deep` | `#1A3F30` | `bg-brand-forest-deep`             | Overlays, gradients                               |
-| `--brand-sage`        | `#6B8F7A` | `bg-brand-sage`, `text-brand-sage` | Calm signals, active nav indicator, eyebrows      |
-| `--brand-cream`       | `#F5F1E8` | `bg-brand-cream`                   | Page canvas                                       |
-| `--brand-terracotta`  | `#B96F50` | `bg-accent`, `bg-brand-terracotta` | Accent buttons, the logo leaf, editorial emphasis |
-| `--success`           | `#3C6B50` | `text-success`                     | Verified, paid, completed                         |
-| `--warning`           | `#A9762A` | `text-warning`                     | Pending, submitted, low stock                     |
-| `--destructive`       | `#A9402F` | `text-destructive`                 | Rejected, failed, destructive actions             |
-| `--muted-foreground`  | `#656A63` | `text-muted-foreground`            | Secondary text                                    |
-| `--border`            | `#E1DBCB` | `border-border`                    | Dividers and outlines                             |
+| Token                 | Value     | Utility examples                   | Use                                          |
+| --------------------- | --------- | ---------------------------------- | -------------------------------------------- |
+| `--brand-forest`      | `#24523D` | `bg-primary`, `text-primary`       | Sidebar, primary buttons, headings           |
+| `--brand-forest-deep` | `#1A3F30` | `bg-brand-forest-deep`             | Overlays, gradients                          |
+| `--brand-sage`        | `#6B8F7A` | `bg-brand-sage`, `text-brand-sage` | Calm signals, active nav indicator, eyebrows |
+| `--brand-cream`       | `#F5F1E8` | `bg-brand-cream`                   | Page canvas                                  |
+| `--brand-pumpkin`     | `#F47721` | `bg-accent`, `fill-accent`         | Accent buttons and the logo leaf             |
+| `--accent-ink`        | `#943C13` | `text-accent-ink`                  | Pumpkin text on light surfaces               |
+| `--success`           | `#3C6B50` | `text-success`                     | Verified, paid, completed                    |
+| `--warning`           | `#A9762A` | `text-warning`                     | Pending, submitted, low stock                |
+| `--destructive`       | `#A9402F` | `text-destructive`                 | Rejected, failed, destructive actions        |
+| `--muted-foreground`  | `#656A63` | `text-muted-foreground`            | Secondary text                               |
+| `--border`            | `#E1DBCB` | `border-border`                    | Dividers and outlines                        |
 
-Charcoal `#1F1F1F` is `--foreground`. There is no gold in the palette: earlier gold tokens were replaced by sage and terracotta.
+Charcoal `#1F1F1F` is `--foreground`. Pumpkin-filled controls use dark text `#241306`.
 
 Semantic tokens (`background`, `foreground`, `card`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `border`, `input`, `ring`) follow shadcn/ui naming so generated components work without translation.
 
@@ -79,7 +80,7 @@ KamerBiz ships a dark theme built on the same semantic tokens. The `.dark` class
 | `--foreground`       | `#1F1F1F` | `#E9EFE9` |
 | `--primary`          | `#24523D` | `#8FC3A6` |
 | `--secondary`        | `#ECE6D9` | `#1E332A` |
-| `--accent`           | `#B96F50` | `#D9936F` |
+| `--accent`           | `#F47721` | `#FF8B46` |
 | `--border`           | `#E1DBCB` | `#2A3D33` |
 | `--muted-foreground` | `#656A63` | `#A0B2A8` |
 
@@ -90,8 +91,7 @@ Rules:
 - `--primary` is a light accent in dark mode, so text set on the fixed forest sidebar and hero panels uses `.on-forest`, which locally restores light `--primary-foreground`.
 - Elevation utilities (`shadow-card`, `shadow-lifted`, `shadow-float`, `shadow-accent`) read `--elevation-*`, which dark mode retunes to black-tinted shadows.
 - If a surface uses a hard-coded light gradient (hero artwork, chart tiles), add a `dark:` counterpart instead of changing the token. Use `dark:shadow-none` on white inset highlights.
-- Accent tints use `text-accent-ink` (terracotta) and `text-terracotta-ink`; both have dark values. Never hard-code `#8F5136` for new work.
-- Keep dark-mode artwork within the forest/sage/terracotta palette; do not introduce a second dark accent.
+- Accent text uses `text-accent-ink`, which resolves to `#FFAE78` in dark mode and on fixed forest surfaces.
 
 ### Typography
 
@@ -99,11 +99,11 @@ Rules:
 - Display family: `"Cormorant Garamond Variable"` via `@fontsource-variable/cormorant-garamond`; utilities `font-display` and `display-title`.
 - Workspace page title: `text-2xl sm:text-3xl font-bold tracking-tight`.
 - Public editorial title: `display-title text-4xl sm:text-5xl text-brand-forest`; reserve the serif for the landing, storefront, product and checkout headings, not for dashboard/chrome.
-- An italic serif word in `text-terracotta-ink` can carry one emphasis in a public headline (for example “Grow _together_”). Never gradient or outline text.
+- An italic serif word in `text-accent-ink` can carry one emphasis in a public headline (for example “Grow _together_”). Never gradient or outline text.
 - Section title: `text-base font-semibold`.
 - Body: `text-sm leading-relaxed text-muted-foreground`.
 - Meta: `text-[11px] text-muted-foreground`.
-- Eyebrow: `eyebrow` utility (11px, bold, uppercase, sage `#6B8F7A`). Use it instead of the raw classes.
+- Eyebrow: `eyebrow` utility (11px, bold, uppercase, deep sage `#496B57` in light mode).
 - Money and metrics: `font-extrabold tracking-tight`; add `tabular-nums` wherever values stack or align.
 - DM Sans is loaded as a variable font; headings use `tracking-[-0.03em]`.
 
@@ -115,7 +115,7 @@ Use `text-balance` for large headings and `line-clamp-*` for product copy.
 - Page padding: `px-4 sm:px-6 lg:px-8` (storefront and product pages use `max-w-7xl`; landing and tracking `max-w-6xl`; workspace at `max-w-[1240px]`).
 - Card padding: `p-5 sm:p-6`; dense list rows `px-5 py-4`.
 - Vertical rhythm: `space-y-6` between page blocks, `gap-3`/`gap-4` inside grids.
-- Elevation: `shadow-card` (default surface), `shadow-lifted` (hover on interactive cards), `shadow-float` (dialogs and the welcome preview), `shadow-accent` (terracotta CTAs).
+- Elevation: `shadow-card` (default surface), `shadow-lifted` (hover on interactive cards), `shadow-float` (dialogs and the welcome preview), `shadow-accent` (pumpkin CTAs).
 - Shadows are warm and forest-tinted, never flat black; each token carries a 1px inset highlight so raised edges catch the light.
 - Borders first, shadows second. KamerBiz should look calm, not floaty: no element is lifted off the page without a hover or dialog reason.
 - Glass is reserved for sticky headers and the dialog overlay (`bg-background/75 backdrop-blur-xl saturate-150`). Content cards stay opaque.
@@ -132,24 +132,24 @@ Use `text-balance` for large headings and `line-clamp-*` for product copy.
 
 Components live in `src/components/ui` and are imported with the `@/` alias.
 
-| Component                                                      | Use                                            | Notes                                                                                                                                                                             |
-| -------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`                                                       | Every action                                   | Variants: `default`, `accent`, `secondary`, `outline`, `ghost`, `destructive`, `link`. Sizes: `sm`, `default`, `lg`, `icon`.                                                      |
-| `Card`, `CardHeader`, `CardTitle`, `CardContent`, `CardFooter` | Grouped content and panels                     | Use `Card` for any bordered surface outside the shell.                                                                                                                            |
-| `Badge`                                                        | Status, counts, labels                         | Tones: `default`, `accent`, `success`, `warning`, `destructive`, `muted`, `outline`.                                                                                              |
-| `StatusBadge`                                                  | Order, payment and fulfilment state            | Wraps `Badge` and maps status strings to tones.                                                                                                                                   |
-| `PaymentMark`                                                  | Mobile Money operator mark                     | Yellow MTN MoMo or orange Orange Money tile with a monogram. Decorative; always pair with the written method name.                                                                |
-| `PaymentMethodCard`                                            | Pay-to details, method choice                  | Static card at checkout with a copy button; pass `onSelect` for the radio-style choice on the tracking page.                                                                      |
-| `Input`, `Textarea`, `Label`                                   | Form fields                                    | `Label` renders a stacked uppercase label; wrap the control.                                                                                                                      |
-| `Dialog` + parts                                               | Create/edit forms, evidence, mobile navigation | Radix handles focus and escape. Use `showClose={false}` only when the content provides its own close control.                                                                     |
-| `Table` + parts                                                | Dense tabular data (stock, order lines)        | On mobile, prefer stacked cards over wide tables.                                                                                                                                 |
-| `EmptyState`                                                   | Zero-data states                               | Provide `title`; add `description` and one action when useful.                                                                                                                    |
-| `Logo`, `BrandMark`                                            | Brand lockup                                   | Leaf-K mark (forest stem and upper leaf, terracotta seedling leaf) plus serif “KamerBiz” wordmark with terracotta “Biz”. Use `inverted` on forest surfaces, `compact` in headers. |
+| Component                                                      | Use                                            | Notes                                                                                                                                                         |
+| -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`                                                       | Every action                                   | Variants: `default`, `accent`, `secondary`, `outline`, `ghost`, `destructive`, `link`. Sizes: `sm`, `default`, `lg`, `icon`.                                  |
+| `Card`, `CardHeader`, `CardTitle`, `CardContent`, `CardFooter` | Grouped content and panels                     | Use `Card` for any bordered surface outside the shell.                                                                                                        |
+| `Badge`                                                        | Status, counts, labels                         | Tones: `default`, `accent`, `success`, `warning`, `destructive`, `muted`, `outline`.                                                                          |
+| `StatusBadge`                                                  | Order, payment and fulfilment state            | Wraps `Badge` and maps status strings to tones.                                                                                                               |
+| `PaymentMark`                                                  | Mobile Money operator mark                     | Yellow MTN MoMo or orange Orange Money tile with a monogram. Decorative; always pair with the written method name.                                            |
+| `PaymentMethodCard`                                            | Pay-to details, method choice                  | Static card at checkout with a copy button; pass `onSelect` for the radio-style choice on the tracking page.                                                  |
+| `Input`, `Textarea`, `Label`                                   | Form fields                                    | `Label` renders a stacked uppercase label; wrap the control.                                                                                                  |
+| `Dialog` + parts                                               | Create/edit forms, evidence, mobile navigation | Radix handles focus and escape. Use `showClose={false}` only when the content provides its own close control.                                                 |
+| `Table` + parts                                                | Dense tabular data (stock, order lines)        | On mobile, prefer stacked cards over wide tables.                                                                                                             |
+| `EmptyState`                                                   | Zero-data states                               | Provide `title`; add `description` and one action when useful.                                                                                                |
+| `Logo`, `BrandMark`                                            | Brand lockup                                   | Leaf-K mark with a forest upper leaf and pumpkin seedling leaf, plus a serif “KamerBiz” wordmark. Use `inverted` on forest surfaces and `compact` in headers. |
 
 ### Button rules
 
 - One primary action per view. Secondary actions use `secondary`, `outline` or `ghost`.
-- Destructive actions must use `destructive` or `text-destructive` on ghost; never terracotta.
+- Destructive actions use `destructive` or `text-destructive` on ghost.
 - Loading text replaces the label (`Saving…`), and the button is disabled while busy.
 - Icon buttons need `aria-label`.
 
@@ -200,11 +200,11 @@ Components live in `src/components/ui` and are imported with the `@/` alias.
 
 ### Public storefront and tracking
 
-- Warmer and more editorial than the workspace: cream canvas, sticky cream header with inline search and a forest cart pill, forest gradient hero (no customer photo is used as a banner; there is no banner upload yet), white store card (logo, verified check, location, contact pills), serif section titles.
-- Catalogue: white cards on cream, product photo on a `#F1ECE0` tile with a light stock pill, name, forest price and a full-width forest “Add to cart” pill. Category rail uses radio-style rows with counts; sorting is a pill select.
+- Use a cream canvas and a compact sticky header. Show up to three catalogue photos in the cover and use a short forest banner for stores without photos. Place the store logo, name, location, description and available contact actions together below the cover. Show verification badges only when backed by verified store data.
+- Place search and sorting over the catalogue, with categories in a desktop rail and as scrollable mobile filters. Product cards pair photography and a stock label with the name, FCFA price, a forest “Buy now” button and a secondary basket action. Use pumpkin for the detail page purchase action and the checkout step.
 - Root path is `/store/{slug}` and a product is `/store/{slug}/p/{productId}`. Product links are real anchors; clicks update the URL with `history.pushState` and `popstate` restores the view.
 - The catalogue only presents data the public store API returns: name, description, category, price, stock and image. Category counts, search and sorting are client-side views of that data. Do not invent ratings, reviews, favourites, discounts, colours, sizes or a multi-store marketplace.
-- Stock is shown honestly: `In stock`, `Low stock` (five or fewer) and `Sold out`, derived from `stockQuantity`.
+- The public catalogue shows products with available stock. Use `Low stock` at five units or fewer. If stock changes during checkout, explain the change and refresh the catalogue.
 - Same tokens, same buttons; do not import workspace chrome. The footer may use the fixed forest surface with `on-forest`.
 - Guest checkout must never show sign-in or account prompts.
 - Payment evidence stays private; the customer only sees their own tracking token view.
@@ -216,9 +216,9 @@ Mobile Money is the payment rail. Show it the way customers already know it from
 - **Operator marks.** `PaymentMark` renders MTN MoMo on `#FFCB05` with a dark monogram and Orange Money on `#FF7900` with white text. These two brand colours are the only exception to the palette rule; never tint surrounding text or surfaces with them. `PaymentMethodCard` adds a 2px top edge in the operator colour.
 - **Amount first.** Both basket checkout and order tracking open the payment block with a forest gradient panel: the amount in `display-title` (serif, tabular), an “Amount to pay” label, and marks for the enabled methods only. Never show an operator mark the store has not configured.
 - **Pay-to cards.** `PaymentMethodCard` shows the operator, recipient and number, plus a copy button. The number sits in mono so it can be read out and checked digit by digit.
-- **Choosing a method.** On the tracking page the cards are a labelled `role="group"` of toggle buttons (`aria-pressed`) bound to the submitted `methodId`; the checkout page has nothing to choose because payment happens after the order is placed.
+- **Choosing a method.** Show enabled operators as radio choices at checkout. Show the selected recipient and number only after the API reserves stock and confirms the final amount. The same payment details remain available from the private tracking link while payment is due.
 - **Vendor settings.** Two cards side by side (`md:grid-cols-2`): a tinted header with the operator mark, the method name and an on/off switch; then `Recipient name`, `Payment number` (mono, `tel` keyboard) and a full-width `Save method` button with a save icon. The tint is a low-alpha wash of the operator colour over the card, so it survives dark mode. The switch knob sits left when off and right when on; keep `role="switch"` with `aria-checked` and a label that names the method.
-- **Receipt upload.** Dashed dropzone, one image, `JPG, PNG or WebP · up to 5 MB`. After a file is chosen the zone turns green and shows the filename. Keep the submit button disabled until a method and a receipt are present.
+- **Payment evidence.** Accept a transaction reference, one `JPG`, `PNG` or `WebP` receipt up to 5 MB, or both. Keep submit disabled until the shopper provides at least one.
 - **Honesty.** A receipt is not proof of payment. Say “the store checks its own Mobile Money account”; never imply automatic verification. Mark the flow “Payment not submitted”, “Payment submitted”, “Payment verified” or “Payment rejected” — never collapse it into the order status.
 
 ## 6. Content and localisation
@@ -234,7 +234,7 @@ Mobile Money is the payment rail. Show it the way customers already know it from
 
 ## 7. Accessibility
 
-- Target WCAG 2.2 AA contrast. Forest on cream, cream on forest and dark text on terracotta pass; sage and muted terracotta are for signals, not body copy.
+- Target WCAG 2.2 AA contrast. Forest on cream, dark ink on pumpkin and pumpkin text ink on cream pass the normal-text contrast threshold.
 - Keep the global `:focus-visible` ring and per-control ring styles.
 - Dialogs come from Radix; always include `DialogTitle` (use `sr-only` when the title is visual only).
 - Icon-only controls need `aria-label`. Decorative icons use `aria-hidden="true"`.

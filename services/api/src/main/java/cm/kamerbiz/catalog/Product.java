@@ -100,6 +100,11 @@ public class Product {
     updatedAt = Instant.now();
   }
 
+  public void restoreStock(int quantity) {
+    stockQuantity = Math.addExact(stockQuantity, quantity);
+    updatedAt = Instant.now();
+  }
+
   public void setArchived(boolean archived) {
     this.archived = archived;
     this.updatedAt = Instant.now();

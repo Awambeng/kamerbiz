@@ -1,8 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  BadgeCheck,
   Check,
   ChevronRight,
   MapPin,
@@ -21,12 +20,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { PaymentMark, PaymentMethodCard } from "@/components/ui/payment-method";
+import { PaymentMark } from "@/components/ui/payment-method";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { updateWithViewTransition } from "@/lib/view-transition";
+import CheckoutPayment, { type CheckoutReservation } from "./CheckoutPayment";
 
 type Product = {
   id: string;
@@ -38,7 +38,7 @@ type Product = {
   imageUrl: string | null;
 };
 
-type PaymentMethod = { id: string; type: string; recipientName: string; paymentNumber: string };
+type PaymentMethod = { id: string; type: string };
 
 type Store = {
   name: string;
@@ -47,6 +47,7 @@ type Store = {
   logoUrl: string | null;
   city: string | null;
   region: string | null;
+  deliveryFee: number;
   phone: string | null;
   whatsapp: string | null;
   products: Product[];
@@ -57,13 +58,13 @@ type Sort = "default" | "price-asc" | "price-desc" | "name";
 const words = {
   en: {
     loading: "Opening store...",
-    tagline: "Shop local. Grow together.",
     sell: "Sell on KamerBiz",
     browse: "Browse products",
     call: "Call the store",
     whatsapp: "WhatsApp",
     catalogue: "The catalogue",
     catalogueTitle: "Our products",
+    breadcrumb: "Breadcrumb",
     search: "Search this store",
     all: "All products",
     categories: "Shop by category",
@@ -76,6 +77,7 @@ const words = {
     product: "product",
     empty: "No products match your search",
     emptyHelp: "Try another category or clear your search.",
+    noProducts: "This store has no products yet",
     clear: "Clear search",
     inStock: "In stock",
     lowStock: "Low stock",
@@ -83,6 +85,7 @@ const words = {
     stockLeft: "left",
     add: "Add",
     addLong: "Add to cart",
+    buyNow: "Buy now",
     view: "View product",
     back: "Back to store",
     unavailable: "This product is not available",
@@ -95,10 +98,10 @@ const words = {
     moreFrom: "More from this store",
     howTitle: "How ordering works",
     howOne: "Pick your products and place the order.",
-    howTwo: "The store confirms your order and the delivery or pickup.",
-    howThree: "Send the payment to the store and upload the receipt.",
+    howTwo: "Pay the store directly and submit a reference or receipt during checkout.",
+    howThree: "The store checks the transfer and updates your order.",
     payTitle: "Payment",
-    payHelp: "You pay the store directly. They confirm the transfer before preparing your order.",
+    payHelp: "You pay the store directly. They check the transfer before preparing your order.",
     visit: "Visit the store",
     footerHelp: "Order directly from independent Cameroonian businesses.",
     checkout: "Checkout",
@@ -110,25 +113,26 @@ const words = {
     pickup: "Pickup",
     fulfilment: "Fulfilment",
     address: "Delivery address",
-    place: "Place order",
-    placing: "Placing order…",
-    success: "Your order has been sent",
+    place: "Continue to payment",
+    placing: "Reserving your items…",
+    success: "Payment under review",
+    stockChanged:
+      "An item is sold out or has less stock. We refreshed the catalogue. Review your order before continuing.",
+    totalChanged: "The price or delivery fee changed. Review the updated total before continuing.",
+    checkoutClosed: "This checkout has closed. Review your order to start again.",
+    deliveryFee: "Delivery fee",
     failed: "Something went wrong. Please try again.",
     items: "items",
     item: "item",
     track: "Track your order",
+    resumeOrder: "Resume or track your last order",
     paymentOptions: "Payment options",
     orderTotal: "Order total",
-    copyNumber: "Copy",
-    copiedNumber: "Copied",
-    copyNumberDone: "Number copied. Paste it in your Mobile Money app.",
-    copyFailed: "Could not copy automatically. Select the number to copy it manually.",
     unknownPaymentMethod: "Other payment method",
-    paymentAfterOrder:
-      "Place your order, then send the total to the store on Mobile Money. Upload the receipt from your tracking link.",
     noPaymentOptions:
       "The store has not added a Mobile Money number yet. Contact them to arrange payment.",
-    successHelp: "Keep this reference. The store will confirm your order and payment.",
+    successHelp:
+      "Keep your tracking link. The store will prepare your order once it verifies your transfer.",
     orderSummary: "Order summary",
     subtotal: "Subtotal",
     continueShopping: "Continue shopping",
@@ -141,13 +145,13 @@ const words = {
   },
   fr: {
     loading: "Ouverture de la boutique...",
-    tagline: "Achetez local. Grandissons ensemble.",
     sell: "Vendre sur KamerBiz",
     browse: "Voir les produits",
     call: "Appeler la boutique",
     whatsapp: "WhatsApp",
     catalogue: "Le catalogue",
     catalogueTitle: "Nos produits",
+    breadcrumb: "Fil d’Ariane",
     search: "Rechercher dans cette boutique",
     all: "Tous les produits",
     categories: "Parcourir par catégorie",
@@ -160,6 +164,7 @@ const words = {
     product: "produit",
     empty: "Aucun produit ne correspond",
     emptyHelp: "Essayez une autre catégorie ou effacez la recherche.",
+    noProducts: "Cette boutique n'a pas encore de produits",
     clear: "Effacer la recherche",
     inStock: "En stock",
     lowStock: "Stock limité",
@@ -167,6 +172,7 @@ const words = {
     stockLeft: "restant",
     add: "Ajouter",
     addLong: "Ajouter au panier",
+    buyNow: "Acheter",
     view: "Voir le produit",
     back: "Retour à la boutique",
     unavailable: "Ce produit n'est pas disponible",
@@ -179,8 +185,8 @@ const words = {
     moreFrom: "Autres produits de la boutique",
     howTitle: "Comment commander",
     howOne: "Choisissez vos produits et validez la commande.",
-    howTwo: "La boutique confirme la commande et la livraison ou le retrait.",
-    howThree: "Payez la boutique et envoyez la preuve de paiement.",
+    howTwo: "Payez directement la boutique et envoyez la référence ou le reçu pendant la commande.",
+    howThree: "La boutique vérifie le transfert et met à jour votre commande.",
     payTitle: "Paiement",
     payHelp:
       "Payez la boutique directement après la commande. C'est la boutique qui confirme le paiement.",
@@ -195,25 +201,26 @@ const words = {
     pickup: "Retrait",
     fulfilment: "Remise",
     address: "Adresse de livraison",
-    place: "Valider la commande",
-    placing: "Envoi en cours…",
-    success: "Votre commande a été envoyée",
+    place: "Continuer vers le paiement",
+    placing: "Réservation des articles…",
+    success: "Paiement en cours de vérification",
+    stockChanged:
+      "Un article est épuisé ou le stock a diminué. Le catalogue a été actualisé. Vérifiez votre commande.",
+    totalChanged: "Un prix ou les frais de livraison ont changé. Vérifiez le nouveau montant.",
+    checkoutClosed: "Cette commande est fermée. Vérifiez vos articles pour recommencer.",
+    deliveryFee: "Frais de livraison",
     failed: "Une erreur est survenue. Veuillez réessayer.",
     items: "articles",
     item: "article",
     track: "Suivre la commande",
+    resumeOrder: "Reprendre ou suivre votre dernière commande",
     paymentOptions: "Moyens de paiement",
     orderTotal: "Montant total",
-    copyNumber: "Copier",
-    copiedNumber: "Copié",
-    copyNumberDone: "Numéro copié. Collez-le dans votre application Mobile Money.",
-    copyFailed: "Copie impossible. Sélectionnez le numéro pour le copier manuellement.",
     unknownPaymentMethod: "Autre moyen de paiement",
-    paymentAfterOrder:
-      "Passez votre commande, puis envoyez le total à la boutique par Mobile Money. Téléversez le reçu depuis votre lien de suivi.",
     noPaymentOptions:
       "La boutique n'a pas encore ajouté de numéro Mobile Money. Contactez-la pour convenir du paiement.",
-    successHelp: "Conservez cette référence. La boutique confirmera votre commande et le paiement.",
+    successHelp:
+      "Conservez le lien de suivi. La boutique préparera votre commande après avoir vérifié le transfert.",
     orderSummary: "Récapitulatif",
     subtotal: "Sous-total",
     continueShopping: "Continuer les achats",
@@ -258,7 +265,19 @@ export default function StorefrontPage() {
   const [store, setStore] = useState<Store | null>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [cart, setCart] = useState<Record<string, number>>({});
+  const cartKey = `kamerbiz-cart:${slug}`;
+  const [cart, setCart] = useState<Record<string, number>>(() => {
+    try {
+      const entries = Object.entries(JSON.parse(localStorage.getItem(cartKey) ?? "{}"));
+      return Object.fromEntries(
+        entries
+          .filter(([, value]) => Number.isInteger(value) && Number(value) > 0)
+          .map(([id, value]) => [id, Number(value)]),
+      );
+    } catch {
+      return {};
+    }
+  });
   const [checkout, setCheckout] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -273,28 +292,84 @@ export default function StorefrontPage() {
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState<Sort>("default");
   const [quantity, setQuantity] = useState(1);
-  const [copiedMethod, setCopiedMethod] = useState("");
-  const [copyFailed, setCopyFailed] = useState(false);
+  const [checkoutMethod, setCheckoutMethod] = useState("");
+  const [buyNow, setBuyNow] = useState<{ id: string; quantity: number } | null>(null);
+  const [reservation, setReservation] = useState<CheckoutReservation | null>(null);
+  const [resumeUrl, setResumeUrl] = useState("");
+  const reservationRequest = useRef<{ payload: string; token: string } | null>(null);
+  const storeEndpoint = `/api/v1/public/stores/${encodeURIComponent(slug)}`;
+  const resumeKey = `kamerbiz-checkout:${slug}`;
+
+  async function fetchStore() {
+    const response = await fetch(storeEndpoint, { cache: "no-store" });
+    if (!response.ok) throw new Error();
+    return (await response.json()) as Store;
+  }
+
+  async function fetchMethods() {
+    const response = await fetch(storeEndpoint + "/payment-methods", { cache: "no-store" });
+    if (!response.ok) throw new Error();
+    return (await response.json()) as PaymentMethod[];
+  }
 
   useEffect(() => {
-    fetch(`/api/v1/public/stores/${encodeURIComponent(slug)}`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        return response.json() as Promise<Store>;
+    let active = true;
+    fetchStore()
+      .then((result) => {
+        if (active) setStore(result);
       })
-      .then(setStore)
-      .catch(() => setError("failed"))
-      .finally(() => setLoading(false));
-  }, [slug]);
+      .catch(() => {
+        if (active) setError("failed");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    fetchMethods()
+      .then((result) => {
+        if (active) setPaymentMethods(result);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [storeEndpoint]);
 
   useEffect(() => {
-    fetch(`/api/v1/public/stores/${encodeURIComponent(slug)}/payment-methods`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        setPaymentMethods((await response.json()) as PaymentMethod[]);
-      })
-      .catch(() => setPaymentMethods([]));
-  }, [slug]);
+    try {
+      localStorage.setItem(cartKey, JSON.stringify(cart));
+    } catch {
+      // The basket remains available for the current page.
+    }
+  }, [cartKey, cart]);
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(resumeKey);
+      setResumeUrl(saved && /^\/track\/[0-9a-f]{64}$/.test(saved) ? saved : "");
+    } catch {
+      // Checkout can still show the tracking link when storage is unavailable.
+    }
+  }, [resumeKey]);
+
+  useEffect(() => {
+    if (checkout || reservation) return;
+    let active = true;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      void fetchStore()
+        .then((result) => {
+          if (active) setStore(result);
+        })
+        .catch(() => {});
+    };
+    const interval = window.setInterval(refresh, 20000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [storeEndpoint, checkout, reservation]);
 
   useEffect(() => {
     function syncFromUrl() {
@@ -305,16 +380,7 @@ export default function StorefrontPage() {
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
 
-  useEffect(() => {
-    if (!copiedMethod && !copyFailed) return;
-    const timeout = window.setTimeout(() => {
-      setCopiedMethod("");
-      setCopyFailed(false);
-    }, 3000);
-    return () => window.clearTimeout(timeout);
-  }, [copiedMethod, copyFailed]);
-
-  const products = store?.products ?? [];
+  const products = (store?.products ?? []).filter((product) => product.stockQuantity > 0);
   const categories = products.reduce<{ name: string; count: number }[]>((list, product) => {
     const name = product.category?.trim();
     if (!name) return list;
@@ -334,13 +400,17 @@ export default function StorefrontPage() {
     }
   }, [activeProduct, store]);
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const visibleProducts = products
     .filter((product) => {
       const text = [product.name, product.description ?? "", product.category ?? ""]
         .join(" ")
         .toLowerCase();
       const matchesQuery = text.includes(query.trim().toLowerCase());
-      const matchesCategory = category === "all" || product.category === category;
+      const matchesCategory = category === "all" || product.category?.trim() === category;
       return matchesQuery && matchesCategory;
     })
     .sort((left, right) => {
@@ -350,26 +420,60 @@ export default function StorefrontPage() {
       return 0;
     });
 
-  const lines = products.filter((product) => cart[product.id]);
-  const total = lines.reduce((sum, product) => sum + product.price * cart[product.id], 0);
-  const cartCount = lines.reduce((count, product) => count + cart[product.id], 0);
+  const cartLines = products.filter((product) => cart[product.id]);
+  const cartTotal = cartLines.reduce(
+    (sum, product) => sum + product.price * Math.min(cart[product.id], product.stockQuantity, 100),
+    0,
+  );
+  const cartCount = cartLines.reduce(
+    (count, product) => count + Math.min(cart[product.id], product.stockQuantity, 100),
+    0,
+  );
+  const orderLines = buyNow ? products.filter((product) => product.id === buyNow.id) : cartLines;
+  const lineQuantity = (product: Product) =>
+    Math.min(buyNow?.quantity ?? cart[product.id], product.stockQuantity, 100);
+  const subtotal = orderLines.reduce(
+    (sum, product) => sum + product.price * lineQuantity(product),
+    0,
+  );
+  const deliveryFee = method === "DELIVERY" ? (store?.deliveryFee ?? 0) : 0;
+  const total = Math.round((subtotal + deliveryFee) * 100) / 100;
+  const paymentMethodId =
+    paymentMethods.find((option) => option.id === checkoutMethod)?.id ?? paymentMethods[0]?.id;
   const location = store ? [store.city, store.region].filter(Boolean).join(", ") : "";
-  const whatsappHref = store?.whatsapp
-    ? `https://wa.me/${store.whatsapp.replace(/[^\d]/g, "")}`
+  const whatsappPhone = store?.whatsapp?.trim() ?? "";
+  const whatsappDigits = whatsappPhone.replace(/\D/g, "");
+  const whatsappNumber =
+    !whatsappPhone.startsWith("+") && /^[26]\d{8}$/.test(whatsappDigits)
+      ? `237${whatsappDigits}`
+      : whatsappDigits.replace(/^00/, "");
+  const whatsappHref = /^[1-9]\d{7,14}$/.test(whatsappNumber)
+    ? `https://wa.me/${whatsappNumber}`
     : null;
 
   function addToCart(product: Product, amount = 1) {
     setCart((current) => ({
       ...current,
-      [product.id]: Math.min(product.stockQuantity, (current[product.id] ?? 0) + amount),
+      [product.id]: Math.min(product.stockQuantity, 100, (current[product.id] ?? 0) + amount),
     }));
   }
 
-  function openProduct(id: string) {
+  function openProduct(id: string, event?: MouseEvent<HTMLAnchorElement>) {
+    if (event) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+    }
     setProductId(id);
     setQuantity(1);
     window.history?.pushState?.({}, "", `/store/${slug}/p/${id}`);
     window.scrollTo?.({ top: 0, behavior: "smooth" });
+  }
+
+  function openCheckout(item: { id: string; quantity: number } | null = null) {
+    setBuyNow(item);
+    setError("");
+    setCheckout(true);
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   function closeProduct() {
@@ -383,48 +487,69 @@ export default function StorefrontPage() {
     setCategory("all");
   }
 
-  async function copyPaymentNumber(number: string) {
-    setCopyFailed(false);
+  async function refreshCheckout() {
+    await Promise.allSettled([fetchStore().then(setStore), fetchMethods().then(setPaymentMethods)]);
+  }
+
+  function rememberCheckout(url: string) {
+    setResumeUrl(url);
     try {
-      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(number);
-      setCopiedMethod(number);
+      if (url) sessionStorage.setItem(resumeKey, url);
+      else sessionStorage.removeItem(resumeKey);
     } catch {
-      setCopiedMethod("");
-      setCopyFailed(true);
+      // The tracking link stays available on this page.
     }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!store) return;
+    if (!store || busy || !paymentMethodId || !orderLines.length) return;
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(
-        `/api/v1/public/stores/${encodeURIComponent(store.slug)}/orders`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            customerName: name,
-            phone,
-            fulfilmentMethod: method,
-            deliveryAddress: method === "DELIVERY" ? address : null,
-            items: lines.map((product) => ({
-              productId: product.id,
-              quantity: cart[product.id],
-            })),
-          }),
-        },
-      );
-      if (!response.ok) throw new Error();
-      const result = (await response.json()) as {
-        reference: string;
-        trackingUrl: string;
+      const details = {
+        customerName: name,
+        phone,
+        fulfilmentMethod: method,
+        deliveryAddress: method === "DELIVERY" ? address : null,
+        paymentMethodId,
+        expectedTotal: total,
+        items: orderLines.map((product) => ({
+          productId: product.id,
+          quantity: lineQuantity(product),
+        })),
       };
-      setReference(result.reference);
-      setTrackingUrl(result.trackingUrl);
+      const payload = JSON.stringify(details);
+      if (reservationRequest.current?.payload !== payload) {
+        const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+        reservationRequest.current = { payload, token };
+      }
+      const response = await fetch(storeEndpoint + "/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...details, checkoutToken: reservationRequest.current.token }),
+      });
+      if (response.status === 409 || response.status === 422) {
+        const problem = (await response.json()) as { message?: string };
+        reservationRequest.current = null;
+        setError(
+          problem.message === "TOTAL_CHANGED"
+            ? t.totalChanged
+            : problem.message === "CHECKOUT_CLOSED"
+              ? t.checkoutClosed
+              : response.status === 422
+                ? t.noPaymentOptions
+                : t.stockChanged,
+        );
+        await refreshCheckout();
+        return;
+      }
+      if (!response.ok) throw new Error();
+      rememberCheckout(`/track/${reservationRequest.current.token}`);
+      setReservation((await response.json()) as CheckoutReservation);
+      window.scrollTo({ top: 0, behavior: "instant" });
     } catch {
       setError(t.failed);
     } finally {
@@ -465,34 +590,13 @@ export default function StorefrontPage() {
   }
 
   const header = (
-    <header className="sticky top-0 z-30 border-b border-border/70 bg-[#fffdf9]/92 backdrop-blur-xl dark:bg-card/92">
+    <header className="sticky top-0 z-30 border-b border-border/70 bg-card/95 backdrop-blur-xl">
       <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-3 sm:gap-5 sm:px-6">
         <a href="/" aria-label="KamerBiz home" className="shrink-0 rounded-lg">
-          <Logo compact />
+          <Logo compact className="max-[359px]:[&>span]:hidden" />
         </a>
 
-        <div className="relative mx-auto hidden w-full max-w-xl md:block">
-          <Search
-            className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            className="h-11 rounded-full border-border bg-secondary/45 pl-11 pr-4"
-            placeholder={t.search}
-            aria-label={t.search}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          {location && (
-            <span className="mr-1 hidden items-center gap-1.5 text-xs font-medium text-muted-foreground lg:inline-flex">
-              <MapPin className="size-3.5" aria-hidden="true" />
-              {location}
-            </span>
-          )}
-          <span className="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
           <div className="flex items-center gap-1.5">
             <span
               role="group"
@@ -520,36 +624,35 @@ export default function StorefrontPage() {
           </div>
         </div>
 
-        {lines.length > 0 && !checkout && !reference && (
-          <button
+        {cartCount > 0 && !checkout && !reference && (
+          <Button
             type="button"
-            onClick={() => setCheckout(true)}
-            className="relative grid size-11 place-items-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
+            size="icon"
+            variant="outline"
+            onClick={() => openCheckout()}
+            className="relative size-11 rounded-full"
           >
             <ShoppingBag className="size-4" aria-hidden="true" />
-            <span className="absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-brand-terracotta px-1 py-0.5 text-[10px] font-bold tabular-nums text-white ring-2 ring-[#fffdf9] dark:ring-card">
+            <span className="absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-accent px-1 py-0.5 text-[10px] font-bold text-accent-foreground tabular-nums ring-2 ring-card">
               {cartCount}
             </span>
             <span className="sr-only">{t.basket}</span>
-          </button>
+          </Button>
         )}
       </div>
-
-      <div className="px-4 pb-3 md:hidden">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            className="h-11 rounded-full border-border bg-secondary/45 pl-11 pr-4"
-            placeholder={t.search}
-            aria-label={t.search}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+      {resumeUrl && !checkout && !reservation && !reference && (
+        <div className="border-t border-border/60 bg-secondary/40">
+          <div className="mx-auto w-full max-w-7xl px-4 py-2 sm:px-6">
+            <a
+              href={resumeUrl}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+            >
+              {t.resumeOrder}
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </a>
+          </div>
         </div>
-      </div>
+      )}
     </header>
   );
 
@@ -570,7 +673,7 @@ export default function StorefrontPage() {
             {reference}
           </div>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <Button asChild>
+            <Button asChild variant="accent">
               <a href={trackingUrl}>
                 {t.track}
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -581,7 +684,6 @@ export default function StorefrontPage() {
               onClick={() => {
                 setReference("");
                 setTrackingUrl("");
-                setCart({});
                 setCheckout(false);
                 closeProduct();
               }}
@@ -594,6 +696,39 @@ export default function StorefrontPage() {
     );
   }
 
+  if (reservation) {
+    return (
+      <main className="surface-paper flex min-h-screen flex-col">
+        {header}
+        <section className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-10">
+          <CheckoutPayment
+            reservation={reservation}
+            language={lang}
+            onSubmitted={() => {
+              setReference(reservation.reference);
+              setTrackingUrl(reservation.trackingUrl);
+              if (!buyNow) setCart({});
+              reservationRequest.current = null;
+              setReservation(null);
+              setCheckout(false);
+              setBuyNow(null);
+              void refreshCheckout();
+            }}
+            onCancelled={() => {
+              rememberCheckout("");
+              reservationRequest.current = null;
+              setReservation(null);
+              setCheckout(false);
+              setBuyNow(null);
+              closeProduct();
+              void refreshCheckout();
+            }}
+          />
+        </section>
+      </main>
+    );
+  }
+
   if (checkout) {
     return (
       <main className="surface-paper flex min-h-screen flex-col">
@@ -601,6 +736,7 @@ export default function StorefrontPage() {
         <section className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
           <button
             type="button"
+            disabled={busy}
             onClick={() => setCheckout(false)}
             className="mb-5 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
           >
@@ -622,6 +758,7 @@ export default function StorefrontPage() {
                       <Input
                         required
                         value={name}
+                        disabled={busy}
                         onChange={(event) => setName(event.target.value)}
                         maxLength={160}
                         autoComplete="name"
@@ -633,6 +770,7 @@ export default function StorefrontPage() {
                         required
                         type="tel"
                         value={phone}
+                        disabled={busy}
                         onChange={(event) => setPhone(event.target.value)}
                         maxLength={32}
                         autoComplete="tel"
@@ -641,7 +779,7 @@ export default function StorefrontPage() {
                     </Label>
                   </div>
 
-                  <fieldset>
+                  <fieldset disabled={busy}>
                     <legend className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
                       {t.method}
                     </legend>
@@ -665,6 +803,7 @@ export default function StorefrontPage() {
                           >
                             <input
                               type="radio"
+                              name="fulfilment"
                               className="sr-only"
                               checked={active}
                               onChange={() => setMethod(option.value)}
@@ -682,6 +821,7 @@ export default function StorefrontPage() {
                       {t.address}
                       <Textarea
                         required
+                        disabled={busy}
                         rows={2}
                         value={address}
                         onChange={(event) => setAddress(event.target.value)}
@@ -691,76 +831,45 @@ export default function StorefrontPage() {
                     </Label>
                   )}
 
-                  <section aria-labelledby="checkout-payment-heading" className="space-y-2.5">
-                    <div className="on-forest relative overflow-hidden rounded-2xl bg-[linear-gradient(140deg,#2a5b45_0%,#24523d_50%,#1a3f30_100%)] p-4 text-primary-foreground">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h2
-                            id="checkout-payment-heading"
-                            className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary-foreground/65"
-                          >
-                            {t.paymentOptions}
-                          </h2>
-                          <p className="mt-1 font-display text-3xl font-semibold tabular-nums">
-                            {money(total)}
-                          </p>
-                          <p className="text-[10px] text-primary-foreground/60">{t.orderTotal}</p>
-                        </div>
-                        {paymentMethods.length > 0 && (
-                          <span className="flex shrink-0 gap-1.5">
-                            {paymentMethods.slice(0, 2).map((method) => (
-                              <PaymentMark key={method.id} type={method.type} />
-                            ))}
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-3 border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-primary-foreground/70">
-                        {t.paymentAfterOrder}
-                      </p>
-                    </div>
-
+                  <fieldset disabled={busy} className="space-y-2">
+                    <legend className="text-sm font-semibold">{t.paymentOptions}</legend>
                     {paymentMethods.length ? (
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {paymentMethods.map((item) => (
-                          <PaymentMethodCard
-                            key={item.id}
-                            type={item.type}
-                            recipientName={item.recipientName}
-                            paymentNumber={item.paymentNumber}
-                            copyLabel={
-                              copiedMethod === item.paymentNumber ? t.copiedNumber : t.copyNumber
-                            }
-                            onCopy={() => void copyPaymentNumber(item.paymentNumber)}
+                      paymentMethods.map((option) => (
+                        <label
+                          key={option.id}
+                          className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 text-sm"
+                        >
+                          <input
+                            type="radio"
+                            name="payment-method"
+                            checked={option.id === paymentMethodId}
+                            onChange={() => setCheckoutMethod(option.id)}
                           />
-                        ))}
-                      </div>
+                          <PaymentMark type={option.type} />
+                          {paymentLabel(option.type, t.unknownPaymentMethod)}
+                        </label>
+                      ))
                     ) : (
-                      <p className="rounded-xl border border-border/70 bg-card px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-                        {t.noPaymentOptions}
-                      </p>
+                      <p className="text-sm text-muted-foreground">{t.noPaymentOptions}</p>
                     )}
-                    {copiedMethod && (
-                      <p role="status" className="text-[11px] font-medium text-success">
-                        {t.copyNumberDone}
-                      </p>
-                    )}
-                    {copyFailed && (
-                      <p role="alert" className="text-[11px] font-medium text-destructive">
-                        {t.copyFailed}
-                      </p>
-                    )}
-                  </section>
+                  </fieldset>
 
                   {error && (
                     <p role="alert" className="text-xs text-destructive">
-                      {t.failed}
+                      {error}
                     </p>
                   )}
+
+                  <p className="flex items-center justify-between gap-3 border-t border-border/70 pt-4 font-semibold lg:hidden">
+                    {t.orderTotal}
+                    <span className="tabular-nums">{money(total)}</span>
+                  </p>
 
                   <Button
                     className="w-full rounded-full"
                     size="lg"
-                    disabled={busy || lines.length === 0}
+                    variant="accent"
+                    disabled={busy || orderLines.length === 0 || !paymentMethodId}
                   >
                     {busy ? t.placing : t.place}
                     <ArrowRight className="size-4" aria-hidden="true" />
@@ -779,7 +888,7 @@ export default function StorefrontPage() {
                 </div>
                 <CardContent className="p-5">
                   <ul className="space-y-4">
-                    {lines.map((product) => (
+                    {orderLines.map((product) => (
                       <li key={product.id} className="flex items-start gap-3">
                         <div className="size-14 shrink-0 overflow-hidden rounded-xl bg-secondary">
                           {product.imageUrl ? (
@@ -799,45 +908,50 @@ export default function StorefrontPage() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-semibold">{product.name}</p>
                           <p className="mt-0.5 text-[11px] text-muted-foreground">
-                            {money(product.price)} × {cart[product.id]}
+                            {money(product.price)} × {lineQuantity(product)}
                           </p>
-                          <div className="mt-2 flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              aria-label={t.decrease}
-                              className="grid size-6 place-items-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
-                              onClick={() =>
-                                setCart((current) => ({
-                                  ...current,
-                                  [product.id]: Math.max(0, current[product.id] - 1),
-                                }))
-                              }
-                            >
-                              <Minus className="size-3" aria-hidden="true" />
-                            </button>
-                            <span className="w-5 text-center text-xs font-semibold tabular-nums">
-                              {cart[product.id]}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={t.increase}
-                              className="grid size-6 place-items-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
-                              onClick={() =>
-                                setCart((current) => ({
-                                  ...current,
-                                  [product.id]: Math.min(
-                                    product.stockQuantity,
-                                    current[product.id] + 1,
-                                  ),
-                                }))
-                              }
-                            >
-                              <Plus className="size-3" aria-hidden="true" />
-                            </button>
-                          </div>
+                          {!buyNow && (
+                            <div className="mt-2 flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                aria-label={t.decrease}
+                                className="grid size-6 place-items-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
+                                onClick={() =>
+                                  setCart((current) => ({
+                                    ...current,
+                                    [product.id]: Math.max(0, lineQuantity(product) - 1),
+                                  }))
+                                }
+                              >
+                                <Minus className="size-3" aria-hidden="true" />
+                              </button>
+                              <span className="w-5 text-center text-xs font-semibold tabular-nums">
+                                {lineQuantity(product)}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                aria-label={t.increase}
+                                className="grid size-6 place-items-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
+                                onClick={() =>
+                                  setCart((current) => ({
+                                    ...current,
+                                    [product.id]: Math.min(
+                                      product.stockQuantity,
+                                      100,
+                                      lineQuantity(product) + 1,
+                                    ),
+                                  }))
+                                }
+                              >
+                                <Plus className="size-3" aria-hidden="true" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                         <strong className="shrink-0 text-xs font-bold tabular-nums">
-                          {money(product.price * cart[product.id])}
+                          {money(product.price * lineQuantity(product))}
                         </strong>
                       </li>
                     ))}
@@ -845,7 +959,7 @@ export default function StorefrontPage() {
                   <dl className="mt-5 space-y-2 border-t border-border/70 pt-4 text-xs">
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-muted-foreground">{t.subtotal}</dt>
-                      <dd className="tabular-nums">{money(total)}</dd>
+                      <dd className="tabular-nums">{money(subtotal)}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-muted-foreground">{t.fulfilment}</dt>
@@ -853,7 +967,13 @@ export default function StorefrontPage() {
                         {method === "DELIVERY" ? t.delivery : t.pickup}
                       </dd>
                     </div>
-                    <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
+                    {method === "DELIVERY" && (
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-muted-foreground">{t.deliveryFee}</dt>
+                        <dd className="tabular-nums">{money(deliveryFee)}</dd>
+                      </div>
+                    )}
+                    <div className="hidden items-center justify-between gap-3 border-t border-border/70 pt-3 lg:flex">
                       <dt className="text-sm font-semibold">{t.orderTotal}</dt>
                       <dd className="text-base font-bold tabular-nums">{money(total)}</dd>
                     </div>
@@ -908,11 +1028,11 @@ export default function StorefrontPage() {
     const stock = stockState(activeProduct, t);
 
     return (
-      <main className="surface-paper flex min-h-screen flex-col pb-20">
+      <main className="surface-paper flex min-h-screen flex-col">
         {header}
         <section className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-9">
           <nav
-            aria-label="Breadcrumb"
+            aria-label={t.breadcrumb}
             className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground"
           >
             <button
@@ -929,7 +1049,7 @@ export default function StorefrontPage() {
                   type="button"
                   onClick={() => {
                     closeProduct();
-                    setCategory(activeProduct.category ?? "all");
+                    setCategory(activeProduct.category?.trim() || "all");
                   }}
                   className="transition-colors hover:text-foreground"
                 >
@@ -943,13 +1063,13 @@ export default function StorefrontPage() {
 
           <div className="mt-5 grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
             <div className="lg:sticky lg:top-24 lg:self-start">
-              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 bg-[#f1ece0] shadow-card dark:bg-secondary">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 bg-secondary/60">
                 {activeProduct.imageUrl ? (
                   <img
                     src={activeProduct.imageUrl}
                     alt={activeProduct.name}
                     decoding="async"
-                    className="size-full object-cover"
+                    className="size-full object-contain"
                   />
                 ) : (
                   <div className="grid size-full place-items-baseline bg-[linear-gradient(160deg,#f3eee2,#ebe4d5)] p-10 dark:bg-secondary dark:bg-none">
@@ -1019,9 +1139,11 @@ export default function StorefrontPage() {
                       type="button"
                       aria-label={t.increase}
                       className="grid h-full w-10 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-                      disabled={quantity >= activeProduct.stockQuantity}
+                      disabled={quantity >= Math.min(activeProduct.stockQuantity, 100)}
                       onClick={() =>
-                        setQuantity((current) => Math.min(activeProduct.stockQuantity, current + 1))
+                        setQuantity((current) =>
+                          Math.min(activeProduct.stockQuantity, 100, current + 1),
+                        )
                       }
                     >
                       <Plus className="size-4" aria-hidden="true" />
@@ -1030,6 +1152,16 @@ export default function StorefrontPage() {
                 </div>
                 <Button
                   size="lg"
+                  variant="accent"
+                  className="flex-1 rounded-full sm:flex-none"
+                  onClick={() => openCheckout({ id: activeProduct.id, quantity })}
+                >
+                  {t.buyNow}
+                  <ArrowRight aria-hidden="true" />
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
                   className="min-w-[12rem] flex-1 rounded-full sm:flex-none"
                   disabled={
                     activeProduct.stockQuantity < 1 ||
@@ -1098,10 +1230,8 @@ export default function StorefrontPage() {
                   >
                     <a
                       href={`/store/${store.slug}/p/${product.id}`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        openProduct(product.id);
-                      }}
+                      onClick={(event) => openProduct(product.id, event)}
+                      aria-label={product.name}
                       className="block aspect-[4/3] overflow-hidden bg-secondary"
                     >
                       {product.imageUrl ? (
@@ -1121,10 +1251,7 @@ export default function StorefrontPage() {
                     <div className="p-3.5">
                       <a
                         href={`/store/${store.slug}/p/${product.id}`}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          openProduct(product.id);
-                        }}
+                        onClick={(event) => openProduct(product.id, event)}
                         className="line-clamp-1 text-sm font-semibold hover:text-primary"
                       >
                         {product.name}
@@ -1141,136 +1268,107 @@ export default function StorefrontPage() {
     );
   }
 
+  const bannerProducts = products.filter((product) => product.imageUrl).slice(0, 3);
+
   return (
-    <main className="surface-paper flex min-h-screen flex-col pb-24">
+    <main className={`surface-paper flex min-h-screen flex-col ${cartCount ? "pb-20" : ""}`}>
       {header}
 
-      <section className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 sm:pt-6">
-        <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card">
-          <div className="relative min-h-[240px] overflow-hidden sm:min-h-[300px] lg:min-h-[340px]">
-            <div className="absolute inset-0 bg-[linear-gradient(125deg,#2f6549_0%,#24523d_45%,#173b2c_100%)]" />
-            <div className="absolute inset-0 bg-[radial-gradient(70%_120%_at_88%_10%,rgb(185_111_80/0.35),transparent_62%),radial-gradient(60%_100%_at_10%_100%,rgb(107_143_122/0.28),transparent_65%)]" />
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-sage" />
-            <div className="on-forest relative z-10 flex min-h-[240px] flex-col justify-center px-6 py-9 text-primary-foreground sm:min-h-[300px] sm:px-10 lg:min-h-[340px] lg:px-12">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary-foreground/70">
-                {t.visit}
-                {location ? ` · ${location}` : ""}
-              </p>
-              <h1 className="display-title mt-2.5 max-w-xl text-balance text-4xl leading-[1.02] sm:text-5xl lg:text-6xl">
+      <section aria-labelledby="store-name" className="border-b border-border/70 bg-card">
+        <div
+          aria-hidden="true"
+          className={`relative grid grid-flow-col auto-cols-fr gap-px overflow-hidden bg-[linear-gradient(110deg,#1a3f30,#24523d_62%,#3b6a50)] ${
+            bannerProducts.length ? "h-36 sm:h-48 lg:h-56" : "h-20 sm:h-24"
+          }`}
+        >
+          {bannerProducts.map((product, index) => (
+            <img
+              key={product.id}
+              src={product.imageUrl ?? undefined}
+              alt=""
+              decoding="async"
+              fetchPriority={index === 0 ? "high" : "auto"}
+              className="size-full min-h-0 min-w-0 object-cover object-[center_35%]"
+            />
+          ))}
+          <div className="absolute inset-0 bg-gradient-to-t from-brand-forest-deep/55 via-transparent to-transparent" />
+        </div>
+
+        <div className="relative mx-auto w-full max-w-7xl px-4 pb-5 sm:px-6 sm:pb-6">
+          <div className="-mt-8 grid size-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-full border-4 border-card bg-secondary sm:absolute sm:-top-9 sm:left-6 sm:mt-0 sm:size-24">
+            {store.logoUrl ? (
+              <img src={store.logoUrl} alt="" className="size-full object-cover" />
+            ) : (
+              <span className="font-display text-3xl font-semibold text-brand-forest">
+                {store.name.slice(0, 1)}
+              </span>
+            )}
+          </div>
+          <div className="grid gap-4 pt-2.5 sm:pl-28 sm:pt-4 lg:grid-cols-[minmax(10rem,0.85fr)_minmax(12rem,1fr)_auto] lg:items-center lg:gap-6">
+            <div className="min-w-0">
+              <h1
+                id="store-name"
+                className="display-title text-[2.5rem] leading-none break-words text-brand-forest sm:text-5xl"
+              >
                 {store.name}
               </h1>
-              <p className="mt-3 max-w-md text-sm leading-relaxed text-primary-foreground/80">
-                {store.description || t.tagline}
-              </p>
-              <div className="mt-6 flex flex-wrap items-center gap-2.5">
-                <Button
-                  asChild
-                  className="rounded-full bg-primary-foreground text-[#24523d] hover:bg-primary-foreground/90"
-                >
-                  <a href="#products">
-                    {t.browse}
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </a>
-                </Button>
+              {location && (
+                <p className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-muted-foreground">
+                  <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  {location}
+                </p>
+              )}
+            </div>
+            <p className="max-w-lg text-sm leading-relaxed break-words text-muted-foreground">
+              {store.description || t.secure}
+            </p>
+            {(products.length > 0 || whatsappHref || store.phone) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {products.length > 0 && (
+                  <Button asChild variant="accent" className="rounded-full px-4">
+                    <a href="#products">
+                      {t.browse}
+                      <ArrowRight aria-hidden="true" />
+                    </a>
+                  </Button>
+                )}
                 {whatsappHref && (
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="rounded-full border-white/35 bg-white/10 text-primary-foreground hover:border-white/60 hover:bg-white/15 hover:text-primary-foreground dark:hover:text-primary-foreground"
-                  >
+                  <Button asChild variant="outline" className="rounded-full px-4">
                     <a href={whatsappHref} target="_blank" rel="noreferrer">
-                      <MessageCircle className="size-4" aria-hidden="true" />
+                      <MessageCircle aria-hidden="true" />
                       {t.whatsapp}
                     </a>
                   </Button>
                 )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-4 border-t border-border/60 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border/70 bg-[linear-gradient(160deg,#efe9db,#e4dcc9)] shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] dark:bg-secondary dark:bg-none">
-                {store.logoUrl ? (
-                  <img src={store.logoUrl} alt="" className="size-full object-cover" />
-                ) : (
-                  <span className="font-display text-3xl font-semibold text-brand-forest">
-                    {store.name.slice(0, 1)}
-                  </span>
+                {!whatsappHref && store.phone && (
+                  <Button asChild variant="outline" className="rounded-full px-4">
+                    <a href={`tel:${store.phone}`}>
+                      <Phone aria-hidden="true" />
+                      {t.call}
+                    </a>
+                  </Button>
                 )}
               </div>
-              <div className="min-w-0">
-                <p className="flex items-center gap-1.5 truncate font-display text-xl font-semibold text-brand-forest">
-                  {store.name}
-                  <BadgeCheck className="size-4 shrink-0 text-brand-sage" aria-hidden="true" />
-                </p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-                  {location && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="size-3.5" aria-hidden="true" />
-                      {location}
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="size-3.5" aria-hidden="true" />
-                    {t.secure}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {store.phone && (
-                <Button asChild variant="outline" size="sm" className="rounded-full">
-                  <a href={`tel:${store.phone}`}>
-                    <Phone className="size-3.5" aria-hidden="true" />
-                    {store.phone}
-                  </a>
-                </Button>
-              )}
-              {whatsappHref && (
-                <Button asChild variant="secondary" size="sm" className="rounded-full">
-                  <a href={whatsappHref} target="_blank" rel="noreferrer">
-                    <MessageCircle className="size-3.5" aria-hidden="true" />
-                    {t.whatsapp}
-                  </a>
-                </Button>
-              )}
-            </div>
+            )}
           </div>
         </div>
       </section>
 
       <section
         id="products"
-        className="mx-auto w-full max-w-7xl scroll-mt-24 px-4 py-9 sm:px-6 sm:py-12"
+        aria-labelledby="catalogue-title"
+        className="mx-auto w-full max-w-7xl scroll-mt-24 px-4 py-6 sm:px-6 sm:py-8"
       >
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="eyebrow">{t.catalogue}</p>
-            <h2 className="display-title mt-2 text-3xl text-brand-forest sm:text-4xl">
-              {t.catalogueTitle}
-            </h2>
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              {visibleProducts.length} {visibleProducts.length === 1 ? t.product : t.products}
-            </p>
-          </div>
-          <label className="relative block w-full sm:w-auto">
-            <span className="sr-only">{t.sort}</span>
-            <select
-              value={sort}
-              onChange={(event) => setSort(event.target.value as Sort)}
-              className="h-10 w-full cursor-pointer appearance-none rounded-full border border-border bg-card pl-4 pr-9 text-xs font-semibold text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 focus-visible:outline-none sm:w-auto"
-            >
-              <option value="default">{t.sortDefault}</option>
-              <option value="price-asc">{t.sortPriceAsc}</option>
-              <option value="price-desc">{t.sortPriceDesc}</option>
-              <option value="name">{t.sortName}</option>
-            </select>
-            <ChevronDownMark />
-          </label>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="catalogue-title" className="display-title text-3xl text-brand-forest sm:text-4xl">
+            {t.catalogueTitle}
+          </h2>
+          <p role="status" className="text-sm text-muted-foreground">
+            {visibleProducts.length} {visibleProducts.length === 1 ? t.product : t.products}
+          </p>
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[232px_1fr] lg:gap-8">
+        <div className="grid gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6">
           <aside className="hidden lg:block">
             <div className="sticky top-24 space-y-4">
               <Card className="overflow-hidden border-border/70 shadow-none">
@@ -1298,7 +1396,7 @@ export default function StorefrontPage() {
                 </nav>
               </Card>
 
-              <Card className="overflow-hidden border-border/70 bg-[linear-gradient(160deg,#efe9dc,#eae2d1)] shadow-none dark:bg-secondary/50 dark:bg-none">
+              <Card className="overflow-hidden border-border/70 bg-secondary/60 shadow-none">
                 <CardContent className="p-4">
                   <h2 className="text-sm font-semibold">{t.howTitle}</h2>
                   <ol className="mt-3 space-y-2.5 text-[11px] leading-relaxed text-muted-foreground">
@@ -1317,11 +1415,47 @@ export default function StorefrontPage() {
           </aside>
 
           <div className="min-w-0">
-            <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
+            <div role="search" className="mb-3 flex flex-col gap-2 sm:flex-row">
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  className="h-11 rounded-full pl-10"
+                  placeholder={t.search}
+                  aria-label={t.search}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </div>
+              <label className="relative block">
+                <span className="sr-only">{t.sort}</span>
+                <select
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as Sort)}
+                  className="h-11 w-full appearance-none rounded-full border border-input bg-card pl-4 pr-9 text-sm font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <option value="default">{t.sortDefault}</option>
+                  <option value="price-asc">{t.sortPriceAsc}</option>
+                  <option value="price-desc">{t.sortPriceDesc}</option>
+                  <option value="name">{t.sortName}</option>
+                </select>
+                <ChevronDownMark />
+              </label>
+            </div>
+
+            <div
+              role="group"
+              aria-label={t.categories}
+              className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6 lg:hidden"
+            >
               <button
                 type="button"
+                aria-pressed={category === "all"}
                 onClick={() => setCategory("all")}
-                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                   category === "all"
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground"
@@ -1333,8 +1467,9 @@ export default function StorefrontPage() {
                 <button
                   key={item.name}
                   type="button"
+                  aria-pressed={category === item.name}
                   onClick={() => setCategory(item.name)}
-                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-h-11 max-w-[16rem] shrink-0 truncate rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                     category === item.name
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-card text-muted-foreground"
@@ -1346,22 +1481,20 @@ export default function StorefrontPage() {
             </div>
 
             {visibleProducts.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid gap-3 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
                 {visibleProducts.map((product) => {
                   const stock = stockState(product, t);
                   const inCart = cart[product.id] ?? 0;
                   return (
                     <article
                       key={product.id}
-                      className="group flex flex-col overflow-hidden rounded-xl border border-border/70 bg-card transition-[transform,box-shadow] duration-300 ease-out-expo hover:-translate-y-0.5 hover:shadow-lifted"
+                      className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card transition-shadow hover:shadow-card"
                     >
                       <a
                         href={`/store/${store.slug}/p/${product.id}`}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          openProduct(product.id);
-                        }}
-                        className="relative block aspect-square overflow-hidden bg-[#f1ece0] dark:bg-secondary/50"
+                        onClick={(event) => openProduct(product.id, event)}
+                        aria-label={product.name}
+                        className="relative block aspect-[5/4] overflow-hidden bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                       >
                         {product.imageUrl ? (
                           <img
@@ -1372,45 +1505,49 @@ export default function StorefrontPage() {
                             className="size-full object-cover transition-transform duration-500 ease-out-expo group-hover:scale-[1.03]"
                           />
                         ) : (
-                          <div className="grid size-full place-items-center font-display text-6xl text-brand-forest/15">
+                          <div className="grid size-full place-items-center font-display text-5xl text-brand-forest/35">
                             {product.name.slice(0, 1)}
                           </div>
                         )}
                         <span
-                          className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.08em] ${stock.tone}`}
+                          className={`absolute right-2 top-2 rounded-full px-2 py-1 text-[11px] font-semibold ${stock.tone}`}
                         >
                           {stock.label}
                         </span>
                       </a>
-                      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+                      <div className="flex flex-1 flex-col gap-1.5 p-2.5 sm:p-3.5">
                         {product.category && (
-                          <p className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                          <p className="truncate text-xs text-muted-foreground">
                             {product.category}
                           </p>
                         )}
                         <a
                           href={`/store/${store.slug}/p/${product.id}`}
-                          onClick={(event) => {
-                            event.preventDefault();
-                            openProduct(product.id);
-                          }}
-                          className="line-clamp-2 block text-sm font-semibold leading-snug transition-colors hover:text-brand-forest"
+                          onClick={(event) => openProduct(product.id, event)}
+                          className="line-clamp-2 block text-sm font-semibold leading-snug break-words hover:underline"
                         >
                           {product.name}
                         </a>
-                        <p className="text-[15px] font-bold tracking-[-0.01em] text-brand-forest tabular-nums">
+                        <p className="mb-1 text-base font-bold tracking-tight text-brand-forest tabular-nums">
                           {money(product.price)}
                         </p>
                         <Button
-                          size="sm"
-                          variant={product.stockQuantity < 1 ? "secondary" : "default"}
-                          className="mt-auto w-full rounded-full"
-                          disabled={product.stockQuantity < 1 || inCart >= product.stockQuantity}
+                          variant="default"
+                          className="mt-auto h-auto min-h-11 w-full gap-1.5 rounded-lg px-2 py-2 text-xs whitespace-normal"
+                          onClick={() => openCheckout({ id: product.id, quantity: 1 })}
+                          aria-label={`${t.buyNow}: ${product.name}`}
+                        >
+                          {t.buyNow}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="mt-auto h-auto min-h-11 w-full gap-1.5 rounded-lg px-2 py-2 text-xs whitespace-normal"
+                          disabled={inCart >= Math.min(product.stockQuantity, 100)}
                           onClick={() => addToCart(product)}
                           aria-label={`${t.addLong}: ${product.name}`}
                         >
                           <ShoppingBag className="size-3.5" aria-hidden="true" />
-                          {product.stockQuantity < 1 ? t.soldOut : t.addLong}
+                          {t.addLong}
                         </Button>
                       </div>
                     </article>
@@ -1421,12 +1558,14 @@ export default function StorefrontPage() {
               <EmptyState
                 className="bg-card/60"
                 icon={<Search className="size-5" aria-hidden="true" />}
-                title={t.empty}
-                description={t.emptyHelp}
+                title={products.length ? t.empty : t.noProducts}
+                description={products.length ? t.emptyHelp : undefined}
                 action={
-                  <Button variant="outline" onClick={clearFilters}>
-                    {t.clear}
-                  </Button>
+                  products.length ? (
+                    <Button variant="outline" onClick={clearFilters}>
+                      {t.clear}
+                    </Button>
+                  ) : undefined
                 }
               />
             )}
@@ -1434,7 +1573,7 @@ export default function StorefrontPage() {
         </div>
       </section>
 
-      <footer className="on-forest mt-auto bg-[linear-gradient(160deg,#24523d_0%,#1e4534_60%,#193b2c_100%)] text-primary-foreground">
+      <footer className="on-forest mt-auto bg-brand-forest-deep text-primary-foreground">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <a href="/" aria-label="KamerBiz home" className="inline-block rounded-lg">
@@ -1507,16 +1646,16 @@ export default function StorefrontPage() {
         </div>
       </footer>
 
-      {lines.length > 0 && (
+      {cartCount > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-background/92 px-4 py-3 shadow-[0_-10px_30px_-24px_rgb(23_61_50/0.6)] backdrop-blur-xl">
           <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[11px] text-muted-foreground">
+              <p role="status" className="text-xs text-muted-foreground">
                 {cartCount} {cartCount === 1 ? t.item : t.items}
               </p>
-              <p className="text-sm font-bold tabular-nums">{money(total)}</p>
+              <p className="text-sm font-bold tabular-nums">{money(cartTotal)}</p>
             </div>
-            <Button className="rounded-full" onClick={() => setCheckout(true)}>
+            <Button className="rounded-full" variant="accent" onClick={() => openCheckout()}>
               {t.checkout}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
@@ -1542,8 +1681,8 @@ function CategoryButton({
     <button
       type="button"
       onClick={onClick}
-      aria-current={active ? "true" : undefined}
-      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
+      aria-pressed={active}
+      className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
         active
           ? "bg-secondary/70 font-semibold text-brand-forest"
           : "font-medium text-foreground/75 hover:bg-secondary/50 hover:text-foreground"
@@ -1557,7 +1696,7 @@ function CategoryButton({
       >
         {active && <Check className="size-2.5" />}
       </span>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 break-words">{label}</span>
       <span className="text-[10px] tabular-nums text-muted-foreground">{count}</span>
     </button>
   );

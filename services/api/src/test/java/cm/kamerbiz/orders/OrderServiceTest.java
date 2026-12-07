@@ -42,10 +42,14 @@ class OrderServiceTest {
     items = mock(CustomerOrderItemRepository.class);
     events = mock(OrderStatusEventRepository.class);
     authorization = mock(BusinessMembershipAuthorizationService.class);
-    service = new OrderService(businesses, products, orders, items, events, authorization);
+    var methods = mock(VendorPaymentMethodRepository.class);
+    service = new OrderService(businesses, products, orders, items, events, methods, authorization);
     BusinessAccount business = new BusinessAccount("Grace Fashion", "grace-fashion");
     businessId = business.getId();
-    when(businesses.findBySlug("grace-fashion")).thenReturn(Optional.of(business));
+    when(businesses.findForCheckout("grace-fashion")).thenReturn(Optional.of(business));
+    when(methods.findAllByBusinessIdAndEnabledTrueOrderByMethodType(businessId))
+        .thenReturn(
+            List.of(new VendorPaymentMethod(businessId, "MTN_MOMO", "Grace Fashion", "677000000")));
     UserAccount actor = mock(UserAccount.class);
     when(actor.getId()).thenReturn(UUID.randomUUID());
     BusinessMembership membership = mock(BusinessMembership.class);
@@ -57,7 +61,7 @@ class OrderServiceTest {
   @Test
   void calculatesOrderTotalFromServerProductPricesAndReturnsPrivateTrackingLink() {
     Product product = product("Blue Jeans", new BigDecimal("12000.00"), 5);
-    when(products.findByIdAndBusinessId(productId, businessId)).thenReturn(Optional.of(product));
+    when(products.findForUpdate(productId, businessId)).thenReturn(Optional.of(product));
     when(orders.save(any(CustomerOrder.class))).thenAnswer(call -> call.getArgument(0));
 
     var result =
@@ -69,8 +73,13 @@ class OrderServiceTest {
                 "PICKUP",
                 null,
                 null,
-                List.of(new OrderService.OrderLine(productId, 2))));
+                List.of(new OrderService.OrderLine(productId, 2)),
+                null,
+                null,
+                null));
 
+    assertThat(product.getStockQuantity()).isEqualTo(3);
+    assertThat(result.reservationExpiresAt()).isAfter(java.time.Instant.now());
     assertThat(result.reference()).startsWith("KB-");
     assertThat(result.trackingUrl()).startsWith("/track/");
     assertThat(result.trackingUrl()).hasSize("/track/".length() + 43);
@@ -83,7 +92,7 @@ class OrderServiceTest {
 
   @Test
   void rejectsOrdersForInsufficientStock() {
-    when(products.findByIdAndBusinessId(productId, businessId))
+    when(products.findForUpdate(productId, businessId))
         .thenReturn(Optional.of(product("Blue Jeans", new BigDecimal("12000"), 1)));
 
     assertThatThrownBy(() ->
@@ -95,7 +104,10 @@ class OrderServiceTest {
                     "PICKUP",
                     null,
                     null,
-                    List.of(new OrderService.OrderLine(productId, 2)))))
+                    List.of(new OrderService.OrderLine(productId, 2)),
+                    null,
+                    null,
+                    null)))
         .isInstanceOf(ResponseStatusException.class)
         .extracting("statusCode")
         .isEqualTo(HttpStatus.CONFLICT);
@@ -103,7 +115,7 @@ class OrderServiceTest {
   }
 
   @Test
-  void decrementsStockOnlyWhenVendorAcceptsOrder() {
+  void reservesStockOnVendorAcceptanceForLegacyOrders() {
     Product product = product("Blue Jeans", new BigDecimal("12000"), 5);
     UUID orderId = UUID.randomUUID();
     CustomerOrder order =
@@ -192,15 +204,15 @@ class OrderServiceTest {
     List<OrderService.OrderLine> lines = new java.util.ArrayList<>();
     for (int index = 0; index < 50; index++) {
       Product product = product("Premium Item " + index, maximumPrice, 100);
-      when(products.findByIdAndBusinessId(product.getId(), businessId))
-          .thenReturn(Optional.of(product));
+      when(products.findForUpdate(product.getId(), businessId)).thenReturn(Optional.of(product));
       lines.add(new OrderService.OrderLine(product.getId(), 100));
     }
     when(orders.save(any(CustomerOrder.class))).thenAnswer(call -> call.getArgument(0));
 
     service.create(
         "grace-fashion",
-        new OrderService.CreateOrderRequest("Customer", "677000000", "PICKUP", null, null, lines));
+        new OrderService.CreateOrderRequest(
+            "Customer", "677000000", "PICKUP", null, null, lines, null, null, null));
 
     verify(orders)
         .save(

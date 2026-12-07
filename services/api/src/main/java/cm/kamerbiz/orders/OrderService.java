@@ -12,12 +12,16 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -37,12 +41,14 @@ public class OrderService {
   private static final Set<BusinessRole> EDITORS =
       Set.of(BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.STAFF);
   private static final SecureRandom RANDOM = new SecureRandom();
+  private static final Duration CHECKOUT_HOLD = Duration.ofMinutes(15);
 
   private final BusinessAccountRepository businesses;
   private final ProductRepository products;
   private final CustomerOrderRepository orders;
   private final CustomerOrderItemRepository items;
   private final OrderStatusEventRepository events;
+  private final VendorPaymentMethodRepository paymentMethods;
   private final BusinessMembershipAuthorizationService authorization;
 
   public OrderService(
@@ -51,12 +57,14 @@ public class OrderService {
       CustomerOrderRepository orders,
       CustomerOrderItemRepository items,
       OrderStatusEventRepository events,
+      VendorPaymentMethodRepository paymentMethods,
       BusinessMembershipAuthorizationService authorization) {
     this.businesses = businesses;
     this.products = products;
     this.orders = orders;
     this.items = items;
     this.events = events;
+    this.paymentMethods = paymentMethods;
     this.authorization = authorization;
   }
 
@@ -68,7 +76,8 @@ public class OrderService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     List<StoreProduct> visible =
         products
-            .findAllByBusinessIdAndArchivedOrderByUpdatedAtDesc(business.getId(), false)
+            .findAllByBusinessIdAndArchivedFalseAndStockQuantityGreaterThanOrderByUpdatedAtDesc(
+                business.getId(), 0)
             .stream()
             .map(product ->
                 new StoreProduct(
@@ -89,6 +98,7 @@ public class OrderService {
         business.getWhatsapp(),
         business.getCity(),
         business.getRegion(),
+        business.getDeliveryFee(),
         visible);
   }
 
@@ -96,67 +106,134 @@ public class OrderService {
   public OrderCreated create(String slug, @Valid CreateOrderRequest request) {
     BusinessAccount business =
         businesses
-            .findBySlug(slug)
+            .findForCheckout(slug)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    String trackingToken = request.checkoutToken() == null ? token() : request.checkoutToken();
+    String trackingTokenHash = hashToken(trackingToken);
+    var priorOrder = orders.findByTrackingTokenHash(trackingTokenHash);
+    if (priorOrder.isPresent()) {
+      CustomerOrder existing = priorOrder.get();
+      if (!existing.getBusinessId().equals(business.getId())
+          || !existing.isUnpaidReservation()
+          || existing.reservationExpiredAt(Instant.now())) {
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "CHECKOUT_CLOSED");
+      }
+      return created(existing, trackingToken);
+    }
+
     if (request.items() == null || request.items().isEmpty() || request.items().size() > 50) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose at least one product.");
     }
     if (!Set.of("DELIVERY", "PICKUP").contains(request.fulfilmentMethod())) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
-    if ("DELIVERY".equals(request.fulfilmentMethod())
-        && (request.deliveryAddress() == null || request.deliveryAddress().isBlank())) {
+    boolean delivery = "DELIVERY".equals(request.fulfilmentMethod());
+    if (delivery && (request.deliveryAddress() == null || request.deliveryAddress().isBlank())) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Delivery address is required.");
     }
 
+    VendorPaymentMethod method =
+        paymentMethods.findAllByBusinessIdAndEnabledTrueOrderByMethodType(business.getId()).stream()
+            .filter(option ->
+                request.paymentMethodId() == null
+                    || option.getId().equals(request.paymentMethodId()))
+            .findFirst()
+            .orElseThrow(() ->
+                new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_UNAVAILABLE"));
+
     Set<UUID> ids = new HashSet<>();
-    BigDecimal total = BigDecimal.ZERO;
+    BigDecimal total = delivery ? business.getDeliveryFee() : BigDecimal.ZERO;
+    List<OrderLine> sortedLines =
+        request.items().stream().sorted(Comparator.comparing(OrderLine::productId)).toList();
     List<Product> selected = new ArrayList<>();
-    for (OrderLine line : request.items()) {
+    for (OrderLine line : sortedLines) {
       if (line.quantity() < 1 || line.quantity() > 100 || !ids.add(line.productId())) {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid order items.");
       }
       Product product =
           products
-              .findByIdAndBusinessId(line.productId(), business.getId())
-              .orElseThrow(() ->
-                  new ResponseStatusException(HttpStatus.BAD_REQUEST, "A product is unavailable."));
-      if (product.isArchived() || product.getStockQuantity() < line.quantity()) {
-        throw new ResponseStatusException(
-            HttpStatus.CONFLICT, "A product no longer has enough stock.");
-      }
+              .findForUpdate(line.productId(), business.getId())
+              .filter(item -> !item.isArchived() && item.getStockQuantity() >= line.quantity())
+              .orElseThrow(
+                  () -> new ResponseStatusException(HttpStatus.CONFLICT, "STOCK_UNAVAILABLE"));
       total = total.add(product.getPrice().multiply(BigDecimal.valueOf(line.quantity())));
       selected.add(product);
     }
+    if (request.expectedTotal() != null && total.compareTo(request.expectedTotal()) != 0) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "TOTAL_CHANGED");
+    }
 
-    String trackingToken = token();
-    String trackingTokenHash = hashToken(trackingToken);
     String reference =
         "KB-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase(Locale.ROOT);
     CustomerOrder order =
-        orders.save(
-            new CustomerOrder(
-                business.getId(),
-                reference,
-                trackingTokenHash,
-                request.customerName().trim(),
-                request.phone().trim(),
-                request.fulfilmentMethod(),
-                clean(request.deliveryAddress()),
-                clean(request.note()),
-                total));
+        new CustomerOrder(
+            business.getId(),
+            reference,
+            trackingTokenHash,
+            request.customerName().trim(),
+            request.phone().trim(),
+            request.fulfilmentMethod(),
+            delivery ? clean(request.deliveryAddress()) : null,
+            clean(request.note()),
+            total);
+    order.reserveUntil(Instant.now().plus(CHECKOUT_HOLD), method);
+    orders.save(order);
     events.save(new OrderStatusEvent(order.getId(), business.getId(), "ORDER", null, "NEW", null));
     for (int index = 0; index < selected.size(); index++) {
       Product product = selected.get(index);
+      int quantity = sortedLines.get(index).quantity();
+      product.decreaseStock(quantity);
       items.save(
           new CustomerOrderItem(
-              order.getId(),
-              product.getId(),
-              product.getName(),
-              product.getPrice(),
-              request.items().get(index).quantity()));
+              order.getId(), product.getId(), product.getName(), product.getPrice(), quantity));
     }
-    return new OrderCreated(reference, "/track/" + trackingToken);
+    return created(order, trackingToken);
+  }
+
+  private OrderCreated created(CustomerOrder order, String token) {
+    return new OrderCreated(
+        order.getReference(),
+        "/track/" + token,
+        order.getTotalAmount(),
+        order.getReservationExpiresAt(),
+        Instant.now());
+  }
+
+  @Transactional
+  public void cancelReservation(String token) {
+    CustomerOrder order =
+        orders
+            .findForUpdateByTrackingTokenHash(hashToken(token))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if ("CANCELLED".equals(order.getOrderStatus()) || "EXPIRED".equals(order.getOrderStatus()))
+      return;
+    if (!order.isUnpaidReservation()) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "CHECKOUT_CLOSED");
+    }
+    releaseReservation(
+        order, order.reservationExpiredAt(Instant.now()) ? "EXPIRED" : "CANCELLED", null);
+  }
+
+  @Transactional
+  public void expireReservation(UUID id, Instant cutoff) {
+    orders
+        .findReservationForUpdate(id)
+        .filter(order -> order.reservationExpiredAt(cutoff))
+        .ifPresent(order -> releaseReservation(order, "EXPIRED", null));
+  }
+
+  private void releaseReservation(CustomerOrder order, String status, UUID actorId) {
+    for (CustomerOrderItem item : lockedOrderLines(order)) {
+      Product product =
+          products.findForUpdate(item.getProductId(), order.getBusinessId()).orElseThrow();
+      product.restoreStock(item.getQuantity());
+    }
+    String previous = order.getOrderStatus();
+    order.closeReservation(status);
+    events.save(
+        new OrderStatusEvent(
+            order.getId(), order.getBusinessId(), "ORDER", previous, status, actorId));
   }
 
   @Transactional(readOnly = true)
@@ -167,9 +244,10 @@ public class OrderService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     return new TrackingResponse(
         order.getReference(),
-        order.getOrderStatus(),
+        order.reservationExpiredAt(Instant.now()) ? "EXPIRED" : order.getOrderStatus(),
         order.getFulfilmentStatus(),
-        order.getPaymentStatus());
+        order.getPaymentStatus(),
+        order.getReservationExpiresAt());
   }
 
   @Transactional(readOnly = true)
@@ -206,9 +284,17 @@ public class OrderService {
         throw new ResponseStatusException(
             HttpStatus.CONFLICT, "Payment must be verified before accepting this order.");
       }
-      reserveStock(order, businessId);
+      if (!order.hasCheckoutReservation()) reserveStock(order, businessId);
       order.accept();
     } else if ("REJECT".equals(decision)) {
+      if (order.hasCheckoutReservation()) {
+        if (!"REJECTED".equals(order.getPaymentStatus())) {
+          throw new ResponseStatusException(
+              HttpStatus.CONFLICT, "Review payment before closing this order.");
+        }
+        releaseReservation(order, "REJECTED", actor.getUser().getId());
+        return vendorResponse(order);
+      }
       order.reject();
     } else {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -249,10 +335,7 @@ public class OrderService {
   }
 
   private void reserveStock(CustomerOrder order, UUID businessId) {
-    for (CustomerOrderItem item :
-        items.findAllByOrderId(order.getId()).stream()
-            .sorted((left, right) -> left.getProductId().compareTo(right.getProductId()))
-            .toList()) {
+    for (CustomerOrderItem item : lockedOrderLines(order)) {
       Product product =
           products
               .findForUpdate(item.getProductId(), businessId)
@@ -265,6 +348,12 @@ public class OrderService {
       }
       product.decreaseStock(item.getQuantity());
     }
+  }
+
+  private List<CustomerOrderItem> lockedOrderLines(CustomerOrder order) {
+    return items.findAllByOrderId(order.getId()).stream()
+        .sorted(Comparator.comparing(CustomerOrderItem::getProductId))
+        .toList();
   }
 
   private VendorOrderResponse vendorResponse(CustomerOrder order) {
@@ -293,6 +382,7 @@ public class OrderService {
         order.getOrderStatus(),
         order.getFulfilmentStatus(),
         order.getPaymentStatus(),
+        order.hasCheckoutReservation(),
         order.getTotalAmount(),
         order.getCreatedAt(),
         orderItems);
@@ -320,7 +410,10 @@ public class OrderService {
       @NotBlank String fulfilmentMethod,
       @Size(max = 1000) String deliveryAddress,
       @Size(max = 500) String note,
-      @NotEmpty @Size(max = 50) List<@Valid OrderLine> items) {}
+      @NotEmpty @Size(max = 50) List<@NotNull @Valid OrderLine> items,
+      @Pattern(regexp = "[0-9a-f]{64}") String checkoutToken,
+      UUID paymentMethodId,
+      @Positive BigDecimal expectedTotal) {}
 
   public record StoreProduct(
       UUID id,
@@ -340,12 +433,22 @@ public class OrderService {
       String whatsapp,
       String city,
       String region,
+      BigDecimal deliveryFee,
       List<StoreProduct> products) {}
 
-  public record OrderCreated(String reference, String trackingUrl) {}
+  public record OrderCreated(
+      String reference,
+      String trackingUrl,
+      BigDecimal total,
+      Instant reservationExpiresAt,
+      Instant serverTime) {}
 
   public record TrackingResponse(
-      String reference, String status, String fulfilmentStatus, String paymentStatus) {}
+      String reference,
+      String status,
+      String fulfilmentStatus,
+      String paymentStatus,
+      Instant reservationExpiresAt) {}
 
   public record OrderItemResponse(
       String name, BigDecimal unitPrice, int quantity, BigDecimal total) {}
@@ -361,6 +464,7 @@ public class OrderService {
       String status,
       String fulfilmentStatus,
       String paymentStatus,
+      boolean reservedCheckout,
       BigDecimal total,
       Instant createdAt,
       List<OrderItemResponse> items) {}
