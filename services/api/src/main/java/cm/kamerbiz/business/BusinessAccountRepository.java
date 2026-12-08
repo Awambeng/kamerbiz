@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 public interface BusinessAccountRepository extends JpaRepository<BusinessAccount, UUID> {
   Optional<BusinessAccount> findBySlug(String slug);
 
-  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Lock(LockModeType.PESSIMISTIC_READ)
   @Query("select b from BusinessAccount b where b.slug = :slug")
   Optional<BusinessAccount> findForCheckout(@Param("slug") String slug);
 

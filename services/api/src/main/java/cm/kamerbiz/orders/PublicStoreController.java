@@ -6,6 +6,7 @@ import cm.kamerbiz.orders.OrderService.StoreResponse;
 import cm.kamerbiz.orders.OrderService.TrackingResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,8 +32,10 @@ public class PublicStoreController {
   @PostMapping("/stores/{slug}/orders")
   @ResponseStatus(HttpStatus.CREATED)
   public OrderCreated order(
-      @PathVariable String slug, @Valid @RequestBody CreateOrderRequest request) {
-    return service.create(slug, request);
+      @PathVariable String slug,
+      @Valid @RequestBody CreateOrderRequest request,
+      @CookieValue(name = "kb_ref", required = false) String browserToken) {
+    return service.create(slug, request, browserToken);
   }
 
   @GetMapping("/orders/track/{token}")

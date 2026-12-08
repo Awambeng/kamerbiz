@@ -31,6 +31,9 @@ class CheckoutReservationIntegrationTest {
   @Autowired private ProductService catalogue;
   @Autowired private OrderService orders;
   @Autowired private PaymentService payments;
+  @Autowired private OrderRefundService refunds;
+  @Autowired private VendorSalesReport report;
+  @Autowired private OrderHistoryController history;
   @Autowired private JdbcTemplate jdbc;
 
   private BusinessService.BusinessResponse business;
@@ -69,6 +72,7 @@ class CheckoutReservationIntegrationTest {
   void cleanUp() {
     if (business == null) return;
     UUID id = business.id();
+    jdbc.update("delete from order_refund where business_id = ?", id);
     jdbc.update("delete from payment_review where business_id = ?", id);
     jdbc.update("delete from payment_submission where business_id = ?", id);
     jdbc.update("delete from customer_order where business_id = ?", id);
@@ -112,11 +116,40 @@ class CheckoutReservationIntegrationTest {
   }
 
   @Test
-  void checkoutRetryUsesSameReservationAndCancellationRestoresOnce() {
+  void checkoutRetryUsesSameReservationAndCancellationRestoresOnce() throws Exception {
     var request = request("a".repeat(64));
-    var created = orders.create(business.slug(), request);
+    OrderService.OrderCreated created;
+    var start = new CyclicBarrier(2);
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      var first =
+          executor.submit(() -> {
+            start.await(5, TimeUnit.SECONDS);
+            return orders.create(business.slug(), request);
+          });
+      var retry =
+          executor.submit(() -> {
+            start.await(5, TimeUnit.SECONDS);
+            return orders.create(business.slug(), request);
+          });
+      created = first.get(15, TimeUnit.SECONDS);
+      assertThat(retry.get(15, TimeUnit.SECONDS).trackingUrl()).isEqualTo(created.trackingUrl());
+    }
     assertThat(orders.create(business.slug(), request).trackingUrl())
         .isEqualTo(created.trackingUrl());
+    var changed =
+        new OrderService.CreateOrderRequest(
+            "Changed name",
+            request.phone(),
+            request.fulfilmentMethod(),
+            request.deliveryAddress(),
+            request.note(),
+            request.items(),
+            request.checkoutToken(),
+            request.paymentMethodId(),
+            request.expectedTotal());
+    assertThatThrownBy(() -> orders.create(business.slug(), changed))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("CHECKOUT_CHANGED");
 
     String token = created.trackingUrl().substring("/track/".length());
     orders.cancelReservation(token);
@@ -187,6 +220,254 @@ class CheckoutReservationIntegrationTest {
     assertThat(catalogue.update(vendor, business.id(), product.getId(), edit).stockQuantity())
         .isZero();
     assertThat(orders.store(business.slug()).products()).isEmpty();
+  }
+
+  @Test
+  void refundsAreScopedRecordedOnlyOnceAndReflectedInStockAndReporting() throws Exception {
+    UUID businessId = business.id();
+    var created = orders.create(business.slug(), request(null));
+    String token = created.trackingUrl().substring("/track/".length());
+    var order = orders.list(vendor, businessId).getFirst();
+    UUID lineId = order.items().getFirst().id();
+    var credit =
+        new OrderRefundService.RefundRequest(
+            UUID.randomUUID(),
+            lineId,
+            new BigDecimal("7500"),
+            0,
+            "EXAMPLE-credit",
+            "Agreed partial credit");
+    assertThatThrownBy(() -> refunds.record(vendor, businessId, order.id(), credit))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("verified");
+    var proof = payments.submit(token, method.id(), "EXAMPLE-sale", null);
+    payments.review(vendor, businessId, proof.id(), "VERIFIED", null);
+    var barrier = new CyclicBarrier(2);
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      var first =
+          executor.submit(() -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            return refunds.record(vendor, businessId, order.id(), credit);
+          });
+      var second =
+          executor.submit(() -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            return refunds.record(vendor, businessId, order.id(), credit);
+          });
+      assertThat(first.get(10, TimeUnit.SECONDS).id())
+          .isEqualTo(second.get(10, TimeUnit.SECONDS).id());
+    }
+    assertThat(refunds.history(vendor, businessId, order.id())).hasSize(1);
+    assertThatThrownBy(() ->
+            refunds.record(
+                vendor,
+                businessId,
+                order.id(),
+                new OrderRefundService.RefundRequest(
+                    credit.requestKey(),
+                    lineId,
+                    BigDecimal.ONE,
+                    0,
+                    credit.reference(),
+                    credit.reason())))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("key already used");
+    assertThatThrownBy(() ->
+            refunds.record(
+                vendor,
+                businessId,
+                order.id(),
+                new OrderRefundService.RefundRequest(
+                    UUID.randomUUID(),
+                    lineId,
+                    new BigDecimal("17500.01"),
+                    0,
+                    "EXAMPLE-over",
+                    "Over limit")))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("exceeds");
+    assertThatThrownBy(() ->
+            refunds.record(
+                vendor,
+                businessId,
+                order.id(),
+                new OrderRefundService.RefundRequest(
+                    UUID.randomUUID(),
+                    UUID.randomUUID(),
+                    BigDecimal.ONE,
+                    0,
+                    "EXAMPLE-missing",
+                    "Missing line")))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("404");
+    var outsider =
+        Jwt.withTokenValue("synthetic-outsider")
+            .header("alg", "none")
+            .issuer(vendor.getIssuer().toString())
+            .subject(UUID.randomUUID().toString())
+            .build();
+    assertThatThrownBy(() -> refunds.record(outsider, businessId, order.id(), credit))
+        .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    assertThatThrownBy(() -> report.summary(outsider, businessId))
+        .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    var stats = report.summary(vendor, businessId);
+    assertThat(stats.orderCount()).isEqualTo(1);
+    assertThat(stats.verifiedCount()).isEqualTo(1);
+    assertThat(stats.netRevenue()).isEqualByComparingTo("17500");
+    assertThat(stats.averageOrderValue()).isEqualByComparingTo("17500");
+    assertThat(stats.unavailableProducts()).isEqualTo(1);
+    assertThat(stats.topProducts().getFirst().revenue()).isEqualByComparingTo("17500");
+
+    var returned =
+        new OrderRefundService.RefundRequest(
+            UUID.randomUUID(),
+            lineId,
+            new BigDecimal("17500"),
+            1,
+            "EXAMPLE-balance",
+            "Item returned to stock");
+    refunds.record(vendor, businessId, order.id(), returned);
+    assertThat(refunds.record(vendor, businessId, order.id(), returned).requestKey())
+        .isEqualTo(returned.requestKey());
+    assertThat(orders.track(token).status()).isEqualTo("CANCELLED");
+    assertThat(orders.track(token).refundedAmount()).isEqualByComparingTo("25000");
+    assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isOne();
+    assertThat(report.summary(vendor, businessId).topProducts()).isEmpty();
+    assertThat(report.summary(vendor, businessId).netRevenue()).isZero();
+    assertThat(history.customer(token, 0))
+        .isEqualTo(history.vendor(vendor, businessId, order.id(), 0))
+        .extracting(OrderHistoryController.HistoryEntry::status)
+        .contains("NEW", "SUBMITTED", "VERIFIED", "ACCEPTED", "RECORDED", "CANCELLED");
+    assertThat(history.customer(token, 1)).isEmpty();
+  }
+
+  @Test
+  void deliveryRefundUsesOriginalFeeAndLeavesProductAndCompletedOrderUntouched() {
+    jdbc.update("update business_account set delivery_fee=1500 where id=?", business.id());
+    var req =
+        new OrderService.CreateOrderRequest(
+            "Example shopper",
+            "000000000",
+            "DELIVERY",
+            "Example street",
+            null,
+            List.of(new OrderService.OrderLine(product.getId(), 1)),
+            null,
+            method.id(),
+            new BigDecimal("26500"));
+    String token = orders.create(business.slug(), req).trackingUrl().substring("/track/".length());
+    var proof = payments.submit(token, method.id(), "EXAMPLE-delivery", null);
+    payments.review(vendor, business.id(), proof.id(), "VERIFIED", null);
+    orders.fulfil(vendor, business.id(), proof.orderId(), "DISPATCHED");
+    orders.fulfil(vendor, business.id(), proof.orderId(), "DELIVERED");
+    jdbc.update("update business_account set delivery_fee=5000 where id=?", business.id());
+    assertThatThrownBy(() ->
+            refunds.record(
+                vendor,
+                business.id(),
+                proof.orderId(),
+                new OrderRefundService.RefundRequest(
+                    UUID.randomUUID(),
+                    null,
+                    new BigDecimal("1501"),
+                    0,
+                    "EXAMPLE-high",
+                    "Late delivery")))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("exceeds");
+    refunds.record(
+        vendor,
+        business.id(),
+        proof.orderId(),
+        new OrderRefundService.RefundRequest(
+            UUID.randomUUID(), null, new BigDecimal("1500"), 0, "EXAMPLE-late", "Late delivery"));
+    assertThat(orders.track(token).status()).isEqualTo("COMPLETED");
+    assertThat(orders.track(token).refundedAmount()).isEqualByComparingTo("1500");
+    assertThat(report.summary(vendor, business.id()).topProducts().getFirst().revenue())
+        .isEqualByComparingTo("25000");
+  }
+
+  @Test
+  void vendorSeesReusedReferencesAcrossOrdersAndRejectedStockExpires() {
+    jdbc.update("update product set stock_quantity=2 where id=?", product.getId());
+    String first =
+        orders.create(business.slug(), request(null)).trackingUrl().substring("/track/".length());
+    String second =
+        orders.create(business.slug(), request(null)).trackingUrl().substring("/track/".length());
+    var evidence = payments.submit(first, method.id(), "EXAMPLE-same", null);
+    assertThat(payments.submit(second, method.id(), "example-same", null).duplicateEvidence())
+        .isFalse();
+    assertThat(payments.list(vendor, business.id()))
+        .hasSize(2)
+        .allMatch(PaymentService.PaymentSubmissionView::duplicateEvidence);
+    payments.review(vendor, business.id(), evidence.id(), "REJECTED", "No corresponding transfer");
+    assertThat(payments.methodsForOrder(first)).hasSize(1);
+    jdbc.update(
+        "update customer_order set reservation_expires_at=now()-interval '1 second' where id=?",
+        evidence.orderId());
+    orders.expireReservation(evidence.orderId(), Instant.now());
+    assertThat(orders.track(first).status()).isEqualTo("EXPIRED");
+    assertThat(orders.track(second).paymentStatus()).isEqualTo("SUBMITTED");
+    assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isOne();
+  }
+
+  @Test
+  void stockOnlyReturnRestocksOnceWithoutRecordingCash() {
+    String token =
+        orders.create(business.slug(), request(null)).trackingUrl().substring("/track/".length());
+    var proof = payments.submit(token, method.id(), "EXAMPLE-stock-return", null);
+    payments.review(vendor, business.id(), proof.id(), "VERIFIED", null);
+    orders.fulfil(vendor, business.id(), proof.orderId(), "READY_FOR_PICKUP");
+    orders.fulfil(vendor, business.id(), proof.orderId(), "COMPLETED");
+    UUID item = orders.list(vendor, business.id()).getFirst().items().getFirst().id();
+    var returned =
+        new OrderRefundService.RefundRequest(
+            UUID.randomUUID(), item, BigDecimal.ZERO, 1, "RETURN-001", "Merchandise received");
+    refunds.record(vendor, business.id(), proof.orderId(), returned);
+    refunds.record(vendor, business.id(), proof.orderId(), returned);
+    assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isOne();
+    assertThat(orders.track(token).refundedAmount()).isZero();
+    assertThat(report.summary(vendor, business.id()).netRevenue()).isEqualByComparingTo("25000");
+    assertThat(history.customer(token, 0))
+        .extracting(OrderHistoryController.HistoryEntry::kind)
+        .contains("RETURN");
+    var repeated =
+        new OrderRefundService.RefundRequest(
+            UUID.randomUUID(), item, BigDecimal.ZERO, 1, "RETURN-002", "Duplicate units");
+    assertThatThrownBy(() -> refunds.record(vendor, business.id(), proof.orderId(), repeated))
+        .isInstanceOf(ResponseStatusException.class);
+  }
+
+  @Test
+  void overviewCalculatesVerifiedThirtyDaySalesAndExcludesArchivedStockAlerts() {
+    UUID businessId = business.id();
+    jdbc.update("update product set stock_quantity=3 where id=?", product.getId());
+    products.saveAndFlush(
+        new Product(businessId, "HIDDEN", "Archived item", null, null, BigDecimal.TEN, 0, null));
+    jdbc.update(
+        "update product set archived=true where business_id=? and product_code='HIDDEN'",
+        businessId);
+    for (String reference : List.of("RECENT", "OLD", "PENDING")) {
+      String token =
+          orders.create(business.slug(), request(null)).trackingUrl().substring("/track/".length());
+      var proof = payments.submit(token, method.id(), reference, null);
+      if (!reference.equals("PENDING"))
+        payments.review(vendor, businessId, proof.id(), "VERIFIED", null);
+      if (reference.equals("OLD"))
+        jdbc.update(
+            "update customer_order set created_at=now()-interval '31 days' where id=?",
+            proof.orderId());
+    }
+    var overview = report.overview(vendor, businessId);
+    assertThat(overview.periodSales()).isEqualByComparingTo("25000");
+    assertThat(overview.newOrders()).isOne();
+    assertThat(overview.activeOrders()).isEqualTo(2);
+    assertThat(overview.pendingPayments()).isOne();
+    assertThat(overview.recentOrders()).hasSize(3);
+    assertThat(overview.inventoryAlerts()).isOne();
+    assertThat(overview.attentionProducts())
+        .extracting(VendorSalesReport.StockAlert::name)
+        .containsExactly("Midi dress");
   }
 
   private OrderService.OrderCreated tryCheckout(CyclicBarrier start) throws Exception {

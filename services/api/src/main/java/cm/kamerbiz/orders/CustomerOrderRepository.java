@@ -11,11 +11,20 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UUID> {
+  // A retry for the same opaque key waits for the first checkout's transaction to commit.
+  @Query(
+      value = "select 1 from pg_advisory_xact_lock(hashtextextended(:tokenHash, 0))",
+      nativeQuery = true)
+  int serializeCheckoutKey(@Param("tokenHash") String tokenHash);
+
   Optional<CustomerOrder> findByTrackingTokenHash(String trackingTokenHash);
 
   Optional<CustomerOrder> findByIdAndBusinessId(UUID id, UUID businessId);
 
   List<CustomerOrder> findAllByBusinessIdOrderByCreatedAtDesc(UUID businessId);
+
+  org.springframework.data.domain.Slice<CustomerOrder> findAllByBusinessIdOrderByCreatedAtDescIdAsc(
+      UUID businessId, org.springframework.data.domain.Pageable pageable);
 
   List<CustomerOrder> findAllByIdInAndBusinessId(List<UUID> ids, UUID businessId);
 
@@ -23,7 +32,7 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
       value =
           """
           select id from customer_order
-          where order_status = 'NEW' and payment_status = 'UNPAID' and reservation_expires_at <= :now
+          where order_status = 'NEW' and payment_status in ('UNPAID', 'REJECTED') and reservation_expires_at <= :now
           order by reservation_expires_at
           limit 100
           """,

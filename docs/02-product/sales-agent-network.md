@@ -100,8 +100,8 @@ Attribution should be stored server-side and attached to the relevant order item
 - **Per-item recording:** Attribution is resolved server-side and copied to the relevant order item at checkout. A click is not a sale and does not itself create payable commission.
 - **Repeat purchases:** Repeat purchases of the referred product within the 30-day window can earn commission, provided each order item meets payment and fulfilment eligibility rules.
 - **Browser/device limitation:** The first release uses a secure first-party browser identifier. Attribution may not survive cookie deletion, private browsing or switching devices. Do not promise cross-device attribution.
-- **Product scope:** The proposed first-release default is that a product link attributes purchases of that same product only. Whether it should also cover other eligible products from the same vendor remains an open product decision.
-- **Promotion disabled:** Disabling promotion stops new referrals. The proposed default is to honour an attribution already recorded until its 30-day expiry; confirm this before implementation.
+- **Product scope:** A referral applies to the referred product only. Each product in a mixed cart can have its own valid attribution.
+- **Promotion disabled:** Disabling promotion stops new referrals. Previously recorded clicks retain their terms until expiry. [Pilot attribution and settlement rules](../06-decisions/ADR-0005-agent-attribution-and-settlement.md)
 
 Use one backend attribution service and version the policy. Never trust agent IDs, product IDs or commission values supplied by the browser as authoritative.
 
