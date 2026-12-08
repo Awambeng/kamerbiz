@@ -37,6 +37,7 @@ type Submission = {
   amount: number;
   transactionReference: string | null;
   hasEvidence: boolean;
+  duplicateEvidence?: boolean;
   status: string;
   rejectionReason: string | null;
   submittedAt: string;
@@ -138,16 +139,37 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
   const [notice, setNotice] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
 
+  const [page, setPage] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [methodsReady, setMethodsReady] = useState(false);
+  const [methodAttempt, setMethodAttempt] = useState(0);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [methodResponse, paymentResponse] = await Promise.all([
-        api(`/api/v1/businesses/${businessId}/payment-methods`),
-        api(`/api/v1/businesses/${businessId}/payments`),
-      ]);
-      if (!methodResponse.ok || !paymentResponse.ok) throw new Error();
+      const paymentResponse = await api(
+        `/api/v1/businesses/${businessId}/payments/page?page=${page}`,
+      );
+      if (!paymentResponse.ok) throw new Error();
+      const result = (await paymentResponse.json()) as { entries: Submission[]; hasNext: boolean };
+      setSubmissions(result.entries);
+      setHasNext(result.hasNext);
+    } catch {
+      setError(t.failed);
+    } finally {
+      setLoading(false);
+    }
+  }, [api, businessId, page, t.failed]);
+
+  useEffect(() => {
+    let active = true;
+    setMethodsReady(false);
+    async function loadMethods() {
+      const methodResponse = await api(`/api/v1/businesses/${businessId}/payment-methods`);
+      if (!methodResponse.ok) throw new Error();
       const saved = (await methodResponse.json()) as Method[];
+      if (!active) return;
       setMethods(
         ["MTN_MOMO", "ORANGE_MONEY"].map(
           (type) =>
@@ -159,13 +181,15 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
             },
         ),
       );
-      setSubmissions((await paymentResponse.json()) as Submission[]);
-    } catch {
-      setError(t.failed);
-    } finally {
-      setLoading(false);
+      setMethodsReady(true);
     }
-  }, [api, businessId, t.failed]);
+    void loadMethods().catch(() => {
+      if (active) setError(t.failed);
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, businessId, methodAttempt, t.failed]);
 
   useEffect(() => {
     void load();
@@ -203,8 +227,9 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
         }),
       });
       if (!response.ok) throw new Error();
+      const saved = (await response.json()) as Method;
+      setMethods((current) => current.map((item) => (item.type === saved.type ? saved : item)));
       setNotice(t.saved);
-      await load();
     } catch {
       setError(t.failed);
     } finally {
@@ -269,6 +294,16 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
           className="rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive"
         >
           {error}
+          {!methodsReady && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setMethodAttempt((v) => v + 1)}
+            >
+              {language === "fr" ? "Réessayer" : "Retry"}
+            </Button>
+          )}
         </p>
       )}
       {notice && (
@@ -322,7 +357,7 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
                     role="switch"
                     aria-checked={method.enabled}
                     aria-label={`${t.enabled}: ${name}`}
-                    disabled={!canReview}
+                    disabled={!canReview || !methodsReady}
                     onClick={() => updateMethod(method.type, "enabled", !method.enabled)}
                     className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
                       method.enabled
@@ -345,7 +380,7 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
                     <Input
                       id={`${fieldId}-recipient`}
                       className="h-11 rounded-lg"
-                      disabled={!canReview}
+                      disabled={!canReview || !methodsReady}
                       maxLength={160}
                       placeholder={t.recipientPlaceholder}
                       value={method.recipientName}
@@ -359,7 +394,7 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
                     <Input
                       id={`${fieldId}-number`}
                       className="h-11 rounded-lg font-mono tracking-wide"
-                      disabled={!canReview}
+                      disabled={!canReview || !methodsReady}
                       maxLength={32}
                       inputMode="tel"
                       autoComplete="tel"
@@ -374,7 +409,10 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
                     <Button
                       className="w-full rounded-lg"
                       disabled={
-                        saving || !method.recipientName.trim() || !method.paymentNumber.trim()
+                        !methodsReady ||
+                        saving ||
+                        !method.recipientName.trim() ||
+                        !method.paymentNumber.trim()
                       }
                       onClick={() => void save(method)}
                     >
@@ -458,6 +496,13 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
                     )}
                   </div>
 
+                  {item.duplicateEvidence && (
+                    <p className="rounded-xl bg-accent/10 p-3 text-sm">
+                      {language === "fr"
+                        ? "Une autre commande utilise le même justificatif ou la même référence. Vérifiez le transfert auprès de votre opérateur."
+                        : "Another order uses the same receipt or transfer reference. Check the transfer with your provider."}
+                    </p>
+                  )}
                   {item.rejectionReason && (
                     <p role="alert" className="text-xs text-destructive">
                       {item.rejectionReason}
@@ -520,6 +565,27 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
               </Card>
             ))}
           </div>
+        )}
+        {(page > 0 || hasNext) && (
+          <nav aria-label="Pagination" className="flex items-center justify-between gap-3">
+            <Button
+              variant="outline"
+              disabled={page === 0 || loading || Boolean(busy)}
+              onClick={() => setPage(page - 1)}
+            >
+              {language === "fr" ? "Précédent" : "Previous"}
+            </Button>
+            <span aria-live="polite" className="text-sm">
+              Page {page + 1}
+            </span>
+            <Button
+              variant="outline"
+              disabled={!hasNext || loading || Boolean(busy)}
+              onClick={() => setPage(page + 1)}
+            >
+              {language === "fr" ? "Suivant" : "Next"}
+            </Button>
+          </nav>
         )}
       </section>
 

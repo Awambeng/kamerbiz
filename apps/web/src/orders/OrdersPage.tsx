@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, MapPin, Phone, Truck, X } from "lucide-react";
+import Refunds from "./Refunds";
 import { useApi } from "../auth/api";
 import { nextFulfilmentStatuses, orderStatusLabel } from "./orderStatus";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 type Item = {
+  id: string;
   name: string;
   unitPrice: number;
   quantity: number;
@@ -28,12 +30,14 @@ type Order = {
   paymentStatus: string;
   reservedCheckout?: boolean;
   total: number;
+  refundedAmount?: number;
   createdAt: string;
   items: Item[];
 };
 
 type Props = {
   businessId: string;
+  canRefund?: boolean;
   language: "en" | "fr";
 };
 
@@ -96,7 +100,7 @@ function paymentLabel(order: Order, language: "en" | "fr") {
   return language === "fr" ? "Non payé" : "Unpaid";
 }
 
-export default function OrdersPage({ businessId, language }: Props) {
+export default function OrdersPage({ businessId, language, canRefund }: Props) {
   const api = useApi();
   const t = words[language];
   const [orders, setOrders] = useState<Order[]>([]);
@@ -104,25 +108,35 @@ export default function OrdersPage({ businessId, language }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [page, setPage] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const response = await api(`/api/v1/businesses/${businessId}/orders`);
+      const response = await api(`/api/v1/businesses/${businessId}/orders/page?page=${page}`);
       if (!response.ok) throw new Error();
-      setOrders((await response.json()) as Order[]);
+      const result = (await response.json()) as { entries: Order[]; hasNext: boolean };
+      setOrders(result.entries);
+      setHasNext(result.hasNext);
     } catch {
       setError(t.failed);
     } finally {
       setLoading(false);
     }
-  }, [api, businessId, t.failed]);
+  }, [api, businessId, page, t.failed]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   async function decide(order: Order, action: "ACCEPT" | "REJECT") {
+    if (
+      action === "REJECT" &&
+      !window.confirm(language === "fr" ? "Refuser cette commande ?" : "Reject this order?")
+    )
+      return;
     setBusy(order.id);
     setError("");
     try {
@@ -303,6 +317,7 @@ export default function OrdersPage({ businessId, language }: Props) {
                       </>
                     ) : order.status === "ACCEPTED" && nextStatuses.length > 0 ? (
                       <select
+                        aria-label={language === "fr" ? "État de préparation" : "Fulfilment status"}
                         disabled={busy === order.id}
                         value={order.fulfilmentStatus}
                         onChange={(event) => void update(order, event.target.value)}
@@ -324,11 +339,48 @@ export default function OrdersPage({ businessId, language }: Props) {
                       </span>
                     )}
                   </div>
+                  {Number(order.refundedAmount) > 0 && (
+                    <p className="px-5 py-2 text-sm">
+                      {language === "fr" ? "Montant remboursé" : "Refunded amount"} ·{" "}
+                      {money(order.refundedAmount!)}
+                    </p>
+                  )}
+                  {canRefund && order.paymentStatus === "VERIFIED" && (
+                    <Refunds
+                      businessId={businessId}
+                      orderId={order.id}
+                      items={order.items}
+                      total={order.total}
+                      language={language}
+                      onChange={() => void load()}
+                    />
+                  )}
                 </CardContent>
               </Card>
             );
           })}
         </div>
+      )}
+      {(page > 0 || hasNext) && (
+        <nav aria-label="Pagination" className="flex items-center justify-between gap-3">
+          <Button
+            variant="outline"
+            disabled={page === 0 || loading || Boolean(busy)}
+            onClick={() => setPage(page - 1)}
+          >
+            {language === "fr" ? "Précédent" : "Previous"}
+          </Button>
+          <span aria-live="polite" className="text-sm">
+            Page {page + 1}
+          </span>
+          <Button
+            variant="outline"
+            disabled={!hasNext || loading || Boolean(busy)}
+            onClick={() => setPage(page + 1)}
+          >
+            {language === "fr" ? "Suivant" : "Next"}
+          </Button>
+        </nav>
       )}
     </section>
   );
