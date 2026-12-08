@@ -17,7 +17,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -99,7 +99,8 @@ class PaymentControllerTest {
             true,
             "REJECTED",
             "Incorrect amount.",
-            Instant.parse("2026-11-29T10:00:00Z"));
+            Instant.parse("2026-11-29T10:00:00Z"),
+            false);
     when(service.review(
             any(Jwt.class),
             eq(businessId),

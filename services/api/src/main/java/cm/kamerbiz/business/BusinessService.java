@@ -52,15 +52,22 @@ public class BusinessService {
     return BusinessResponse.from(business, BusinessRole.OWNER);
   }
 
-  @Transactional(readOnly = true)
+  @Transactional
   public List<BusinessResponse> listMine(Jwt jwt) {
-    return membershipRepository
-        .findAllByUser_IdentityIssuerAndUser_IdentitySubject(
-            jwt.getIssuer().toString(), jwt.getSubject())
-        .stream()
-        .flatMap(membership ->
-            businessRepository.findById(membership.getBusinessId()).stream()
-                .map(business -> BusinessResponse.from(business, membership.getRole())))
+    identityService.synchronize(jwt);
+    var memberships =
+        membershipRepository.findAllByUser_IdentityIssuerAndUser_IdentitySubject(
+            jwt.getIssuer().toString(), jwt.getSubject());
+    var roles =
+        memberships.stream()
+            .collect(
+                java.util.stream.Collectors.toMap(
+                    BusinessMembership::getBusinessId, BusinessMembership::getRole));
+    return businessRepository.findAllById(roles.keySet()).stream()
+        .sorted(
+            java.util.Comparator.comparing(BusinessAccount::getName)
+                .thenComparing(BusinessAccount::getId))
+        .map(business -> BusinessResponse.from(business, roles.get(business.getId())))
         .toList();
   }
 

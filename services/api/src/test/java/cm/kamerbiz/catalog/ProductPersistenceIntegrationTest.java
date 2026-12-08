@@ -24,24 +24,31 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-@Testcontainers
 @SpringBootTest
 @Transactional
 class ProductPersistenceIntegrationTest {
   private static final String ISSUER = "http://localhost:8081/realms/kamerbiz";
 
-  @Container
   static final PostgreSQLContainer<?> POSTGRES =
       new PostgreSQLContainer<>("postgres:17.12-bookworm");
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
+    if (System.getenv("TEST_EXTERNAL_POSTGRES") != null) {
+      if (System.getenv("DB_URL") == null)
+        throw new IllegalStateException("An isolated DB_URL is required.");
+      return;
+    }
+    POSTGRES.start();
     registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
+  }
+
+  @org.junit.jupiter.api.AfterAll
+  static void closeContainer() {
+    if (POSTGRES.isRunning()) POSTGRES.stop();
   }
 
   @Autowired private BusinessService businessService;
