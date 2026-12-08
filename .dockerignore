@@ -1,0 +1,11 @@
+.git
+**/.env
+.env*
+**/target
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+kamerbiz-design-package
+.freebuff
+.vscode

@@ -6,7 +6,7 @@ KamerBiz is building simple, accessible tools to help Cameroonian small business
 
 ## Project status
 
-**Stage:** Foundation implementation. Product discovery and MVP decisions are documented; the application foundation is being established.
+**Stage:** Controlled pilot candidate under verification. The readiness checklist records working journeys, open release gates and operator requirements.
 
 ## Start here
 
@@ -66,3 +66,14 @@ Read [SECURITY.md](SECURITY.md) and the [security baseline](docs/04-technical/se
 - Tenant data isolation is mandatory.
 - Customer payments go directly to vendors in the MVP; KamerBiz does not hold funds.
 - A payment screenshot is evidence to review, not proof of payment.
+
+## Controlled pilot candidate
+
+This branch adds agent enrollment, product promotion, referral attribution, commission and payout tracking, moderation, notifications and pilot operations. Consult the readiness report before using real accounts or financial records.
+
+- [Implementation checklist, test evidence and launch gates](docs/05-delivery/pilot-readiness.md)
+- [Vendor orders, payments and refunds](docs/04-technical/vendor-commerce.md)
+- [Agent and vendor network workflows](docs/04-technical/agent-network-api.md)
+- [Commission and attribution rules](docs/06-decisions/ADR-0005-agent-attribution-and-settlement.md)
+- [Local testing, deployment, administration, backup and rollback](docs/05-delivery/pilot-operations.md)
+- [Measured synthetic commerce workload](docs/05-delivery/commerce-workload.md)

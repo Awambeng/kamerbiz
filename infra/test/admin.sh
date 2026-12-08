@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Bootstrap only the synthetic test realm account, inside the isolated stack.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+subject=$(infra/test/stack.sh exec -T keycloak bash -ec '
+  cfg=$(mktemp); trap '\''rm -f "$cfg"'\'' EXIT
+  /opt/keycloak/bin/kcadm.sh config credentials --config "$cfg" --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
+  /opt/keycloak/bin/kcadm.sh get users --config "$cfg" -r kamerbiz -q username=test-user -q exact=true --fields id --format csv --noquotes
+' | tr -d '\r' | sed '/^id$/d')
+[[ "$subject" =~ ^[[:xdigit:]-]{36}$ ]]
+args=(-X -v ON_ERROR_STOP=1 -v "subject=$subject")
+if [[ -v PILOT_ADMIN_DATABASE ]]; then
+  [[ "$PILOT_ADMIN_DATABASE" == pilot_browser && "$PGHOST" == 127.0.0.1 ]]
+  sql=(psql -d "$PILOT_ADMIN_DATABASE")
+else
+  sql=(infra/test/stack.sh exec -T postgres psql -U kamerbiz -d kamerbiz)
+fi
+"${sql[@]}" "${args[@]}" <<'SQL'
+WITH fixture AS (
+    INSERT INTO user_account(id,identity_issuer,identity_subject,created_at,updated_at)
+    VALUES(gen_random_uuid(),'http://localhost:18081/realms/kamerbiz',:'subject',now(),now())
+    ON CONFLICT (identity_issuer,identity_subject) DO UPDATE SET updated_at=now() RETURNING id
+)
+INSERT INTO user_platform_role(id,user_id,role)
+    SELECT gen_random_uuid(),id,'PLATFORM_ADMIN' FROM fixture ON CONFLICT DO NOTHING;
+SQL
