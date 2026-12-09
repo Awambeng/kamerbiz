@@ -31,7 +31,7 @@ public class PaymentSubmission {
   @Column(name = "transaction_reference", length = 120)
   private String transactionReference;
 
-  @Column(name = "evidence_object_key", nullable = false, length = 500)
+  @Column(name = "evidence_object_key", length = 500)
   private String evidenceObjectKey;
 
   @Column(nullable = false, length = 24)

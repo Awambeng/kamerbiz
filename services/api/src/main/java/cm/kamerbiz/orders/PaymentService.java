@@ -6,6 +6,7 @@ import cm.kamerbiz.business.BusinessMembershipAuthorizationService;
 import cm.kamerbiz.business.BusinessRole;
 import cm.kamerbiz.catalog.ProductImageValidator;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,11 +21,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -41,6 +45,7 @@ public class PaymentService {
   private final PaymentSubmissionRepository submissions;
   private final PaymentReviewRepository reviews;
   private final CustomerOrderRepository orders;
+  private final OrderStatusEventRepository events;
   private final BusinessMembershipAuthorizationService authorization;
   private final S3Client storage;
   private final String bucket;
@@ -51,6 +56,7 @@ public class PaymentService {
       PaymentSubmissionRepository submissions,
       PaymentReviewRepository reviews,
       CustomerOrderRepository orders,
+      OrderStatusEventRepository events,
       BusinessMembershipAuthorizationService authorization,
       S3Client storage,
       @Value("${app.storage.payment-evidence-bucket}") String bucket) {
@@ -59,6 +65,7 @@ public class PaymentService {
     this.submissions = submissions;
     this.reviews = reviews;
     this.orders = orders;
+    this.events = events;
     this.authorization = authorization;
     this.storage = storage;
     this.bucket = bucket;
@@ -71,12 +78,7 @@ public class PaymentService {
             .findBySlug(slug)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     return methods.findAllByBusinessIdAndEnabledTrueOrderByMethodType(business.getId()).stream()
-        .map(method ->
-            new PaymentMethodView(
-                method.getId(),
-                method.getMethodType(),
-                method.getRecipientName(),
-                method.getPaymentNumber()))
+        .map(method -> new PaymentMethodView(method.getId(), method.getMethodType(), null, null))
         .toList();
   }
 
@@ -131,12 +133,13 @@ public class PaymentService {
   @Transactional
   public PaymentSubmissionView submit(
       String token, UUID methodId, String reference, MultipartFile evidence) {
-    validateEvidence(evidence);
     CustomerOrder order =
         orders
             .findForUpdateByTrackingTokenHash(TrackingTokenHash.hash(token))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    if (!"NEW".equals(order.getOrderStatus()) || "VERIFIED".equals(order.getPaymentStatus())) {
+    if (!"NEW".equals(order.getOrderStatus())
+        || "VERIFIED".equals(order.getPaymentStatus())
+        || order.reservationExpiredAt(Instant.now())) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "This order is no longer awaiting payment.");
     }
@@ -149,7 +152,10 @@ public class PaymentService {
     VendorPaymentMethod method =
         methods
             .findByIdAndBusinessId(methodId, order.getBusinessId())
-            .filter(VendorPaymentMethod::isEnabled)
+            .filter(option ->
+                order.hasCheckoutReservation()
+                    ? option.getId().equals(order.getCheckoutPaymentMethodId())
+                    : option.isEnabled())
             .orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment method unavailable."));
     String transactionReference =
@@ -158,6 +164,29 @@ public class PaymentService {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Transaction reference is too long.");
     }
+    if (transactionReference == null && (evidence == null || evidence.isEmpty())) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Enter a transaction reference or attach a receipt.");
+    }
+
+    int attempt = submissions.findLastAttempt(order.getId()) + 1;
+    String key = evidence == null || evidence.isEmpty() ? null : storeEvidence(order, evidence);
+    PaymentSubmission submission =
+        submissions.save(
+            new PaymentSubmission(
+                order.getBusinessId(),
+                order.getId(),
+                method.getId(),
+                attempt,
+                order.getTotalAmount(),
+                transactionReference,
+                key));
+    order.updatePaymentStatus("SUBMITTED");
+    return view(submission, method, order);
+  }
+
+  private String storeEvidence(CustomerOrder order, MultipartFile evidence) {
+    validateEvidence(evidence);
     byte[] bytes;
     try {
       bytes = evidence.getBytes();
@@ -166,7 +195,6 @@ public class PaymentService {
           HttpStatus.BAD_REQUEST, "Payment evidence could not be read.");
     }
     String mediaType = detectImage(bytes);
-    int attempt = submissions.findLastAttempt(order.getId()) + 1;
     String key =
         "businesses/"
             + order.getBusinessId()
@@ -179,35 +207,24 @@ public class PaymentService {
             .bucket(bucket)
             .key(key)
             .contentType(mediaType)
-            .metadata(java.util.Map.of("business-id", order.getBusinessId().toString()))
+            .metadata(Map.of("business-id", order.getBusinessId().toString()))
             .build(),
         RequestBody.fromBytes(bytes));
-    PaymentSubmission submission;
-    try {
-      submission =
-          submissions.save(
-              new PaymentSubmission(
-                  order.getBusinessId(),
-                  order.getId(),
-                  method.getId(),
-                  attempt,
-                  order.getTotalAmount(),
-                  transactionReference,
-                  key));
-      order.updatePaymentStatus("SUBMITTED");
-    } catch (RuntimeException exception) {
-      try {
-        storage.deleteObject(
-            software.amazon.awssdk.services.s3.model.DeleteObjectRequest.builder()
-                .bucket(bucket)
-                .key(key)
-                .build());
-      } catch (RuntimeException ignored) {
-        // Private evidence remains isolated if storage cleanup is temporarily unavailable.
-      }
-      throw exception;
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+              if (status != STATUS_ROLLED_BACK) return;
+              try {
+                storage.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
+              } catch (RuntimeException exception) {
+                LOGGER.warn("Could not remove a rolled-back payment receipt", exception);
+              }
+            }
+          });
     }
-    return view(submission, method, order.getReference());
+    return key;
   }
 
   @Transactional(readOnly = true)
@@ -216,6 +233,21 @@ public class PaymentService {
         orders
             .findByTrackingTokenHash(TrackingTokenHash.hash(token))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if (!"NEW".equals(order.getOrderStatus())
+        || order.reservationExpiredAt(Instant.now())
+        || Set.of("VERIFIED", "SUBMITTED").contains(order.getPaymentStatus())) return List.of();
+    if (order.hasCheckoutReservation()) {
+      return methods
+          .findByIdAndBusinessId(order.getCheckoutPaymentMethodId(), order.getBusinessId())
+          .map(method ->
+              new PaymentMethodView(
+                  method.getId(),
+                  method.getMethodType(),
+                  order.getCheckoutRecipientName(),
+                  order.getCheckoutPaymentNumber()))
+          .stream()
+          .toList();
+    }
     return methods
         .findAllByBusinessIdAndEnabledTrueOrderByMethodType(order.getBusinessId())
         .stream()
@@ -271,7 +303,7 @@ public class PaymentService {
                 method == null ? "payment method" : "order");
             return Stream.empty();
           }
-          return Stream.of(view(item, method, order.getReference()));
+          return Stream.of(view(item, method, order));
         })
         .toList();
   }
@@ -309,6 +341,12 @@ public class PaymentService {
     submission.review(
         normalized, "REJECTED".equals(normalized) ? reason.trim() : null, actor.getUser().getId());
     order.updatePaymentStatus(normalized);
+    if ("VERIFIED".equals(normalized) && order.hasCheckoutReservation()) {
+      order.accept();
+      events.save(
+          new OrderStatusEvent(
+              order.getId(), businessId, "ORDER", "NEW", "ACCEPTED", actor.getUser().getId()));
+    }
     reviews.save(
         new PaymentReview(
             businessId,
@@ -318,7 +356,7 @@ public class PaymentService {
             "REJECTED".equals(normalized) ? reason.trim() : null));
     VendorPaymentMethod method =
         methods.findByIdAndBusinessId(submission.getPaymentMethodId(), businessId).orElseThrow();
-    return view(submission, method, order.getReference());
+    return view(submission, method, order);
   }
 
   @Transactional(readOnly = true)
@@ -328,6 +366,9 @@ public class PaymentService {
         submissions
             .findByIdAndBusinessId(submissionId, businessId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if (submission.getEvidenceObjectKey() == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
     ResponseBytes<GetObjectResponse> result =
         storage.getObjectAsBytes(
             GetObjectRequest.builder()
@@ -338,17 +379,22 @@ public class PaymentService {
   }
 
   private PaymentSubmissionView view(
-      PaymentSubmission item, VendorPaymentMethod method, String orderReference) {
+      PaymentSubmission item, VendorPaymentMethod method, CustomerOrder order) {
     return new PaymentSubmissionView(
         item.getId(),
         item.getOrderId(),
-        orderReference,
+        order.getReference(),
         item.getAttemptNumber(),
         method.getMethodType(),
-        method.getRecipientName(),
-        method.getPaymentNumber(),
+        order.hasCheckoutReservation()
+            ? order.getCheckoutRecipientName()
+            : method.getRecipientName(),
+        order.hasCheckoutReservation()
+            ? order.getCheckoutPaymentNumber()
+            : method.getPaymentNumber(),
         item.getAmount(),
         item.getTransactionReference(),
+        item.getEvidenceObjectKey() != null,
         item.getStatus(),
         item.getRejectionReason(),
         item.getSubmittedAt());
@@ -413,6 +459,7 @@ public class PaymentService {
       String paymentNumber,
       java.math.BigDecimal amount,
       String transactionReference,
+      boolean hasEvidence,
       String status,
       String rejectionReason,
       java.time.Instant submittedAt) {}

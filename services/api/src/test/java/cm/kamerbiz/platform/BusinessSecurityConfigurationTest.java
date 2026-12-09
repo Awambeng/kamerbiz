@@ -60,6 +60,7 @@ class BusinessSecurityConfigurationTest {
             null,
             null,
             "Cameroon",
+            java.math.BigDecimal.ZERO,
             BusinessRole.OWNER);
     when(businessService.update(any(), any(), any(UpdateBusinessRequest.class)))
         .thenReturn(response);

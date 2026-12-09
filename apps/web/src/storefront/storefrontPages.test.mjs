@@ -114,6 +114,7 @@ function mockReact(stateValues = []) {
 async function loadPage(path, stateValues = []) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
   const importsRemoved = source
+    .replace(/import CheckoutPayment,[^;]+;/, "const CheckoutPayment = () => null;")
     .replace(
       /import \{[^}]+\} from "react";/,
       "const { useCallback, useEffect, useRef, useState } = globalThis.__pageMocks.React;",
@@ -243,7 +244,7 @@ test("public storefront renders the business catalogue and contact details", asy
   assert.match(html, /Blue Jeans/);
   assert.match(html, /FCFA/);
   assert.match(html, /tel:677000000/);
-  assert.match(html, /WhatsApp/);
+  assert.match(html, /href="https:\/\/wa\.me\/237677000000"/);
 });
 
 test("public storefront provides guest checkout without requiring an account", async () => {
@@ -278,11 +279,11 @@ test("public storefront provides guest checkout without requiring an account", a
   assert.match(html, /Your name/);
   assert.match(html, /Phone number/);
   assert.match(html, /Delivery address/);
-  assert.match(html, /Place order/);
+  assert.match(html, /Continue to payment/);
   assert.match(html, /Payment options/);
   assert.match(html, /Order total/);
   assert.match(html, /Grace Fashion/);
-  assert.match(html, /677000000/);
+  assert.doesNotMatch(html, /677000000/);
   assert.match(html, /FCFA/);
   assert.doesNotMatch(html, /Sign in|Create account/);
 });

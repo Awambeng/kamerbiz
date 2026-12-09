@@ -73,7 +73,7 @@ class BusinessServiceTest {
                 token(),
                 businessId,
                 new BusinessService.UpdateBusinessRequest(
-                    null, null, "Changed", null, null, null, null, null, null, null, null)))
+                    null, null, "Changed", null, null, null, null, null, null, null, null, null)))
         .isInstanceOf(AccessDeniedException.class);
   }
 

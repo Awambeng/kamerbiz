@@ -37,8 +37,8 @@ A vendor does not approve individual agents before they can register or promote 
 4. Customer views the vendor's product page and can continue browsing the store.
 5. Customer checks out as a guest. The checkout resolves valid attribution server-side and copies it onto the matching order item.
 6. The order item stores the agent and a snapshot of the applicable commission terms.
-7. Vendor receives and reviews the order, confirms availability and updates the order status.
-8. Customer pays the vendor directly.
+7. KamerBiz reserves stock before showing the final amount and payment details.
+8. Customer pays the vendor directly and submits the payment reference or receipt during checkout.
 9. Vendor checks the actual payment account and confirms or rejects payment.
 10. Vendor fulfils the order.
 11. When the item meets commission eligibility rules, the commission becomes payable.
@@ -60,16 +60,17 @@ Commission must be calculated per order item because a single order can contain 
 ## 6. Direct customer order and vendor-specific checkout
 
 1. Customer discovers and opens a business store independently, without an agent referral.
-2. Customer browses products, adds items to the cart and submits an order as a guest.
+2. Customer browses available products and uses Buy Now or the cart to check out as a guest.
 3. Direct orders work even if the vendor has no agents or has not enabled any products for agent promotion.
 4. The order is recorded as direct when no valid referral attribution exists for the purchased product.
 5. In the first release, one order contains products from one vendor only. If a customer shops with several vendors, KamerBiz presents separate vendor-specific checkouts and creates a separate order for each vendor.
-6. Each vendor independently reviews, receives payment for and fulfils its own order.
+6. KamerBiz reserves available stock for 15 minutes before showing payment instructions. Cancelling or expiring an unpaid checkout returns the stock to the catalogue.
+7. Customer pays the vendor directly during checkout. The vendor verifies the transfer before preparing the order.
 
 ## 7. Payment review
 
 1. Customer follows the business's payment instructions.
-2. Customer submits a transaction reference and screenshot when requested.
+2. Customer submits a transaction reference or screenshot in checkout. The private tracking link lets them resume if they leave.
 3. Business checks its actual MoMo or Orange Money account.
 4. Business confirms or rejects the payment.
 5. Platform records who made the decision and when.
@@ -78,7 +79,7 @@ A screenshot is not proof that money arrived.
 
 ## 8. Order fulfilment
 
-1. Business accepts the order.
+1. Verifying payment on a stock-reserved order moves the order into preparation.
 2. Business prepares the items.
 3. Business marks the order ready for pickup or dispatch.
 4. Business records delivery progress.

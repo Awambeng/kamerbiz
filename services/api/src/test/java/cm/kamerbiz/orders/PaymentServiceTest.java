@@ -78,6 +78,7 @@ class PaymentServiceTest {
             submissions,
             reviews,
             orders,
+            mock(OrderStatusEventRepository.class),
             authorization,
             storage,
             "private-payment-evidence");

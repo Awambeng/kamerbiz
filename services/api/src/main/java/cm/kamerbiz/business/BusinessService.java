@@ -2,10 +2,13 @@ package cm.kamerbiz.business;
 
 import cm.kamerbiz.identity.IdentityService;
 import cm.kamerbiz.identity.UserAccount;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
@@ -86,6 +89,7 @@ public class BusinessService {
         request.city(),
         request.region(),
         request.country());
+    business.updateDeliveryFee(request.deliveryFee());
     return BusinessResponse.from(businessRepository.save(business), membership.getRole());
   }
 
@@ -142,7 +146,8 @@ public class BusinessService {
       @Size(max = 500) String address,
       @Size(max = 120) String city,
       @Size(max = 120) String region,
-      @Size(max = 80) String country) {}
+      @Size(max = 80) String country,
+      @PositiveOrZero @Digits(integer = 12, fraction = 0) BigDecimal deliveryFee) {}
 
   public record BusinessResponse(
       UUID id,
@@ -157,6 +162,7 @@ public class BusinessService {
       String city,
       String region,
       String country,
+      BigDecimal deliveryFee,
       BusinessRole role) {
     static BusinessResponse from(BusinessAccount business, BusinessRole role) {
       return new BusinessResponse(
@@ -172,6 +178,7 @@ public class BusinessService {
           business.getCity(),
           business.getRegion(),
           business.getCountry(),
+          business.getDeliveryFee(),
           role);
     }
   }

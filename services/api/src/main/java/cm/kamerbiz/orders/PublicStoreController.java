@@ -39,4 +39,10 @@ public class PublicStoreController {
   public TrackingResponse track(@PathVariable String token) {
     return service.track(token);
   }
+
+  @PostMapping("/orders/track/{token}/cancel")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void cancel(@PathVariable String token) {
+    service.cancelReservation(token);
+  }
 }

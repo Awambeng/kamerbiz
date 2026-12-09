@@ -41,7 +41,7 @@ public class PaymentController {
       @PathVariable String token,
       @RequestParam UUID paymentMethodId,
       @RequestParam(required = false) String transactionReference,
-      @RequestPart MultipartFile evidence) {
+      @RequestPart(required = false) MultipartFile evidence) {
     return service.submit(token, paymentMethodId, transactionReference, evidence);
   }
 

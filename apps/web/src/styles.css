@@ -6,12 +6,12 @@
   color-scheme: light;
   --radius: 0.75rem;
 
-  /* KamerBiz brand palette — from the brand board */
+  /* Forest and cream anchor the palette. Pumpkin marks the main action. */
   --brand-forest: #24523d;
   --brand-forest-deep: #1a3f30;
   --brand-sage: #6b8f7a;
   --brand-cream: #f5f1e8;
-  --brand-terracotta: #b96f50;
+  --brand-pumpkin: #f47721;
 
   /* shadcn/ui semantic tokens */
   --background: #f5f1e8;
@@ -26,8 +26,8 @@
   --secondary-foreground: #24523d;
   --muted: #ebe6d9;
   --muted-foreground: #656a63;
-  --accent: #b96f50;
-  --accent-foreground: #fdf8f3;
+  --accent: var(--brand-pumpkin);
+  --accent-foreground: #241306;
   --destructive: #a9402f;
   --destructive-foreground: #fff8f5;
   --success: #3c6b50;
@@ -39,9 +39,8 @@
   --ring: #24523d;
 
   /* Accent inks that need their own dark values */
-  --eyebrow: #6b8f7a;
-  --accent-ink: #8f5136;
-  --terracotta-ink: #8f5136;
+  --eyebrow: #496b57;
+  --accent-ink: #943c13;
 
   /* Warm, forest-tinted elevation. Utilities read these so dark mode can retune them. */
   --elevation-card:
@@ -54,8 +53,8 @@
     0 1px 2px rgb(26 63 48 / 0.06), 0 18px 40px -26px rgb(26 63 48 / 0.38),
     0 48px 100px -48px rgb(26 63 48 / 0.45);
   --elevation-accent:
-    inset 0 1px 0 rgb(255 255 255 / 0.35), 0 1px 2px rgb(143 81 54 / 0.18),
-    0 12px 26px -14px rgb(185 111 80 / 0.6);
+    inset 0 1px 0 rgb(255 255 255 / 0.35), 0 1px 2px rgb(148 60 19 / 0.18),
+    0 12px 26px -14px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 .dark {
@@ -65,7 +64,7 @@
   --brand-forest-deep: #0a1712;
   --brand-sage: #8fb59d;
   --brand-cream: #12211b;
-  --brand-terracotta: #d9936f;
+  --brand-pumpkin: #ff8b46;
 
   --background: #12211b;
   --foreground: #e9efe9;
@@ -79,8 +78,8 @@
   --secondary-foreground: #dce8e1;
   --muted: #1b2e26;
   --muted-foreground: #a0b2a8;
-  --accent: #d9936f;
-  --accent-foreground: #2a140c;
+  --accent: var(--brand-pumpkin);
+  --accent-foreground: #241306;
   --destructive: #f08a74;
   --destructive-foreground: #2b0e09;
   --success: #6fc79b;
@@ -92,8 +91,7 @@
   --ring: #8fc3a6;
 
   --eyebrow: #9fc4ae;
-  --accent-ink: #eaa987;
-  --terracotta-ink: #eaa987;
+  --accent-ink: #ffae78;
 
   --elevation-card:
     inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.5),
@@ -106,13 +104,14 @@
     0 60px 120px -50px rgb(0 0 0 / 0.9);
   --elevation-accent:
     inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 2px rgb(0 0 0 / 0.4),
-    0 14px 30px -14px rgb(217 147 111 / 0.45);
+    0 14px 30px -14px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 /* Fixed forest surfaces (sidebar, hero panels) keep light ink even when the
    primary token flips to a light accent in dark mode. */
 .on-forest {
   --primary-foreground: #fffdf6;
+  --accent-ink: #ffae78;
 }
 
 @theme inline {
@@ -151,7 +150,6 @@
   --color-brand-forest-deep: var(--brand-forest-deep);
   --color-brand-sage: var(--brand-sage);
   --color-brand-cream: var(--brand-cream);
-  --color-brand-terracotta: var(--brand-terracotta);
 
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 3px);
@@ -201,7 +199,11 @@
     font-optical-sizing: auto;
     background-image:
       radial-gradient(ellipse 52rem 32rem at 100% -8%, rgb(107 143 122 / 0.1), transparent 64%),
-      radial-gradient(ellipse 44rem 28rem at -6% 4%, rgb(185 111 80 / 0.07), transparent 62%),
+      radial-gradient(
+        ellipse 44rem 28rem at -6% 4%,
+        color-mix(in srgb, var(--accent) 7%, transparent),
+        transparent 62%
+      ),
       linear-gradient(180deg, #f8f4eb 0%, #f5f1e8 32rem, #f2ede2 100%);
     background-attachment: fixed;
   }
@@ -209,7 +211,11 @@
   .dark body {
     background-image:
       radial-gradient(ellipse 52rem 32rem at 100% -8%, rgb(143 181 157 / 0.08), transparent 64%),
-      radial-gradient(ellipse 44rem 28rem at -6% 4%, rgb(217 147 111 / 0.06), transparent 62%),
+      radial-gradient(
+        ellipse 44rem 28rem at -6% 4%,
+        color-mix(in srgb, var(--accent) 6%, transparent),
+        transparent 62%
+      ),
       linear-gradient(180deg, #14241d 0%, #12211b 32rem, #0f1c17 100%);
   }
 
@@ -225,22 +231,7 @@
 
   ::selection {
     background: rgb(107 143 122 / 0.32);
-    color: var(--brand-forest-deep);
-  }
-
-  /*
-   * KamerBiz is an app surface, not a document. The pointer never turns into a
-   * text I-beam anywhere in the app, and ordinary copy does not select itself
-   * when clicked. Only real text-entry fields keep normal editing behaviour.
-   *
-   * `cursor` and `user-select` inherit, so the root covers every piece of copy
-   * while the two groups below override the controls and editable fields.
-   */
-  html {
-    cursor: default;
-    -webkit-user-select: none;
-    user-select: none;
-    -webkit-touch-callout: none;
+    color: var(--foreground);
   }
 
   a,
@@ -270,7 +261,7 @@
   textarea,
   [contenteditable="true"],
   [role="textbox"] {
-    cursor: default;
+    cursor: text;
     -webkit-user-select: text;
     user-select: text;
   }
@@ -368,10 +359,6 @@
     color: var(--accent-ink);
   }
 
-  .text-terracotta-ink {
-    color: var(--terracotta-ink);
-  }
-
   .surface-grid {
     background-image:
       linear-gradient(to right, rgb(23 61 50 / 0.055) 1px, transparent 1px),
@@ -414,14 +401,22 @@
   .surface-paper {
     background-image:
       radial-gradient(ellipse 42rem 26rem at 100% -8%, rgb(107 143 122 / 0.11), transparent 65%),
-      radial-gradient(ellipse 34rem 22rem at -6% 12%, rgb(185 111 80 / 0.07), transparent 62%),
+      radial-gradient(
+        ellipse 34rem 22rem at -6% 12%,
+        color-mix(in srgb, var(--accent) 7%, transparent),
+        transparent 62%
+      ),
       linear-gradient(180deg, #f8f4eb 0%, #f5f1e8 28rem, #f2ede1 100%);
   }
 
   .dark .surface-paper {
     background-image:
       radial-gradient(ellipse 42rem 26rem at 100% -8%, rgb(143 181 157 / 0.08), transparent 65%),
-      radial-gradient(ellipse 34rem 22rem at -6% 12%, rgb(217 147 111 / 0.06), transparent 62%),
+      radial-gradient(
+        ellipse 34rem 22rem at -6% 12%,
+        color-mix(in srgb, var(--accent) 6%, transparent),
+        transparent 62%
+      ),
       linear-gradient(180deg, #14241d 0%, #12211b 28rem, #0f1c17 100%);
   }
 

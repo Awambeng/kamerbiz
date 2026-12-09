@@ -36,6 +36,7 @@ type Submission = {
   paymentNumber: string;
   amount: number;
   transactionReference: string | null;
+  hasEvidence: boolean;
   status: string;
   rejectionReason: string | null;
   submittedAt: string;
@@ -463,17 +464,19 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
                     </p>
                   )}
 
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busy === item.id}
-                      onClick={() => void showEvidence(item)}
-                    >
-                      <Eye className="size-3.5" aria-hidden="true" />
-                      {t.evidence}
-                    </Button>
-                  </div>
+                  {item.hasEvidence && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy === item.id}
+                        onClick={() => void showEvidence(item)}
+                      >
+                        <Eye className="size-3.5" aria-hidden="true" />
+                        {t.evidence}
+                      </Button>
+                    </div>
+                  )}
 
                   {canReview && item.status === "SUBMITTED" && (
                     <div className="space-y-3 border-t border-border/70 pt-3">

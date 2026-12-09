@@ -7,6 +7,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -47,6 +48,9 @@ public class BusinessAccount {
 
   @Column(nullable = false, length = 80)
   private String country = "Cameroon";
+
+  @Column(name = "delivery_fee", nullable = false, precision = 12, scale = 0)
+  private BigDecimal deliveryFee = BigDecimal.ZERO;
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
@@ -167,6 +171,16 @@ public class BusinessAccount {
 
   public String getCountry() {
     return country;
+  }
+
+  public BigDecimal getDeliveryFee() {
+    return deliveryFee;
+  }
+
+  public void updateDeliveryFee(BigDecimal fee) {
+    if (fee != null) {
+      this.deliveryFee = fee;
+    }
   }
 
   public Instant getCreatedAt() {

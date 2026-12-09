@@ -26,6 +26,7 @@ type Order = {
   status: string;
   fulfilmentStatus: string;
   paymentStatus: string;
+  reservedCheckout?: boolean;
   total: number;
   createdAt: string;
   items: Item[];
@@ -271,28 +272,34 @@ export default function OrdersPage({ businessId, language }: Props) {
                   <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-[linear-gradient(180deg,rgb(239_233_216/0.25),rgb(239_233_216/0.45))] px-5 py-3 sm:px-6 dark:bg-[linear-gradient(180deg,rgb(255_255_255/0.015),rgb(255_255_255/0.045))]">
                     {order.status === "NEW" ? (
                       <>
-                        <Button
-                          size="sm"
-                          disabled={busy === order.id || order.paymentStatus !== "VERIFIED"}
-                          title={order.paymentStatus !== "VERIFIED" ? t.paymentPending : undefined}
-                          onClick={() => void decide(order, "ACCEPT")}
-                        >
-                          <Check className="size-3.5" aria-hidden="true" />
-                          {t.accept}
-                        </Button>
+                        {!order.reservedCheckout && (
+                          <Button
+                            size="sm"
+                            disabled={busy === order.id || order.paymentStatus !== "VERIFIED"}
+                            title={
+                              order.paymentStatus !== "VERIFIED" ? t.paymentPending : undefined
+                            }
+                            onClick={() => void decide(order, "ACCEPT")}
+                          >
+                            <Check className="size-3.5" aria-hidden="true" />
+                            {t.accept}
+                          </Button>
+                        )}
                         {order.paymentStatus !== "VERIFIED" && (
                           <span className="text-xs text-muted-foreground">{t.paymentPending}</span>
                         )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:bg-destructive/8 hover:text-destructive"
-                          disabled={busy === order.id}
-                          onClick={() => void decide(order, "REJECT")}
-                        >
-                          <X className="size-3.5" aria-hidden="true" />
-                          {t.reject}
-                        </Button>
+                        {(!order.reservedCheckout || order.paymentStatus === "REJECTED") && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:bg-destructive/8 hover:text-destructive"
+                            disabled={busy === order.id}
+                            onClick={() => void decide(order, "REJECT")}
+                          >
+                            <X className="size-3.5" aria-hidden="true" />
+                            {t.reject}
+                          </Button>
+                        )}
                       </>
                     ) : order.status === "ACCEPTED" && nextStatuses.length > 0 ? (
                       <select

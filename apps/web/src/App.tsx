@@ -52,6 +52,7 @@ type Business = {
   city: string | null;
   region: string | null;
   country: string;
+  deliveryFee: number;
   role: "OWNER" | "MANAGER" | "STAFF";
 };
 
@@ -67,6 +68,7 @@ type Profile = {
   city: string;
   region: string;
   country: string;
+  deliveryFee: string;
 };
 
 type Section = "overview" | "profile" | "products" | "orders" | "payments";
@@ -83,6 +85,7 @@ const emptyProfile: Profile = {
   city: "",
   region: "",
   country: "Cameroon",
+  deliveryFee: "0",
 };
 
 const translations = {
@@ -112,6 +115,7 @@ const translations = {
     city: "City",
     region: "Region",
     country: "Country",
+    deliveryFee: "Flat delivery fee (FCFA)",
     save: "Save changes",
     saving: "Saving...",
     signIn: "Sign in to KamerBiz",
@@ -140,8 +144,8 @@ const translations = {
     closeMenu: "Close menu",
     welcomePoints: [
       "A storefront you can share anywhere",
-      "Orders, Mobile Money payments and stock in one place",
-      "Prices, receipts and payouts in FCFA",
+      "Manage orders and stock in one place",
+      "Receive Mobile Money payments directly",
     ],
     welcomeTrust: "Built for small businesses in Cameroon",
     footerTagline: "Stronger businesses. A stronger Cameroon.",
@@ -175,6 +179,7 @@ const translations = {
     city: "Ville",
     region: "Région",
     country: "Pays",
+    deliveryFee: "Frais fixes de livraison (FCFA)",
     save: "Enregistrer",
     saving: "Enregistrement...",
     signIn: "Se connecter à KamerBiz",
@@ -204,8 +209,8 @@ const translations = {
     closeMenu: "Fermer le menu",
     welcomePoints: [
       "Une boutique à partager partout",
-      "Commandes, paiements Mobile Money et stock au même endroit",
-      "Prix, reçus et encaissements en FCFA",
+      "Gérez vos commandes et votre stock au même endroit",
+      "Recevez directement vos paiements Mobile Money",
     ],
     welcomeTrust: "Conçu pour les petites entreprises du Cameroun",
     footerTagline: "Des entreprises plus fortes. Un Cameroun plus fort.",
@@ -297,6 +302,7 @@ function BusinessWorkspace() {
       city: selected.city ?? "",
       region: selected.region ?? "",
       country: selected.country,
+      deliveryFee: String(selected.deliveryFee ?? 0),
     });
   }, [selected]);
 
@@ -341,7 +347,7 @@ function BusinessWorkspace() {
       const response = await apiFetch(`/api/v1/businesses/${selected.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profile),
+        body: JSON.stringify({ ...profile, deliveryFee: Number(profile.deliveryFee) }),
       });
       const updated = await responseData<Business>(response, t);
       setBusinesses((current) => current.map((item) => (item.id === updated.id ? updated : item)));
@@ -468,7 +474,7 @@ function BusinessWorkspace() {
                   }`}
                   aria-current={active ? "true" : undefined}
                 >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-terracotta text-xs font-bold text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-xs font-bold text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
                     {business.name.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -624,11 +630,11 @@ function BusinessWorkspace() {
         <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-20">
           <section className="min-w-0 animate-rise">
             <p className="inline-flex items-center gap-2.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] dark:shadow-none">
-              <span className="size-1.5 rounded-full bg-brand-terracotta shadow-[0_0_0_4px_rgb(185_111_80_/_0.16)]" />
+              <span className="size-1.5 rounded-full bg-accent ring-4 ring-accent/15" />
               {t.eyebrow}
             </p>
             <h1 className="display-title mt-5 text-balance text-[2.75rem] leading-[0.98] text-brand-forest sm:text-6xl lg:text-[4.25rem]">
-              {t.titleLead} <span className="italic text-terracotta-ink">{t.titleAccent}</span>
+              {t.titleLead} <span className="italic text-accent-ink">{t.titleAccent}</span>
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.65] text-foreground/75">
               {t.intro}
@@ -639,7 +645,7 @@ function BusinessWorkspace() {
                   key={point}
                   className="flex items-start gap-2.5 text-[15px] leading-relaxed text-foreground/90"
                 >
-                  <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent/25 text-accent-foreground">
+                  <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
                     <Check className="size-3" aria-hidden="true" />
                   </span>
                   {point}
@@ -647,7 +653,7 @@ function BusinessWorkspace() {
               ))}
             </ul>
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Button size="lg" onClick={auth.signIn}>
+              <Button size="lg" variant="accent" onClick={auth.signIn}>
                 {t.signIn}
                 <ArrowUpRight className="size-4" aria-hidden="true" />
               </Button>
@@ -656,7 +662,7 @@ function BusinessWorkspace() {
           </section>
 
           <section className="scene-3d relative min-w-0 animate-rise" aria-hidden="true">
-            <div className="absolute -inset-8 rounded-[3rem] bg-[radial-gradient(60%_60%_at_25%_15%,rgb(107_143_122/0.24),transparent_70%),radial-gradient(55%_55%_at_85%_85%,rgb(185_111_80/0.16),transparent_70%)] blur-2xl dark:opacity-50" />
+            <div className="absolute -inset-8 rounded-[3rem] bg-[radial-gradient(60%_60%_at_25%_15%,rgb(107_143_122/0.24),transparent_70%)] blur-2xl dark:opacity-50" />
             <div className="animate-tilt relative">
               <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-[linear-gradient(165deg,#fffdf9_0%,#faf6ec_52%,#f3ede0_100%)] p-5 shadow-float ring-1 ring-primary/[0.04] dark:border-white/10 dark:bg-[linear-gradient(165deg,#16281f_0%,#122019_52%,#101b16_100%)]">
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-sage" />
@@ -701,8 +707,8 @@ function BusinessWorkspace() {
                     {
                       label: "Pickup orders",
                       value: "7",
-                      dot: "bg-brand-terracotta",
-                      tone: "from-brand-terracotta/[0.12]",
+                      dot: "bg-primary",
+                      tone: "from-secondary/80",
                     },
                   ].map((metric) => (
                     <div
@@ -735,11 +741,7 @@ function BusinessWorkspace() {
                     {[38, 52, 44, 68, 58, 82, 74, 96, 88, 100, 92, 100].map((height, index) => (
                       <span
                         key={index}
-                        className={`flex-1 rounded-t-[3px] ${
-                          index > 9
-                            ? "bg-[linear-gradient(180deg,#cd8867,#b96f50)]"
-                            : "bg-[linear-gradient(180deg,#3a6b52,#24523d)] dark:bg-[linear-gradient(180deg,#9ecfb3,#6b9d80)]"
-                        } opacity-90`}
+                        className="flex-1 rounded-t-[3px] bg-primary/75"
                         style={{ height: `${height * 0.55}px` }}
                       />
                     ))}
@@ -1044,7 +1046,21 @@ function BusinessWorkspace() {
                               onChange={(event) => updateField("region", event.target.value)}
                             />
                           </Label>
-                          <Label className="sm:col-span-2" htmlFor="profile-country">
+                          <Label htmlFor="profile-delivery-fee">
+                            {t.deliveryFee}
+                            <Input
+                              id="profile-delivery-fee"
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              max={999999999999}
+                              step={1}
+                              required
+                              value={profile.deliveryFee}
+                              onChange={(event) => updateField("deliveryFee", event.target.value)}
+                            />
+                          </Label>
+                          <Label htmlFor="profile-country">
                             {t.country}
                             <Input
                               id="profile-country"

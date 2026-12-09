@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The KamerBiz leaf-K: a forest-green K whose stem is a grass blade and whose
- * upper arm is a leaf, with a terracotta leaf nested underneath.
+ * upper arm is a leaf, with a pumpkin-orange leaf nested underneath.
  */
 export function BrandMark({
   className,
@@ -35,7 +35,7 @@ export function BrandMark({
       {/* Seedling leaf */}
       <path
         d="M14.2 34.1 C18 29.6 23 26.3 28.4 25.2 C34.6 23.9 41 26 45.6 30.2 C50.2 34.4 54.2 40.6 56.2 45.4 C56.8 47 57.2 49 57.4 50.9 C52.8 48.9 47.6 46.2 42.6 44.2 C37.6 42.2 33 39.2 30.6 35.4 C28.8 32.4 26.4 32.8 23.6 34 C20.6 35.3 17.2 34.9 14.2 34.1 Z"
-        className={inverted ? "fill-[#d9936f]" : "fill-brand-terracotta"}
+        className="fill-accent"
       />
     </svg>
   );
@@ -61,7 +61,7 @@ export function Logo({
           )}
         >
           Kamer
-          <span className={inverted ? "text-[#d9936f]" : "text-brand-terracotta"}>Biz</span>
+          <span className="text-accent-ink">Biz</span>
         </span>
         {!compact && (
           <span

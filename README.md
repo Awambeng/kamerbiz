@@ -43,6 +43,14 @@ The local Keycloak realm enables self registration and password recovery for dev
 
 The local Keycloak container uses development mode and an embedded database. Production requires a hardened Keycloak deployment with PostgreSQL persistence, TLS, SMTP, managed secrets, backups, monitoring, and recovery testing.
 
+### Try the demo storefront
+
+With the local stack running and the API migrations applied, run `bash infra/demo/seed.sh` from the repository root. It adds Maison Ndé Demo to the local database, uploads four product photos to MinIO, and assigns ownership to the existing local Keycloak `test-user`. Running the seed again preserves orders and stock levels.
+
+Open [Maison Ndé Demo](http://localhost:5173/store/maison-nde-demo). Use a fictional Mobile Money transaction reference such as `DEMO-12345`, or attach one of the images from `infra/demo/images` to test receipt upload. The sample payment numbers are dummy values. Sign in on the workspace home page with the development account in [the local realm](infra/keycloak/kamerbiz-realm.json) and open **Payments** to review the submission. A verified payment moves the reserved order into **Preparing** automatically.
+
+The Ankara Midi Dress starts with one unit. Open it in two separate browsers, start checkout in both, and continue to payment. One shopper gets the reservation. The other sees the catalogue refresh before any payment details are shown. Reload the winning shopper's tab and use the link to resume or track the order. Cancel the unpaid checkout to make the dress available again. Unpaid reservations expire after 15 minutes. After a real transfer, the tracking link and order reference let the shopper contact the store if payment was sent after the reservation closed.
+
 ## Engineering workflow
 
 Every change starts with a GitHub Issue. Work moves through **Backlog → Ready → In Progress → Review → Done**. Implement on an issue branch and merge through a reviewed PR. An issue is Done only after merge and acceptance criteria are met. See [development workflow](docs/05-delivery/development-workflow.md).

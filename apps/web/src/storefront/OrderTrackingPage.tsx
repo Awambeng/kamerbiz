@@ -15,6 +15,7 @@ type Tracking = {
   status: string;
   fulfilmentStatus: string;
   paymentStatus: string;
+  reservationExpiresAt?: string | null;
 };
 type PaymentStatus = {
   status: string;
@@ -34,9 +35,10 @@ const words = {
     verified: "Payment verified",
     rejected: "Payment rejected",
     reason: "Reason",
-    instructions: "Send this amount to the store on Mobile Money, then upload the receipt.",
+    instructions:
+      "Send this amount to the store on Mobile Money, then submit a transaction reference or receipt.",
     amount: "Amount to pay",
-    reference: "Transaction ID (optional)",
+    reference: "Mobile Money transaction reference",
     evidence: "Payment receipt",
     submit: "Send proof of payment",
     sending: "Submitting...",
@@ -53,6 +55,11 @@ const words = {
     help: "This page updates as the store processes your order.",
     invalid: "This tracking link is invalid or unavailable.",
     themeToggle: "Switch between light and dark mode",
+    expired:
+      "The stock reservation expired. If you sent money, contact the store with this order reference.",
+    cancel: "Cancel unpaid checkout",
+    cancelFailed: "Could not cancel checkout. Check the order status and try again.",
+    cancelHelp: "If you already sent money, contact the store before cancelling.",
   },
   fr: {
     order: "Commande",
@@ -63,9 +70,10 @@ const words = {
     verified: "Paiement vérifié",
     rejected: "Paiement refusé",
     reason: "Motif",
-    instructions: "Envoyez ce montant à la boutique par Mobile Money, puis téléversez le reçu.",
+    instructions:
+      "Envoyez ce montant à la boutique par Mobile Money, puis saisissez la référence de transaction ou joignez le reçu.",
     amount: "Montant à payer",
-    reference: "Identifiant de transaction (facultatif)",
+    reference: "Référence de transaction Mobile Money",
     evidence: "Reçu de paiement",
     submit: "Envoyer la preuve de paiement",
     sending: "Envoi...",
@@ -83,6 +91,11 @@ const words = {
     help: "Cette page se met à jour au fil du traitement de votre commande.",
     invalid: "Lien de suivi invalide ou expiré.",
     themeToggle: "Passer en mode clair ou sombre",
+    expired:
+      "La réservation a expiré. Si vous avez payé, contactez la boutique avec la référence de commande.",
+    cancel: "Annuler la commande non payée",
+    cancelFailed: "Impossible d’annuler. Vérifiez l’état de la commande, puis réessayez.",
+    cancelHelp: "Si vous avez déjà payé, contactez la boutique avant d’annuler.",
   },
 } as const;
 const money = (amount: number) =>
@@ -110,17 +123,26 @@ export default function OrderTrackingPage() {
     setPayment((await statusResponse.json()) as PaymentStatus);
     const available = (await methodsResponse.json()) as Method[];
     setMethods(available);
-    setMethodId((current) => current || available[0]?.id || "");
+    setMethodId((current) =>
+      available.some((method) => method.id === current) ? current : available[0]?.id || "",
+    );
+  }
+
+  async function refreshOrder() {
+    const response = await fetch(`/api/v1/public/orders/track/${encodeURIComponent(token)}`, {
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error();
+    setData((await response.json()) as Tracking);
   }
 
   useEffect(() => {
-    Promise.all([
-      fetch(`/api/v1/public/orders/track/${encodeURIComponent(token)}`).then(async (response) => {
-        if (!response.ok) throw new Error();
-        setData((await response.json()) as Tracking);
-      }),
-      refreshPayment(),
-    ]).catch(() => setFailed(true));
+    const refresh = () => Promise.all([refreshOrder(), refreshPayment()]);
+    void refresh().catch(() => setFailed(true));
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh().catch(() => {});
+    }, 10000);
+    return () => window.clearInterval(interval);
   }, [token]);
 
   const fr = language === "fr";
@@ -131,13 +153,13 @@ export default function OrderTrackingPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!methodId || !evidence) return;
+    if (!methodId || (!evidence && !reference.trim()) || busy) return;
     setBusy(true);
     setError("");
     const body = new FormData();
     body.set("paymentMethodId", methodId);
     body.set("transactionReference", reference);
-    body.set("evidence", evidence);
+    if (evidence) body.set("evidence", evidence);
     try {
       const response = await fetch(
         `/api/v1/public/orders/track/${encodeURIComponent(token)}/payments`,
@@ -146,9 +168,27 @@ export default function OrderTrackingPage() {
       if (!response.ok) throw new Error();
       setReference("");
       setEvidence(null);
-      await refreshPayment();
+      await Promise.all([refreshOrder(), refreshPayment()]);
     } catch {
       setError(t.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancel() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/v1/public/orders/track/${encodeURIComponent(token)}/cancel`,
+        { method: "POST" },
+      );
+      if (!response.ok) throw new Error();
+      await Promise.all([refreshOrder(), refreshPayment()]);
+    } catch {
+      setError(t.cancelFailed);
     } finally {
       setBusy(false);
     }
@@ -266,11 +306,16 @@ export default function OrderTrackingPage() {
                     {t.reason}: {payment.rejectionReason}
                   </p>
                 )}
+                {data.status === "EXPIRED" && (
+                  <p role="status" className="mt-4 text-sm text-muted-foreground">
+                    {t.expired}
+                  </p>
+                )}
                 <p className="mt-4 text-xs text-muted-foreground">{t.help}</p>
               </CardContent>
             </Card>
 
-            {payment.status !== "VERIFIED" && data.status === "NEW" && (
+            {["UNPAID", "REJECTED"].includes(payment.status) && data.status === "NEW" && (
               <Card className="overflow-hidden">
                 <div className="on-forest relative overflow-hidden bg-[linear-gradient(140deg,#2a5b45_0%,#24523d_55%,#1a3f30_100%)] px-5 py-5 text-primary-foreground sm:px-6">
                   <div className="flex items-start justify-between gap-3">
@@ -360,7 +405,6 @@ export default function OrderTrackingPage() {
                           </span>
                           <span className="text-[10px] text-muted-foreground">{t.upload}</span>
                           <input
-                            required
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
                             className="sr-only"
@@ -377,7 +421,7 @@ export default function OrderTrackingPage() {
                       )}
                       <Button
                         className="w-full rounded-full"
-                        disabled={busy || !evidence || !methodId}
+                        disabled={busy || (!evidence && !reference.trim()) || !methodId}
                       >
                         {busy ? t.sending : t.submit}
                         <Check className="size-4" aria-hidden="true" />
@@ -385,10 +429,23 @@ export default function OrderTrackingPage() {
                     </form>
                   )}
 
-                  {payment.status === "SUBMITTED" && (
-                    <p className="rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-xs font-medium text-warning">
-                      {t.submitted}
-                    </p>
+                  {payment.status === "UNPAID" && data.reservationExpiresAt && (
+                    <div>
+                      <p className="mb-2 text-xs text-muted-foreground">{t.cancelHelp}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void cancel()}
+                      >
+                        {t.cancel}
+                      </Button>
+                      {error && !methods.length && (
+                        <p role="alert" className="mt-2 text-xs text-destructive">
+                          {error}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </CardContent>
               </Card>
