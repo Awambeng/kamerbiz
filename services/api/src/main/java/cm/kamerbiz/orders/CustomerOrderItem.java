@@ -12,6 +12,9 @@ import java.util.UUID;
 public class CustomerOrderItem {
   @Id private UUID id;
 
+  @Column(name = "business_id", nullable = false)
+  private UUID businessId;
+
   @Column(name = "order_id", nullable = false)
   private UUID orderId;
 
@@ -33,14 +36,19 @@ public class CustomerOrderItem {
   protected CustomerOrderItem() {}
 
   public CustomerOrderItem(
-      UUID orderId, UUID productId, String name, BigDecimal price, int quantity) {
+      UUID businessId, UUID orderId, UUID productId, String name, BigDecimal price, int quantity) {
     this.id = UUID.randomUUID();
+    this.businessId = businessId;
     this.orderId = orderId;
     this.productId = productId;
     this.productName = name;
     this.unitPrice = price;
     this.quantity = quantity;
     this.lineTotal = price.multiply(BigDecimal.valueOf(quantity));
+  }
+
+  public UUID getId() {
+    return id;
   }
 
   public UUID getOrderId() {

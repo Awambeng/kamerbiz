@@ -1,0 +1,471 @@
+package cm.kamerbiz.agents;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import cm.kamerbiz.business.BusinessService;
+import cm.kamerbiz.catalog.Product;
+import cm.kamerbiz.catalog.ProductRepository;
+import cm.kamerbiz.orders.OrderRefundService;
+import cm.kamerbiz.orders.OrderService;
+import cm.kamerbiz.orders.PaymentService;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.test.context.transaction.TestTransaction;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class AgentNetworkIntegrationTest {
+  @Autowired MockMvc http;
+  @Autowired AgentNetworkService network;
+  @Autowired CommissionService ledger;
+  @Autowired BusinessService businesses;
+  @Autowired ProductRepository products;
+  @Autowired PaymentService payments;
+  @Autowired OrderService orders;
+  @Autowired OrderRefundService refunds;
+  @Autowired JdbcTemplate jdbc;
+  final Jwt vendor = identity(), agent = identity(), rival = identity();
+  BusinessService.BusinessResponse shop;
+  Product product;
+  UUID method;
+
+  static Jwt identity() {
+    return Jwt.withTokenValue("synthetic")
+        .header("alg", "none")
+        .issuer("http://localhost/test")
+        .subject(UUID.randomUUID().toString())
+        .build();
+  }
+
+  @BeforeEach
+  void setUp() {
+    shop =
+        businesses.create(
+            vendor, new BusinessService.CreateBusinessRequest("Shop " + UUID.randomUUID()));
+    product =
+        products.saveAndFlush(
+            new Product(shop.id(), "K", "Basket", null, "Goods", new BigDecimal("250"), 20, null));
+    method = payments.saveMethod(vendor, shop.id(), "MTN_MOMO", "Demo", "000000000", true).id();
+    network.enroll(agent, new AgentNetworkService.ProfileUpdate("600000001"));
+    network.enroll(rival, new AgentNetworkService.ProfileUpdate("600000002"));
+    configure("PERCENT", "12.50");
+  }
+
+  void configure(String kind, String value) {
+    network.configure(
+        vendor,
+        shop.id(),
+        product.getId(),
+        new AgentNetworkService.Terms(true, kind, new BigDecimal(value), "Pilot terms"));
+  }
+
+  String link(Jwt who) {
+    String url = network.link(who, product.getId()).url();
+    return url.substring(url.lastIndexOf('/') + 1);
+  }
+
+  OrderService.OrderCreated buy(String browser, String phone, int quantity) {
+    return orders.create(
+        shop.slug(),
+        new OrderService.CreateOrderRequest(
+            "Synthetic",
+            phone,
+            "PICKUP",
+            null,
+            null,
+            List.of(new OrderService.OrderLine(product.getId(), quantity)),
+            null,
+            method,
+            null),
+        browser);
+  }
+
+  CommissionService.PayoutRequest payout(CommissionService.Commission c, String value) {
+    return new CommissionService.PayoutRequest(
+        c.agentId(),
+        List.of(c.id()),
+        new BigDecimal(value),
+        "MTN_MOMO",
+        UUID.randomUUID().toString(),
+        LocalDate.now().minusDays(1),
+        UUID.randomUUID());
+  }
+
+  @Test
+  void latestEligibleClickPersistsAcrossDirectAndRepeatCheckoutsButExpiresPerProduct() {
+    var first = network.visit(link(rival), null);
+    assertThat(first.storeSlug()).isEqualTo(shop.slug());
+    String token = link(agent);
+    var current = network.visit(token, first.browserToken());
+    assertThat(current.browserToken()).isEqualTo(first.browserToken());
+    assertThat(network.offers(agent, "Basket", "Goods", 0))
+        .extracting(AgentNetworkService.Offer::productId)
+        .contains(product.getId());
+    assertThat(network.offers(agent, "not-found", "Goods", 0)).isEmpty();
+    configure("FIXED", "100");
+    network.configure(
+        vendor,
+        shop.id(),
+        product.getId(),
+        new AgentNetworkService.Terms(false, "FIXED", BigDecimal.ZERO, null));
+    assertThatThrownBy(() -> network.visit(token, current.browserToken()))
+        .isInstanceOf(ResponseStatusException.class);
+    orders.store(shop.slug());
+    var firstOrder = buy(current.browserToken(), "600000003", 2);
+    buy(current.browserToken(), "600000003", 1);
+    buy(null, "600000003", 1);
+    buy(current.browserToken(), "+237 600 000 001", 1);
+    assertThat(ledger.agentCommissions(rival, 0)).isEmpty();
+    assertThat(ledger.agentCommissions(agent, 0))
+        .hasSize(2)
+        .allMatch(c -> "PERCENT".equals(c.kind()));
+    assertThat(ledger.metrics(agent).pending()).isEqualByComparingTo("94");
+    assertThat(ledger.agentPerformance(agent, 0))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.attributedOrders()).isEqualTo(2);
+          assertThat(row.clicks()).isOne();
+          assertThat(row.measuredClicks()).isOne();
+          assertThat(row.convertedClicks()).isZero();
+          assertThat(row.pending()).isEqualByComparingTo("94");
+        });
+    orders.cancelReservation(firstOrder.trackingUrl().substring(7));
+    assertThat(ledger.metrics(agent).pending()).isEqualByComparingTo("31");
+    jdbc.update(
+        "UPDATE referral_attribution SET expires_at=now()-interval '1 day' WHERE product_id=?",
+        product.getId());
+    buy(current.browserToken(), "600000003", 1);
+    assertThat(ledger.metrics(agent).attributedOrders()).isEqualTo(2);
+    network.purgeExpiredAttributions();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM referral_attribution WHERE product_id=?",
+                Integer.class,
+                product.getId()))
+        .isZero();
+  }
+
+  @Test
+  void onlyCompletedVerifiedOrdersCanSettleAndRefundsPreserveOriginalAndExternalPayment() {
+    configure("FIXED", "70");
+    var created = buy(network.visit(link(agent), null).browserToken(), "600000003", 3);
+    var pending = ledger.agentCommissions(agent, 0).getFirst();
+    assertThat(pending.amount()).isEqualByComparingTo("210");
+    assertThatThrownBy(() -> ledger.recordPayout(vendor, shop.id(), payout(pending, "210")))
+        .isInstanceOf(ResponseStatusException.class);
+    String token = created.trackingUrl().substring(7);
+    var evidence = payments.submit(token, method, "SYNTHETIC", null);
+    payments.review(vendor, shop.id(), evidence.id(), "VERIFIED", null);
+    assertThat(ledger.metrics(agent).payable()).isZero();
+    var order = orders.list(vendor, shop.id()).getFirst();
+    var line = order.items().getFirst();
+    orders.fulfil(vendor, shop.id(), order.id(), "READY_FOR_PICKUP");
+    orders.fulfil(vendor, shop.id(), order.id(), "COMPLETED");
+    assertThat(ledger.metrics(agent).payable()).isEqualByComparingTo("210");
+    // One of three units was returned. The direct refund of 150 is smaller than the unit price.
+    var partial =
+        new OrderRefundService.RefundRequest(
+            UUID.randomUUID(), line.id(), new BigDecimal("150"), 1, "R1", "One returned unit");
+    refunds.record(vendor, shop.id(), order.id(), partial);
+    refunds.record(vendor, shop.id(), order.id(), partial);
+    var payable = ledger.agentCommissions(agent, 0).getFirst();
+    assertThat(payable.amount()).isEqualByComparingTo("140");
+    assertThatThrownBy(() -> ledger.recordPayout(vendor, shop.id(), payout(payable, "141")))
+        .isInstanceOf(ResponseStatusException.class);
+    var req = payout(payable, "140");
+    var paid = ledger.recordPayout(vendor, shop.id(), req);
+    assertThat(ledger.recordPayout(vendor, shop.id(), req).id()).isEqualTo(paid.id());
+    assertThat(ledger.agentPayouts(agent, 0))
+        .singleElement()
+        .satisfies(p -> assertThat(p.commissionIds()).containsExactly(payable.id()));
+    assertThat(ledger.agentPayouts(rival, 0)).isEmpty();
+    assertThat(ledger.vendorCommissions(vendor, shop.id(), 0).getFirst().status())
+        .isEqualTo("PAID");
+    assertThatThrownBy(() -> ledger.recordPayout(vendor, shop.id(), payout(payable, "140")))
+        .isInstanceOf(ResponseStatusException.class);
+    refunds.record(
+        vendor,
+        shop.id(),
+        order.id(),
+        new OrderRefundService.RefundRequest(
+            UUID.randomUUID(),
+            line.id(),
+            new BigDecimal("200"),
+            0,
+            "R2",
+            "Additional merchandise refund"));
+    var adjusted = ledger.agentCommissions(agent, 0).getFirst();
+    assertThat(adjusted.amount()).isEqualByComparingTo("112");
+    assertThat(adjusted.status()).isEqualTo("DISPUTED");
+    assertThat(ledger.agentPayouts(agent, 0).getFirst().amount()).isEqualByComparingTo("140");
+    refunds.record(
+        vendor,
+        shop.id(),
+        order.id(),
+        new OrderRefundService.RefundRequest(
+            UUID.randomUUID(), line.id(), new BigDecimal("400"), 2, "R3", "Remaining refund"));
+    var reversed = ledger.agentCommissions(agent, 0).getFirst();
+    assertThat(reversed.status()).isEqualTo("REVERSED");
+    assertThat(reversed.amount()).isZero();
+    assertThat(reversed.originalAmount()).isEqualByComparingTo("210");
+    assertThat(ledger.metrics(agent).paid()).isEqualByComparingTo("140");
+    assertThat(ledger.vendorPerformance(vendor, shop.id(), 0))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.completedOrders()).isOne();
+          assertThat(row.convertedClicks()).isOne();
+          assertThat(row.verifiedMerchandise()).isZero();
+          assertThat(row.paid()).isEqualByComparingTo("140");
+          assertThat(row.payable()).isZero();
+        });
+    assertThat(ledger.agentHistory(agent, reversed.id(), 0))
+        .extracting(CommissionService.Event::status)
+        .containsExactly("REVERSED", "DISPUTED", "PAID", "PAYABLE", "PAYABLE", "PENDING");
+    assertThat(ledger.vendorHistory(vendor, shop.id(), reversed.id(), 0)).hasSize(6);
+  }
+
+  @Test
+  void concurrentPayoutRequestsReturnOneReceiptWithOneSettlement() throws Exception {
+    var purchase = buy(network.visit(link(agent), null).browserToken(), "600000003", 1);
+    var evidence = payments.submit(purchase.trackingUrl().substring(7), method, "SYNTHETIC", null);
+    payments.review(vendor, shop.id(), evidence.id(), "VERIFIED", null);
+    var order = orders.list(vendor, shop.id()).getFirst();
+    orders.fulfil(vendor, shop.id(), order.id(), "READY_FOR_PICKUP");
+    orders.fulfil(vendor, shop.id(), order.id(), "COMPLETED");
+    var commission = ledger.agentCommissions(agent, 0).getFirst();
+    var receipt = payout(commission, "31");
+    List<UUID> actors =
+        List.of(network.userId(vendor), network.userId(agent), network.userId(rival));
+    TestTransaction.flagForCommit();
+    TestTransaction.end();
+    try (var workers = Executors.newFixedThreadPool(2)) {
+      CyclicBarrier start = new CyclicBarrier(2);
+      Callable<UUID> record =
+          () -> {
+            start.await(15, TimeUnit.SECONDS);
+            return ledger.recordPayout(vendor, shop.id(), receipt).id();
+          };
+      var first = workers.submit(record);
+      var second = workers.submit(record);
+      assertThat(first.get(30, TimeUnit.SECONDS)).isEqualTo(second.get(30, TimeUnit.SECONDS));
+      assertThat(ledger.agentPayouts(agent, 0)).hasSize(1);
+      assertThat(ledger.agentHistory(agent, commission.id(), 0))
+          .extracting(CommissionService.Event::status)
+          .containsExactly("PAID", "PAYABLE", "PENDING");
+    } finally {
+      // Remove only records generated by this committed concurrency fixture.
+      TestTransaction.start();
+      jdbc.update("delete from payout_item where business_id=?", shop.id());
+      jdbc.update("delete from agent_payout where business_id=?", shop.id());
+      jdbc.update("delete from commission_event where commission_id=?", commission.id());
+      jdbc.update("delete from agent_commission where id=?", commission.id());
+      jdbc.update("delete from referral_attribution where product_id=?", product.getId());
+      jdbc.update("delete from referral_link where product_id=?", product.getId());
+      jdbc.update("delete from product_promotion where product_id=?", product.getId());
+      jdbc.update("delete from payment_review where business_id=?", shop.id());
+      jdbc.update("delete from payment_submission where business_id=?", shop.id());
+      jdbc.update("delete from customer_order where id=?", order.id());
+      jdbc.update("delete from vendor_payment_method where business_id=?", shop.id());
+      jdbc.update("delete from product where id=?", product.getId());
+      jdbc.update("delete from business_membership where business_id=?", shop.id());
+      jdbc.update("delete from business_account where id=?", shop.id());
+      for (UUID actor : actors) {
+        jdbc.update("delete from platform_audit where actor_id=?", actor);
+        jdbc.update("delete from user_platform_role where user_id=?", actor);
+        jdbc.update("delete from agent_profile where user_id=?", actor);
+        jdbc.update("delete from user_account where id=?", actor);
+      }
+      TestTransaction.flagForCommit();
+      TestTransaction.end();
+    }
+  }
+
+  @Test
+  void sameBrowserCanCarryMultipleProductsAndVendorsIndependently() {
+    Jwt otherVendor = identity();
+    var secondShop =
+        businesses.create(
+            otherVendor, new BusinessService.CreateBusinessRequest("Second " + UUID.randomUUID()));
+    var other =
+        products.saveAndFlush(
+            new Product(
+                secondShop.id(), "Q", "Bottle", null, "Goods", new BigDecimal("500"), 2, null));
+    var secondItem =
+        products.saveAndFlush(
+            new Product(shop.id(), "X", "Tray", null, "Goods", new BigDecimal("100"), 2, null));
+    var terms = new AgentNetworkService.Terms(true, "FIXED", BigDecimal.TEN, "Synthetic");
+    network.configure(otherVendor, secondShop.id(), other.getId(), terms);
+    network.configure(vendor, shop.id(), secondItem.getId(), terms);
+    var browser = network.visit(link(agent), null).browserToken();
+    var otherLink = network.link(rival, other.getId()).url();
+    var itemLink = network.link(rival, secondItem.getId()).url();
+    assertThat(
+            network
+                .visit(otherLink.substring(otherLink.lastIndexOf('/') + 1), browser)
+                .browserToken())
+        .isEqualTo(browser);
+    network.visit(itemLink.substring(itemLink.lastIndexOf('/') + 1), browser);
+    orders.create(
+        shop.slug(),
+        new OrderService.CreateOrderRequest(
+            "Buyer",
+            "600000003",
+            "PICKUP",
+            null,
+            null,
+            List.of(
+                new OrderService.OrderLine(product.getId(), 1),
+                new OrderService.OrderLine(secondItem.getId(), 1)),
+            null,
+            method,
+            null),
+        browser);
+    UUID otherMethod =
+        payments
+            .saveMethod(otherVendor, secondShop.id(), "MTN_MOMO", "Other", "000000001", true)
+            .id();
+    orders.create(
+        secondShop.slug(),
+        new OrderService.CreateOrderRequest(
+            "Buyer",
+            "600000003",
+            "PICKUP",
+            null,
+            null,
+            List.of(new OrderService.OrderLine(other.getId(), 1)),
+            null,
+            otherMethod,
+            null),
+        browser);
+    assertThat(ledger.agentCommissions(agent, 0)).hasSize(1);
+    assertThat(ledger.agentCommissions(rival, 0)).hasSize(2);
+    assertThat(ledger.vendorCommissions(otherVendor, secondShop.id(), 0)).hasSize(1);
+    var foreignCommission = ledger.vendorCommissions(vendor, shop.id(), 0).getFirst();
+    assertThatThrownBy(
+            () -> ledger.vendorHistory(otherVendor, secondShop.id(), foreignCommission.id(), 0))
+        .isInstanceOf(ResponseStatusException.class);
+  }
+
+  @Test
+  void publicLinkSetsProtectedCookieAndProfileValidationRunsOnAuthenticatedRequests()
+      throws Exception {
+    String target = link(agent);
+    http.perform(get("/api/v1/public/referrals/" + target))
+        .andExpect(status().isSeeOther())
+        .andExpect(header().string("Location", "/store/" + shop.slug() + "/p/" + product.getId()))
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(cookie().httpOnly("kb_ref", true))
+        .andExpect(cookie().secure("kb_ref", true))
+        .andExpect(cookie().path("kb_ref", "/api/v1/public"))
+        .andExpect(cookie().maxAge("kb_ref", 2592000));
+    http.perform(get("/api/v1/agent/profile")).andExpect(status().isUnauthorized());
+    http.perform(
+            put("/api/v1/agent/profile")
+                .with(jwt().jwt(agent))
+                .contentType("application/json")
+                .content("{\"payoutPhone\":\"wrong\"}"))
+        .andExpect(status().isBadRequest());
+    http.perform(get("/api/v1/businesses/" + shop.id() + "/commissions").with(jwt().jwt(agent)))
+        .andExpect(status().isForbidden());
+    http.perform(get("/api/v1/agent/profile").with(jwt().jwt(agent)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.payoutPhone").value("+237600000001"));
+  }
+
+  @Test
+  void loginIdentityAndSuspendedAgentAreExcludedFromNewAttribution() {
+    String referral = link(agent);
+    var browser = network.visit(referral, null).browserToken();
+    var security = SecurityContextHolder.getContext();
+    try {
+      security.setAuthentication(new JwtAuthenticationToken(agent));
+      buy(browser, "600000099", 1);
+    } finally {
+      security.setAuthentication(null);
+    }
+    assertThat(ledger.agentCommissions(agent, 0)).isEmpty();
+    UUID id = network.userId(agent);
+    jdbc.update("UPDATE user_account SET status='SUSPENDED' WHERE id=?", id);
+    assertThatThrownBy(() -> network.visit(referral, browser))
+        .isInstanceOf(ResponseStatusException.class);
+    buy(browser, "600000099", 1);
+    assertThat(ledger.vendorCommissions(vendor, shop.id(), 0)).isEmpty();
+  }
+
+  @Test
+  void excessTermsForeignMerchantMembershipAndDisputeGuards() {
+    assertThatThrownBy(() -> configure("PERCENT", "101"))
+        .isInstanceOf(ResponseStatusException.class);
+    assertThatThrownBy(() -> configure("FIXED", "251")).isInstanceOf(ResponseStatusException.class);
+    assertThatThrownBy(() ->
+            network.configure(
+                rival,
+                shop.id(),
+                product.getId(),
+                new AgentNetworkService.Terms(true, "FIXED", BigDecimal.ONE, "")))
+        .isInstanceOf(AccessDeniedException.class);
+    network.enroll(vendor, new AgentNetworkService.ProfileUpdate("600000004"));
+    assertThatThrownBy(() -> link(vendor)).isInstanceOf(ResponseStatusException.class);
+    var visit = network.visit(link(agent), "a".repeat(43));
+    assertThat(visit.browserToken()).isNotEqualTo("a".repeat(43));
+    buy(visit.browserToken(), "600000003", 1);
+    var commission = ledger.agentCommissions(agent, 0).getFirst();
+    assertThatThrownBy(() -> ledger.dispute(rival, commission.id(), "Incorrect"))
+        .isInstanceOf(ResponseStatusException.class);
+    ledger.dispute(agent, commission.id(), "Please check");
+    assertThatThrownBy(() -> ledger.resolve(vendor, commission.id(), "Reviewed"))
+        .isInstanceOf(AccessDeniedException.class);
+    assertThat(ledger.agentCommissions(agent, 0).getFirst().status()).isEqualTo("DISPUTED");
+    jdbc.update(
+        "INSERT INTO user_platform_role(id,user_id,role) VALUES(gen_random_uuid(),?,'PLATFORM_ADMIN')",
+        network.userId(vendor));
+    assertThat(ledger.adminHistory(vendor, commission.id(), 0).getFirst().reason())
+        .isEqualTo("Please check");
+    ledger.resolve(vendor, commission.id(), "Verified outstanding order");
+    assertThat(ledger.agentCommissions(agent, 0).getFirst().status()).isEqualTo("PENDING");
+    ledger.vendorDispute(vendor, shop.id(), commission.id(), "Reconcile transfer");
+    assertThat(ledger.agentHistory(agent, commission.id(), 0).getFirst().reason())
+        .isEqualTo("Reconcile transfer");
+    network.enroll(agent, new AgentNetworkService.ProfileUpdate("600000009"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT new_value FROM platform_audit WHERE target_id=? AND action='AGENT_PAYOUT_CONTACT'",
+                String.class,
+                network.userId(agent)))
+        .isEqualTo("UPDATED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM platform_audit WHERE target_id=? AND action='PRODUCT_PROMOTION'",
+                Integer.class,
+                product.getId()))
+        .isOne();
+  }
+}

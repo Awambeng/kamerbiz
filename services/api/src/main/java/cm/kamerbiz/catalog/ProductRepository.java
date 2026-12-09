@@ -13,6 +13,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
   List<Product> findAllByBusinessIdAndArchivedOrderByUpdatedAtDesc(
       UUID businessId, boolean archived);
 
+  @Query(
+      "select p from Product p where p.businessId = :businessId and p.archived = false and p.moderated = false and p.stockQuantity > :stockQuantity order by p.updatedAt desc")
   List<Product> findAllByBusinessIdAndArchivedFalseAndStockQuantityGreaterThanOrderByUpdatedAtDesc(
       UUID businessId, int stockQuantity);
 

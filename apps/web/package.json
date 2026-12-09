@@ -11,7 +11,8 @@
     "typecheck": "tsc -b",
     "format:write": "prettier --write . ../../README.md ../../CONTRIBUTING.md ../../SECURITY.md ../../docs/**/*.md ../../.github/*.md ../../.github/**/*.md ../../.github/**/*.yml ../../docker-compose.yml",
     "format:check": "prettier --check . ../../README.md ../../CONTRIBUTING.md ../../SECURITY.md ../../docs/**/*.md ../../.github/*.md ../../.github/**/*.md ../../.github/**/*.yml ../../docker-compose.yml",
-    "markdown:check": "markdownlint-cli2 --config ../../.markdownlint-cli2.jsonc \"../../**/*.md\""
+    "markdown:check": "markdownlint-cli2 --config ../../.markdownlint-cli2.jsonc \"../../**/*.md\"",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "^5.3.0",
@@ -30,6 +31,8 @@
     "vite": "8.4.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

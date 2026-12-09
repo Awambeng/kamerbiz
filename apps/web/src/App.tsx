@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { lazy, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  Bell,
+  ShieldCheck,
+  Users,
   ArrowUpRight,
   Check,
   LayoutDashboard,
@@ -13,7 +16,8 @@ import {
   Truck,
   Wallet,
 } from "lucide-react";
-import { useAuth } from "./auth/KeycloakProvider";
+import { KeycloakProvider,useAuth } from "./auth/KeycloakProvider";
+import { useLanguage } from "./lib/language";
 import { useApi } from "./auth/api";
 import { Logo } from "./components/brand/logo";
 import { ThemeToggle } from "./components/theme-toggle";
@@ -32,12 +36,21 @@ import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { Textarea } from "./components/ui/textarea";
 import { updateWithViewTransition } from "./lib/view-transition";
-import ProductPage from "./catalog/ProductPage";
+import { useResource } from "./network/data";
+const AgentPage = lazy(() => import("./network/AgentPage"));
+const VendorCommissions = lazy(() => import("./network/VendorCommissions"));
+const Administration = lazy(() =>
+  import("./account/AccountPages").then((m) => ({ default: m.Administration })),
+);
+const Notifications = lazy(() =>
+  import("./account/AccountPages").then((m) => ({ default: m.Notifications })),
+);
+const ProductPage = lazy(() => import("./catalog/ProductPage"));
+import SalesSummary from "./dashboard/SalesSummary";
 import DashboardPage from "./dashboard/DashboardPage";
 import OrdersPage from "./orders/OrdersPage";
-import PaymentsPage from "./orders/PaymentsPage";
-import OrderTrackingPage from "./storefront/OrderTrackingPage";
-import StorefrontPage from "./storefront/StorefrontPage";
+const PaymentsPage = lazy(() => import("./orders/PaymentsPage"));
+
 
 type Business = {
   id: string;
@@ -71,7 +84,16 @@ type Profile = {
   deliveryFee: string;
 };
 
-type Section = "overview" | "profile" | "products" | "orders" | "payments";
+type Section =
+  | "overview"
+  | "profile"
+  | "products"
+  | "orders"
+  | "payments"
+  | "agent"
+  | "commissions"
+  | "admin"
+  | "notifications";
 
 const emptyProfile: Profile = {
   name: "",
@@ -118,6 +140,19 @@ const translations = {
     deliveryFee: "Flat delivery fee (FCFA)",
     save: "Save changes",
     saving: "Saving...",
+    agentTitle: "Earn as a sales agent",
+    agentIntro:
+      "Choose products, share a personal link and earn commission when the vendor completes a qualifying sale.",
+    agentWorkspace: "Sales agent workspace",
+    register: "Create an account",
+    account: "Manage account",
+    deletion: "Request account deletion",
+    confirmDeletion:
+      "Request deletion of this account? Your access will be locked while the request is reviewed.",
+    notifications: "Notifications",
+    admin: "Administration",
+    commissions: "Agent commissions",
+    authError: "Could not connect to sign-in. Reload the page to try again.",
     signIn: "Sign in to KamerBiz",
     signOut: "Sign out",
     loading: "Loading your business space...",
@@ -182,6 +217,19 @@ const translations = {
     deliveryFee: "Frais fixes de livraison (FCFA)",
     save: "Enregistrer",
     saving: "Enregistrement...",
+    agentTitle: "Devenez agent commercial",
+    agentIntro:
+      "Choisissez des produits, partagez un lien personnel et gagnez une commission lorsque le vendeur finalise une vente admissible.",
+    agentWorkspace: "Espace agent commercial",
+    register: "Créer un compte",
+    account: "Gérer le compte",
+    deletion: "Demander la suppression du compte",
+    confirmDeletion:
+      "Demander la suppression de ce compte ? Votre accès sera bloqué pendant le traitement de la demande.",
+    notifications: "Notifications",
+    admin: "Administration",
+    commissions: "Commissions des agents",
+    authError: "Connexion au service d’identité impossible. Actualisez la page pour réessayer.",
     signIn: "Se connecter à KamerBiz",
     signOut: "Se déconnecter",
     loading: "Chargement de votre espace...",
@@ -237,19 +285,13 @@ async function responseData<T>(response: Response, messages: ErrorMessages): Pro
 }
 
 export default function App() {
-  if (window.location.pathname.startsWith("/store/")) {
-    return <StorefrontPage />;
-  }
-  if (window.location.pathname.startsWith("/track/")) {
-    return <OrderTrackingPage />;
-  }
-  return <BusinessWorkspace />;
+ return <KeycloakProvider><BusinessWorkspace/></KeycloakProvider>;
 }
 
 function BusinessWorkspace() {
   const auth = useAuth();
   const apiFetch = useApi();
-  const [language, setLanguage] = useState<Language>("en");
+  const [language, setLanguage] = useLanguage();
   const changeLanguage = useCallback((next: Language) => {
     updateWithViewTransition(() => setLanguage(next));
   }, []);
@@ -262,7 +304,12 @@ function BusinessWorkspace() {
   const [loadingBusinesses, setLoadingBusinesses] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [activeSection, setActiveSection] = useState<Section>("overview");
+  const [activeSection, setActiveSection] = useState<Section>(
+    window.location.pathname === "/agent" ? "agent" : "overview",
+  );
+  const account = useResource<{ platformAdmin: boolean }>(auth.authenticated ? "/account" : null);
+  const globalSection =
+    activeSection === "agent" || activeSection === "admin" || activeSection === "notifications";
   const [createOpen, setCreateOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -374,7 +421,15 @@ function BusinessWorkspace() {
     { id: "products", label: t.products, icon: Package },
     { id: "orders", label: t.orders, icon: Truck },
     { id: "payments", label: t.payments, icon: Wallet },
+    ...(selected && selected.role !== "STAFF"
+      ? [{ id: "commissions" as const, label: t.commissions, icon: Wallet }]
+      : []),
     { id: "profile", label: t.profile, icon: Settings2 },
+    { id: "agent", label: t.agentWorkspace, icon: Users },
+    { id: "notifications", label: t.notifications, icon: Bell },
+    ...(account?.value?.platformAdmin
+      ? [{ id: "admin" as const, label: t.admin, icon: ShieldCheck }]
+      : []),
   ];
 
   const roleLabel = selected ? t[selected.role.toLowerCase() as "owner" | "manager" | "staff"] : "";
@@ -513,7 +568,7 @@ function BusinessWorkspace() {
               <button
                 key={item.id}
                 type="button"
-                disabled={!selected}
+                disabled={!selected && !["agent", "notifications", "admin"].includes(item.id)}
                 onClick={() => navigate(item.id)}
                 aria-current={active ? "page" : undefined}
                 className={`group relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors disabled:opacity-40 ${
@@ -552,6 +607,33 @@ function BusinessWorkspace() {
             )}
           </span>
         </div>
+        <button
+          type="button"
+          disabled={busy}
+          className="block rounded px-2 text-left text-xs underline"
+          onClick={async () => {
+            if (!window.confirm(t.confirmDeletion)) return;
+            setBusy(true);
+            try {
+              const response = await apiFetch("/api/v1/account/deletion-request", {
+                method: "POST",
+              });
+              if (!response.ok) throw new Error();
+              auth.signOut();
+            } catch {
+              setError(t.error);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {t.deletion}
+        </button>
+        {auth.accountUrl && (
+          <a className="block rounded px-2 text-xs underline" href={auth.accountUrl}>
+            {t.account}
+          </a>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -634,10 +716,16 @@ function BusinessWorkspace() {
               {t.eyebrow}
             </p>
             <h1 className="display-title mt-5 text-balance text-[2.75rem] leading-[0.98] text-brand-forest sm:text-6xl lg:text-[4.25rem]">
-              {t.titleLead} <span className="italic text-accent-ink">{t.titleAccent}</span>
+              {window.location.pathname === "/agent" ? (
+                t.agentTitle
+              ) : (
+                <>
+                  {t.titleLead} <span className="italic text-accent-ink">{t.titleAccent}</span>
+                </>
+              )}
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.65] text-foreground/75">
-              {t.intro}
+              {window.location.pathname === "/agent" ? t.agentIntro : t.intro}
             </p>
             <ul className="mt-7 space-y-3">
               {t.welcomePoints.map((point) => (
@@ -653,121 +741,40 @@ function BusinessWorkspace() {
               ))}
             </ul>
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Button size="lg" variant="accent" onClick={auth.signIn}>
+              <Button size="lg" variant="accent" onClick={() => auth.signIn(language)}>
                 {t.signIn}
                 <ArrowUpRight className="size-4" aria-hidden="true" />
               </Button>
+              <Button size="lg" variant="outline" onClick={() => auth.register(language)}>
+                {t.register}
+              </Button>
             </div>
+            {auth.error && (
+              <p role="alert" className="mt-3 text-destructive">
+                {t.authError}
+              </p>
+            )}
             <p className="mt-5 text-[12.5px] text-foreground/65">{t.welcomeTrust}</p>
           </section>
 
-          <section className="scene-3d relative min-w-0 animate-rise" aria-hidden="true">
-            <div className="absolute -inset-8 rounded-[3rem] bg-[radial-gradient(60%_60%_at_25%_15%,rgb(107_143_122/0.24),transparent_70%)] blur-2xl dark:opacity-50" />
-            <div className="animate-tilt relative">
-              <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-[linear-gradient(165deg,#fffdf9_0%,#faf6ec_52%,#f3ede0_100%)] p-5 shadow-float ring-1 ring-primary/[0.04] dark:border-white/10 dark:bg-[linear-gradient(165deg,#16281f_0%,#122019_52%,#101b16_100%)]">
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-sage" />
-                <div className="flex items-center justify-between border-b border-border/60 pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <span className="grid size-9 place-items-center rounded-xl bg-[linear-gradient(180deg,#2a5b45,#1e4534)] text-xs font-bold text-primary-foreground on-forest shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_4px_12px_-8px_rgb(23_61_50/0.8)]">
-                      G
-                    </span>
-                    <div>
-                      <p className="text-xs font-semibold tracking-[-0.01em]">Grace Fashion</p>
-                      <p className="text-[10px] text-muted-foreground">kamerbiz.cm/grace-fashion</p>
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success/[0.08] px-2.5 py-1 text-[10px] font-semibold text-success shadow-[inset_0_1px_0_rgb(255_255_255/0.5)] dark:shadow-none">
-                    <span className="relative flex size-1.5">
-                      <span className="absolute inline-flex size-full animate-pulse-soft rounded-full bg-success/60" />
-                      <span className="relative inline-flex size-1.5 rounded-full bg-success" />
-                    </span>
-                    Live
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-3 py-4">
-                  {[
-                    {
-                      label: "New orders",
-                      value: "12",
-                      dot: "bg-primary",
-                      tone: "from-secondary/80",
-                    },
-                    {
-                      label: "To verify",
-                      value: "4",
-                      dot: "bg-accent",
-                      tone: "from-accent/[0.16]",
-                    },
-                    {
-                      label: "30-day sales",
-                      value: "284 500",
-                      dot: "bg-success",
-                      tone: "from-success/[0.12]",
-                    },
-                    {
-                      label: "Pickup orders",
-                      value: "7",
-                      dot: "bg-primary",
-                      tone: "from-secondary/80",
-                    },
-                  ].map((metric) => (
-                    <div
-                      key={metric.label}
-                      className={`rounded-xl border border-border/50 bg-gradient-to-br ${metric.tone} to-card p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] dark:shadow-none`}
-                    >
-                      <p className="flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
-                        <span className={`size-1.5 rounded-full ${metric.dot}`} />
-                        {metric.label}
-                      </p>
-                      <p className="mt-1 text-lg font-bold tracking-tight text-foreground tabular-nums">
-                        {metric.value}
-                        {metric.label === "30-day sales" && (
-                          <span className="ml-1 text-[9px] font-semibold text-muted-foreground">
-                            FCFA
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <div className="rounded-xl border border-border/60 bg-card/70 p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.8)] dark:shadow-none">
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-                      Last 30 days
-                    </p>
-                    <span className="text-[10px] font-semibold text-muted-foreground">May</span>
-                  </div>
-                  <div className="flex h-14 items-end gap-1.5">
-                    {[38, 52, 44, 68, 58, 82, 74, 96, 88, 100, 92, 100].map((height, index) => (
-                      <span
-                        key={index}
-                        className="flex-1 rounded-t-[3px] bg-primary/75"
-                        style={{ height: `${height * 0.55}px` }}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="on-forest mt-4 flex items-center justify-between rounded-xl bg-[linear-gradient(120deg,#24523d,#1e4534_60%,#193b2c)] px-4 py-3 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_24px_-18px_rgb(16_47_40/0.9)] ring-1 ring-white/10">
-                  <div>
-                    <p className="text-[10px] text-primary-foreground/75">Order KB-2401</p>
-                    <p className="text-sm font-semibold">Blue jeans × 2</p>
-                  </div>
-                  <span className="rounded-full bg-[#dcebdd] px-2.5 py-1 text-[10px] font-bold text-[#24523d] shadow-[inset_0_1px_0_rgb(255_255_255/0.5)]">
-                    Verified
-                  </span>
-                </div>
-              </div>
-
-              <div className="absolute -bottom-6 -left-5 hidden items-center gap-2.5 rounded-2xl border border-white/70 bg-card/95 px-3.5 py-2.5 shadow-lifted backdrop-blur dark:border-white/10 sm:flex">
-                <span className="grid size-8 place-items-center rounded-full bg-success/12 text-success ring-1 ring-inset ring-success/15">
-                  <Check className="size-4" aria-hidden="true" />
-                </span>
-                <span>
-                  <span className="block text-[10px] text-muted-foreground">Payment verified</span>
-                  <span className="block text-xs font-bold tabular-nums">18 500 FCFA</span>
-                </span>
-              </div>
-            </div>
+          <section className="on-forest rounded-3xl bg-brand-forest-deep p-8 text-primary-foreground sm:p-12">
+            <ShoppingBag className="mb-6 size-10 text-accent" aria-hidden="true" />
+            <h2 className="display-title text-4xl">{t.agentTitle}</h2>
+            <p className="my-5 max-w-md text-base leading-relaxed">{t.agentIntro}</p>
+            <Button asChild variant="accent">
+              <a
+                href="/agent"
+                onClick={(e) => {
+                  if (window.location.pathname === "/agent") {
+                    e.preventDefault();
+                    auth.signIn(language);
+                  }
+                }}
+              >
+                {t.agentWorkspace}
+                <ArrowUpRight aria-hidden="true" />
+              </a>
+            </Button>
           </section>
         </main>
 
@@ -836,7 +843,7 @@ function BusinessWorkspace() {
               <a href="/" className="font-semibold text-primary hover:underline">
                 KamerBiz
               </a>
-              {selected && (
+              {selected && !globalSection && (
                 <>
                   <span aria-hidden="true">/</span>
                   <span className="truncate font-medium text-foreground/70">{selected.name}</span>
@@ -846,7 +853,7 @@ function BusinessWorkspace() {
                 </>
               )}
             </div>
-            {selected && activeSection !== "profile" && (
+            {selected && !globalSection && activeSection !== "profile" && (
               <Button variant="secondary" size="sm" onClick={() => navigate("profile")}>
                 <Settings2 className="size-3.5" aria-hidden="true" />
                 {t.profile}
@@ -871,7 +878,13 @@ function BusinessWorkspace() {
             </div>
           )}
 
-          {loadingBusinesses ? (
+          {activeSection === "agent" ? (
+            <AgentPage language={language} />
+          ) : activeSection === "notifications" ? (
+            <Notifications language={language} />
+          ) : activeSection === "admin" && account?.value?.platformAdmin ? (
+            <Administration language={language} />
+          ) : loadingBusinesses ? (
             <div className="grid gap-3 sm:grid-cols-3">
               {[0, 1, 2].map((item) => (
                 <div key={item} className="h-32 animate-pulse rounded-2xl bg-secondary/60" />
@@ -895,12 +908,15 @@ function BusinessWorkspace() {
           ) : (
             <>
               {activeSection === "overview" && (
-                <DashboardPage
-                  key={selected.id}
-                  businessId={selected.id}
-                  language={language}
-                  onNavigate={setActiveSection}
-                />
+                <div className="space-y-8">
+                  <DashboardPage
+                    key={selected.id}
+                    businessId={selected.id}
+                    language={language}
+                    onNavigate={setActiveSection}
+                  />
+                  <SalesSummary businessId={selected.id} language={language} />
+                </div>
               )}
               {activeSection === "payments" && (
                 <PaymentsPage
@@ -911,7 +927,20 @@ function BusinessWorkspace() {
                 />
               )}
               {activeSection === "orders" && (
-                <OrdersPage key={selected.id} businessId={selected.id} language={language} />
+                <OrdersPage
+                  key={selected.id}
+                  businessId={selected.id}
+                  language={language}
+                  canRefund={selected.role !== "STAFF"}
+                />
+              )}
+              {activeSection === "commissions" && selected.role !== "STAFF" && (
+                <VendorCommissions
+                  key={selected.id}
+                  businessId={selected.id}
+                  manage={true}
+                  language={language}
+                />
               )}
               {activeSection === "products" && (
                 <ProductPage
@@ -1094,6 +1123,11 @@ function BusinessWorkspace() {
             <DialogTitle>{t.createTitle}</DialogTitle>
             <DialogDescription>{t.createHelp}</DialogDescription>
           </DialogHeader>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <form onSubmit={createBusiness} className="space-y-4">
             <Label htmlFor="new-business-name">
               {t.businessName}

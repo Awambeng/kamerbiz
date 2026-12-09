@@ -122,19 +122,15 @@ erDiagram
 
 - Referral tokens must be cryptographically random, opaque and unguessable. Never expose sequential database IDs or accept agent, vendor, product or commission values from query parameters as authoritative.
 - Resolve the token on the server and validate that the link, agent profile and product promotion are eligible for new attribution.
-- Store a server-side attribution record and associate it with a signed, opaque first-party browser identifier. Store only a hash of the browser identifier where practical.
+- Store a server-side attribution record and associate it with a high-entropy first-party bearer stored in a Secure, HttpOnly cookie. Persist and validate the bearer hash server-side.
 - On checkout, the backend resolves the current valid attribution and attaches it to the matching order item. Do not rely on frontend-supplied agent IDs.
 - The 30-day window is measured from the latest valid referral click for that product.
 - A new valid agent referral for the same product replaces the prior agent attribution for that browser context. A direct visit does not replace it.
 - Browser-based attribution is reliably limited to the same browser/device unless the customer is authenticated and a safe account-linking policy is later implemented. Clearing cookies, private browsing or switching devices may lose attribution. Do not promise cross-device attribution in the first release.
 
-### Attribution scope still requiring product confirmation
+### Pilot attribution scope
 
-The current safe default for the first release is **product-specific attribution**: a link for Product A attributes eligible purchases of Product A, including repeat purchases of Product A within 30 days. It does not automatically award commission on every other product from the same vendor. Whether a referral should apply to other eligible products from the same vendor remains an open product decision and is listed in `docs/06-decisions/open-questions.md`.
-
-### Promotion disabled after a referral
-
-Disabling promotion must stop new referrals. Existing valid attribution records and order-item attributions must remain intact. The precise treatment of an unexpired attribution after the vendor disables promotion should follow the existing customer promise; the initial technical recommendation is to honour an attribution already recorded until its expiry.
+Each click applies to its specific product and browser. Pausing the promotion prevents new referrals while existing attributions retain their terms through expiry. [Pilot attribution and settlement rules](../06-decisions/ADR-0005-agent-attribution-and-settlement.md)
 
 ## 6. Order, payment and fulfilment rules
 
@@ -158,7 +154,7 @@ Disabling promotion must stop new referrals. Existing valid attribution records 
 - Do not delete or overwrite financial history. Record state transitions and corrections as append-only commission events or adjustments.
 - Partial refunds/returns must adjust only the affected item or commission portion where applicable.
 
-The exact commission basis (discount treatment, delivery fees, taxes and quantity adjustments) remains open and must be settled before implementing the calculator.
+The pilot calculates earnings from net merchandise, excludes delivery and tax, and accounts for quantities and item-level refunds. [Calculation details](../06-decisions/ADR-0005-agent-attribution-and-settlement.md)
 
 ## 8. Security and integrity constraints
 
@@ -173,4 +169,4 @@ The exact commission basis (discount treatment, delivery fees, taxes and quantit
 
 ## 9. Questions deliberately not assumed
 
-See `docs/06-decisions/open-questions.md` for decisions still needed, especially attribution scope across products, cross-device behaviour, commission basis, partial returns, and whether attribution is honoured after a promotion is disabled.
+See `docs/06-decisions/open-questions.md` for decisions still needed, including retention of financial history, cross-device identity and fraud review.

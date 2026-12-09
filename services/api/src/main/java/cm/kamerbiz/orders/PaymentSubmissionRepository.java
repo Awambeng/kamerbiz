@@ -3,6 +3,7 @@ package cm.kamerbiz.orders;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -13,6 +14,25 @@ public interface PaymentSubmissionRepository extends JpaRepository<PaymentSubmis
   List<PaymentSubmission> findAllByOrderIdOrderByAttemptNumberDesc(UUID orderId);
 
   List<PaymentSubmission> findAllByBusinessIdOrderBySubmittedAtDesc(UUID businessId);
+
+  org.springframework.data.domain.Slice<PaymentSubmission>
+      findAllByBusinessIdOrderBySubmittedAtDescIdAsc(
+          UUID businessId, org.springframework.data.domain.Pageable pageable);
+
+  @Query(
+      value =
+          """
+          select p.id from payment_submission p
+          where p.business_id = :businessId and p.id in (:ids) and exists (
+              select 1 from payment_submission other
+              where other.business_id = p.business_id and other.order_id <> p.order_id and
+                ((p.evidence_sha256 is not null and other.evidence_sha256 = p.evidence_sha256) or
+                 (p.transaction_reference is not null and other.payment_method_id = p.payment_method_id
+                  and lower(other.transaction_reference) = lower(p.transaction_reference))))
+          """,
+      nativeQuery = true)
+  Set<UUID> findDuplicateEvidenceIds(
+      @Param("businessId") UUID businessId, @Param("ids") List<UUID> ids);
 
   Optional<PaymentSubmission> findByIdAndBusinessId(UUID id, UUID businessId);
 

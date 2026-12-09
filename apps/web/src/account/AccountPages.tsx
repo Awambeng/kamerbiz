@@ -1,0 +1,241 @@
+import { useState, type FormEvent } from "react";
+import { useApi } from "@/auth/api";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { Language } from "@/lib/language";
+import Oversight, { displayState } from "./Oversight";
+import { orderStatusLabel } from "@/orders/orderStatus";
+import { Feedback, json, Pager, read, useResource, useMutation } from "../network/data";
+type User = { id: string; displayName: string | null; email: string; status: string };
+type Summary = {
+  users: number;
+  businesses: number;
+  agents: number;
+  orders: number;
+  completedOrders: number;
+};
+type Notice = {
+  id: string;
+  kind: string;
+  reference: string;
+  createdAt: string;
+  readAt: string | null;
+};
+const words = {
+  en: {
+    admin: "Administration",
+    users: "Users",
+    businesses: "Businesses",
+    agents: "Sales agents",
+    orders: "Orders",
+    completedOrders: "Completed orders",
+    active: "Active",
+    suspended: "Suspended",
+    suspend: "Suspend account",
+    activate: "Reactivate account",
+    reason: "Reason for this action",
+    confirm: "Confirm change",
+    cancel: "Cancel",
+    notifications: "Notifications",
+    read: "Mark as read",
+    none: "No notifications on this page.",
+    events: {
+      NEW_ORDER: "New order",
+      PAYMENT_SUBMITTED: "Payment submitted",
+      PAYMENT_VERIFIED: "Payment verified",
+      PAYMENT_REJECTED: "Payment rejected",
+      ORDER_UPDATED: "Order updated",
+      ORDER_COMPLETED: "Order completed",
+      COMMISSION_PENDING: "Commission earned",
+      COMMISSION_PAYABLE: "Commission payable",
+      PAYOUT_RECORDED: "Payout recorded",
+      DISPUTE_OPENED: "Dispute opened",
+      DISPUTE_RESOLVED: "Dispute resolved",
+    },
+  },
+  fr: {
+    admin: "Administration",
+    users: "Utilisateurs",
+    businesses: "Entreprises",
+    agents: "Agents commerciaux",
+    orders: "Commandes",
+    completedOrders: "Commandes terminées",
+    active: "Actif",
+    suspended: "Suspendu",
+    suspend: "Suspendre le compte",
+    activate: "Réactiver le compte",
+    reason: "Motif de cette action",
+    confirm: "Confirmer la modification",
+    cancel: "Annuler",
+    notifications: "Notifications",
+    read: "Marquer comme lu",
+    none: "Aucune notification sur cette page.",
+    events: {
+      NEW_ORDER: "Nouvelle commande",
+      PAYMENT_SUBMITTED: "Paiement soumis",
+      PAYMENT_VERIFIED: "Paiement vérifié",
+      PAYMENT_REJECTED: "Paiement refusé",
+      ORDER_UPDATED: "Commande modifiée",
+      ORDER_COMPLETED: "Commande terminée",
+      COMMISSION_PENDING: "Commission acquise",
+      COMMISSION_PAYABLE: "Commission à verser",
+      PAYOUT_RECORDED: "Versement enregistré",
+      DISPUTE_OPENED: "Contestation ouverte",
+      DISPUTE_RESOLVED: "Contestation résolue",
+    },
+  },
+};
+export function Administration({ language }: { language: Language }) {
+  const api = useApi();
+  const t = words[language];
+  const mutation = useMutation();
+  const [page, setPage] = useState(0);
+  const summary = useResource<Summary>("/admin/summary", mutation.revision);
+  const list = useResource<User[]>("/admin/users?page=" + page, mutation.revision);
+  const [selected, setSelected] = useState<User | null>(null);
+  async function update(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    const reason = new FormData(event.currentTarget).get("reason");
+    await mutation.run(async () => {
+      await read(
+        api,
+        "/admin/users/" + selected.id + "/status",
+        json("PATCH", { reason, status: selected.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE" }),
+      );
+      setSelected(null);
+    });
+  }
+  return (
+    <section className="space-y-5">
+      <h1 className="text-2xl font-bold">{t.admin}</h1>
+      <Feedback
+        language={language}
+        status={summary?.status ?? list?.status ?? mutation.status}
+        loading={!list || !summary}
+        retry={mutation.refresh}
+      />
+      {summary?.value && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          {(["users", "businesses", "agents", "orders", "completedOrders"] as const).map((key) => (
+            <Card key={key} className="p-4">
+              <h2 className="text-xs">{t[key]}</h2>
+              <strong>{summary.value![key]}</strong>
+            </Card>
+          ))}
+        </div>
+      )}
+      <Oversight language={language} />
+      <h2 className="font-semibold">{t.users}</h2>
+      {list?.value?.map((user) => (
+        <Card key={user.id} className="space-y-2 p-4">
+          <p className="font-semibold">{user.displayName}</p>
+          <p className="break-words text-sm">
+            {user.email} · {displayState(user.status, language)}
+          </p>
+          {selected?.id === user.id ? (
+            <form onSubmit={update} className="grid max-w-md gap-2">
+              <Label>
+                {t.reason}
+                <Input required name="reason" maxLength={300} />
+              </Label>
+              <div className="flex gap-2">
+                <Button disabled={mutation.busy} type="submit">
+                  {t.confirm}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={mutation.busy}
+                  onClick={() => setSelected(null)}
+                >
+                  {t.cancel}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => setSelected(user)}>
+              {user.status === "ACTIVE" ? t.suspend : t.activate}
+            </Button>
+          )}
+        </Card>
+      ))}
+      {list?.value && (
+        <Pager page={page} count={list.value.length} setPage={setPage} language={language} />
+      )}
+    </section>
+  );
+}
+function noticeLabel(kind: string, language: Language) {
+  const t = words[language];
+  const known = t.events[kind as keyof typeof t.events];
+  if (known) return known;
+  for (const [prefix, en, fr] of [
+    ["ORDER_", "Order", "Commande"],
+    ["FULFILMENT_", "Fulfilment", "Préparation"],
+    ["COMMISSION_", "Commission", "Commission"],
+    ["PAYMENT_", "Payment", "Paiement"],
+  ]) {
+    if (kind.startsWith(prefix)) {
+      const status = kind.slice(prefix.length);
+      return (
+        (language === "fr" ? fr : en) +
+        " · " +
+        (prefix === "FULFILMENT_"
+          ? orderStatusLabel(language, status)
+          : displayState(status, language))
+      );
+    }
+  }
+  return kind;
+}
+export function Notifications({ language }: { language: Language }) {
+  const t = words[language];
+  const api = useApi();
+  const mutation = useMutation();
+  const [page, setPage] = useState(0);
+  const list = useResource<Notice[]>("/account/notifications?page=" + page, mutation.revision);
+  return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-bold">{t.notifications}</h1>
+      <Feedback
+        language={language}
+        loading={!list}
+        status={list?.status ?? mutation.status}
+        retry={mutation.refresh}
+      />
+      {list?.value?.length === 0 && <p>{t.none}</p>}
+      {list?.value?.map((n) => (
+        <Card className="p-4" key={n.id}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-semibold">{noticeLabel(n.kind, language)}</p>
+              <p className="text-sm">
+                {n.reference} · {new Date(n.createdAt).toLocaleString(language + "-CM")}
+              </p>
+            </div>
+            {!n.readAt && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={mutation.busy}
+                onClick={() =>
+                  void mutation.run(async () => {
+                    await read(api, "/account/notifications/" + n.id + "/read", { method: "POST" });
+                  })
+                }
+              >
+                {t.read}
+              </Button>
+            )}
+          </div>
+        </Card>
+      ))}
+      {list?.value && (
+        <Pager page={page} count={list.value.length} setPage={setPage} language={language} />
+      )}
+    </section>
+  );
+}

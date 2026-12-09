@@ -46,6 +46,14 @@ public class UserAccount {
     this.identitySubject = identitySubject;
   }
 
+  @Column(nullable = false, updatable = false)
+  private String status = "ACTIVE";
+
+  public void requireActive() {
+    if (!"ACTIVE".equals(status))
+      throw new org.springframework.security.access.AccessDeniedException("Account unavailable.");
+  }
+
   @PrePersist
   void onCreate() {
     Instant now = Instant.now();

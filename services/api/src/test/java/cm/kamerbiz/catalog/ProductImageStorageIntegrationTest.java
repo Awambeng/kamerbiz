@@ -18,8 +18,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -27,17 +25,14 @@ import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 
-@Testcontainers
 @SpringBootTest
 class ProductImageStorageIntegrationTest {
   private static final String ISSUER = "http://localhost:8081/realms/kamerbiz";
   private static final String BUCKET = "kamerbiz-product-integration";
 
-  @Container
   static final PostgreSQLContainer<?> POSTGRES =
       new PostgreSQLContainer<>("postgres:17.12-bookworm");
 
-  @Container
   static final GenericContainer<?> MINIO =
       new GenericContainer<>(
               DockerImageName.parse("docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z"))
@@ -49,6 +44,16 @@ class ProductImageStorageIntegrationTest {
 
   @DynamicPropertySource
   static void containerProperties(DynamicPropertyRegistry registry) {
+    if (externalStorage() != null) {
+      if (System.getenv("DB_URL") == null)
+        throw new IllegalStateException("Supply an isolated DB_URL with TEST_S3_ENDPOINT");
+      registry.add("app.storage.endpoint", ProductImageStorageIntegrationTest::externalStorage);
+      registry.add(
+          "app.storage.public-base-url", ProductImageStorageIntegrationTest::publicBaseUrl);
+      registry.add("app.storage.bucket", () -> BUCKET);
+      return;
+    }
+    org.testcontainers.lifecycle.Startables.deepStart(POSTGRES, MINIO).join();
     registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
@@ -232,7 +237,20 @@ class ProductImageStorageIntegrationTest {
         .isInstanceOf(SdkException.class);
   }
 
+  private static String externalStorage() {
+    return System.getenv("TEST_S3_ENDPOINT");
+  }
+
+  @org.junit.jupiter.api.AfterAll
+  static void releaseContainers() {
+    if (externalStorage() == null) {
+      MINIO.stop();
+      POSTGRES.stop();
+    }
+  }
+
   private static String minioEndpoint() {
+    if (externalStorage() != null) return externalStorage();
     return "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000);
   }
 

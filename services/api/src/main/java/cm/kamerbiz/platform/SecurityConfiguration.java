@@ -11,6 +11,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -30,7 +31,11 @@ public class SecurityConfiguration {
     OAuth2TokenValidator<Jwt> issuerValidator = JwtValidators.createDefaultWithIssuer(issuerUri);
     OAuth2TokenValidator<Jwt> audienceValidator = new AudienceValidator(audience);
     decoder.setJwtValidator(
-        new DelegatingOAuth2TokenValidator<>(issuerValidator, audienceValidator));
+        new DelegatingOAuth2TokenValidator<>(
+            issuerValidator,
+            audienceValidator,
+            new JwtClaimValidator<java.time.Instant>("exp", java.util.Objects::nonNull),
+            new JwtClaimValidator<String>("sub", value -> value != null && !value.isBlank())));
     return decoder;
   }
 
@@ -43,7 +48,12 @@ public class SecurityConfiguration {
         .authorizeHttpRequests(auth ->
             auth.requestMatchers("/error")
                 .permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/health", "/actuator/health")
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/v1/health",
+                    "/actuator/health",
+                    "/actuator/health/readiness",
+                    "/actuator/health/liveness")
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/**")
                 .permitAll()

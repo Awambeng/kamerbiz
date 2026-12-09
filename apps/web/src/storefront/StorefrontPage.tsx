@@ -1,3 +1,5 @@
+import { decimalAmount, displayAmount, minorUnits } from "./checkoutAmounts.mjs";
+import { useLanguage } from "../lib/language";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import {
   ArrowLeft,
@@ -260,7 +262,7 @@ export default function StorefrontPage() {
   const pathParts = window.location.pathname.split("/").filter(Boolean);
   const slug = pathParts[1] ?? "";
   const initialProductId = pathParts[2] === "p" ? (pathParts[3] ?? "") : "";
-  const [lang, setLang] = useState<"en" | "fr">("en");
+  const [lang, setLang] = useLanguage();
   const t = words[lang];
   const [store, setStore] = useState<Store | null>(null);
   const [loading, setLoading] = useState(true);
@@ -422,8 +424,10 @@ export default function StorefrontPage() {
 
   const cartLines = products.filter((product) => cart[product.id]);
   const cartTotal = cartLines.reduce(
-    (sum, product) => sum + product.price * Math.min(cart[product.id], product.stockQuantity, 100),
-    0,
+    (sum, product) =>
+      sum +
+      minorUnits(product.price) * BigInt(Math.min(cart[product.id], product.stockQuantity, 100)),
+    0n,
   );
   const cartCount = cartLines.reduce(
     (count, product) => count + Math.min(cart[product.id], product.stockQuantity, 100),
@@ -433,11 +437,11 @@ export default function StorefrontPage() {
   const lineQuantity = (product: Product) =>
     Math.min(buyNow?.quantity ?? cart[product.id], product.stockQuantity, 100);
   const subtotal = orderLines.reduce(
-    (sum, product) => sum + product.price * lineQuantity(product),
-    0,
+    (sum, product) => sum + minorUnits(product.price) * BigInt(lineQuantity(product)),
+    0n,
   );
   const deliveryFee = method === "DELIVERY" ? (store?.deliveryFee ?? 0) : 0;
-  const total = Math.round((subtotal + deliveryFee) * 100) / 100;
+  const total = subtotal + minorUnits(deliveryFee);
   const paymentMethodId =
     paymentMethods.find((option) => option.id === checkoutMethod)?.id ?? paymentMethods[0]?.id;
   const location = store ? [store.city, store.region].filter(Boolean).join(", ") : "";
@@ -513,7 +517,7 @@ export default function StorefrontPage() {
         fulfilmentMethod: method,
         deliveryAddress: method === "DELIVERY" ? address : null,
         paymentMethodId,
-        expectedTotal: total,
+        expectedTotal: decimalAmount(total),
         items: orderLines.map((product) => ({
           productId: product.id,
           quantity: lineQuantity(product),
@@ -862,7 +866,7 @@ export default function StorefrontPage() {
 
                   <p className="flex items-center justify-between gap-3 border-t border-border/70 pt-4 font-semibold lg:hidden">
                     {t.orderTotal}
-                    <span className="tabular-nums">{money(total)}</span>
+                    <span className="tabular-nums">{displayAmount(total)}</span>
                   </p>
 
                   <Button
@@ -951,7 +955,7 @@ export default function StorefrontPage() {
                           )}
                         </div>
                         <strong className="shrink-0 text-xs font-bold tabular-nums">
-                          {money(product.price * lineQuantity(product))}
+                          {displayAmount(minorUnits(product.price) * BigInt(lineQuantity(product)))}
                         </strong>
                       </li>
                     ))}
@@ -959,7 +963,7 @@ export default function StorefrontPage() {
                   <dl className="mt-5 space-y-2 border-t border-border/70 pt-4 text-xs">
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-muted-foreground">{t.subtotal}</dt>
-                      <dd className="tabular-nums">{money(subtotal)}</dd>
+                      <dd className="tabular-nums">{displayAmount(subtotal)}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-muted-foreground">{t.fulfilment}</dt>
@@ -975,7 +979,7 @@ export default function StorefrontPage() {
                     )}
                     <div className="hidden items-center justify-between gap-3 border-t border-border/70 pt-3 lg:flex">
                       <dt className="text-sm font-semibold">{t.orderTotal}</dt>
-                      <dd className="text-base font-bold tabular-nums">{money(total)}</dd>
+                      <dd className="text-base font-bold tabular-nums">{displayAmount(total)}</dd>
                     </div>
                   </dl>
                 </CardContent>
@@ -1653,7 +1657,7 @@ export default function StorefrontPage() {
               <p role="status" className="text-xs text-muted-foreground">
                 {cartCount} {cartCount === 1 ? t.item : t.items}
               </p>
-              <p className="text-sm font-bold tabular-nums">{money(cartTotal)}</p>
+              <p className="text-sm font-bold tabular-nums">{displayAmount(cartTotal)}</p>
             </div>
             <Button className="rounded-full" variant="accent" onClick={() => openCheckout()}>
               {t.checkout}

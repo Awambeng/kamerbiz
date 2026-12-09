@@ -177,6 +177,12 @@ Components live in `src/components/ui` and are imported with the `@/` alias.
 - Active nav uses a translucent white fill with a 3px sage bar on the left edge. Only one nav item is active at a time.
 - Theme toggle sits with the language switch; the mobile bar repeats it so the theme is always one tap away.
 
+### Agent, commission and administration screens
+
+The home page offers independent agent enrollment through `/agent`. A signed-in account can switch between the vendor workspace and agent profile from the sidebar. A selected business scopes the vendor commission settings, ledger and agent performance report. Agent offers link to the catalogue product and expose the server-issued share URL. Refund, dispute and payout forms display the relevant order or commission alongside the inputs.
+
+Administrators use the same shell for platform totals, moderation, account status and audit history. Mutation forms require a reason for moderation and suspension. Notification lists and public tracking histories use paginated records. The language choice persists across workspace, storefront and tracking pages.
+
 ### Screen header
 
 ```tsx
@@ -271,6 +277,6 @@ Mobile Money is the payment rail. Show it the way customers already know it from
 
 ## 10. Current gaps
 
-- Marketing pages, pricing, settings, team management and admin are not designed yet. The agent network has no UI until its API exists.
+- Pricing and team-management screens remain outside the current workspace.
 - Product categories are still free text in the catalogue, so the storefront groups them exactly as the vendor typed them.
 - A public multi-store marketplace (featured stores, cross-store search, ratings) is not implemented; the storefront is the supported public surface.

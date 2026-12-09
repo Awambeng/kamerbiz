@@ -43,7 +43,16 @@ class OrderServiceTest {
     events = mock(OrderStatusEventRepository.class);
     authorization = mock(BusinessMembershipAuthorizationService.class);
     var methods = mock(VendorPaymentMethodRepository.class);
-    service = new OrderService(businesses, products, orders, items, events, methods, authorization);
+    service =
+        new OrderService(
+            businesses,
+            products,
+            orders,
+            items,
+            events,
+            methods,
+            authorization,
+            mock(cm.kamerbiz.agents.AgentNetworkService.class));
     BusinessAccount business = new BusinessAccount("Grace Fashion", "grace-fashion");
     businessId = business.getId();
     when(businesses.findForCheckout("grace-fashion")).thenReturn(Optional.of(business));
@@ -134,7 +143,12 @@ class OrderServiceTest {
         .thenReturn(
             List.of(
                 new CustomerOrderItem(
-                    order.getId(), productId, "Blue Jeans", new BigDecimal("12000"), 2)));
+                    businessId,
+                    order.getId(),
+                    productId,
+                    "Blue Jeans",
+                    new BigDecimal("12000"),
+                    2)));
     when(products.findForUpdate(productId, businessId)).thenReturn(Optional.of(product));
     order.updatePaymentStatus("VERIFIED");
 
@@ -187,7 +201,12 @@ class OrderServiceTest {
         .thenReturn(
             List.of(
                 new CustomerOrderItem(
-                    order.getId(), productId, "Blue Jeans", new BigDecimal("12000"), 2)));
+                    businessId,
+                    order.getId(),
+                    productId,
+                    "Blue Jeans",
+                    new BigDecimal("12000"),
+                    2)));
     when(products.findForUpdate(productId, businessId))
         .thenReturn(Optional.of(product("Blue Jeans", new BigDecimal("12000"), 1)));
 
