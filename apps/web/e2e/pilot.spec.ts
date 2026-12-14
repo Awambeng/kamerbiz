@@ -2,9 +2,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
 import { randomBytes, randomUUID } from "node:crypto";
 
-async function checkAccessibility(page:Page){
- const results=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
- expect(results.violations.map(v=>({rule:v.id,elements:v.nodes.map(n=>n.target)}))).toEqual([]);
+async function checkAccessibility(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(
+    results.violations.map((v) => ({ rule: v.id, elements: v.nodes.map((n) => n.target) })),
+  ).toEqual([]);
 }
 
 const runId = () => randomUUID().slice(0, 8);
@@ -172,6 +176,14 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await expect(vendor.getByText("Refunded amount · 1 200 FCFA")).toBeVisible();
     await agent.getByRole("button", { name: "Commissions", exact: true }).click();
     await expect(agent.getByText(/· Reversed/)).toBeVisible();
+    await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();
+    await vendor.getByRole("button", { name: "Report a discrepancy", exact: true }).click();
+    await vendor.getByLabel("Reason for dispute").fill("Reconcile synthetic returned sale payout");
+    await vendor.getByRole("button", { name: "Save record", exact: true }).click();
+    await expect(vendor.getByText(/· Disputed/)).toBeVisible();
+    await agent.reload();
+    await agent.getByRole("button", { name: "My activity", exact: true }).click();
+    await expect(agent.getByText(/· Disputed/)).toBeVisible();
   } finally {
     await agentContext.close();
     await customerContext.close();

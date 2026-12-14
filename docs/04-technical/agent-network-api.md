@@ -14,6 +14,8 @@ Choose a product in your business and set its promotion terms. A fixed value is 
 
 Review the commissions for your own business. After you verify payment and complete delivery or pickup, eligible earnings become payable. Pay the agent outside KamerBiz, then record the amount, method, date, actual transfer reference and the commissions settled. Verify the displayed payout contact with the recipient before sending money. The receipt view preserves the amount actually recorded even after a refund. Record merchandise refunds and returned quantities against the affected order line. Record delivery-only refunds separately.
 
+Use **Report a discrepancy** on a commission to open a dispute with a reason, including after payment or reversal. Disputed commissions cannot be selected for another payout. An administrator reviews the history and records the resolution. Opening a dispute preserves the historical external transfer record.
+
 ## Administrators
 
 Inspect the disputed commission and its order, refunds and payout allocations. Reconcile any transfer difference directly with the parties. An administrator resolves the entry with a reason. The ledger calculates the resulting state from its existing financial records.

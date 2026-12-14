@@ -9,14 +9,28 @@ import "./styles.css";
 
 initTheme();
 
-const path=window.location.pathname;
-const Page=React.lazy(path.startsWith("/store/")?()=>import("./storefront/StorefrontPage"):path.startsWith("/track/")?()=>import("./storefront/OrderTrackingPage"):()=>import("./App"));
+const path = window.location.pathname;
+const Page = React.lazy(
+  path.startsWith("/store/")
+    ? () => import("./storefront/StorefrontPage")
+    : path.startsWith("/track/")
+      ? () => import("./storefront/OrderTrackingPage")
+      : () => import("./App"),
+);
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <React.Suspense fallback={<div role="status" aria-label="KamerBiz" className="mx-auto my-16 h-36 max-w-3xl animate-pulse rounded-2xl bg-secondary"/>}>
-      <Page/>
+    <React.Suspense
+      fallback={
+        <div
+          role="status"
+          aria-label="KamerBiz"
+          className="mx-auto my-16 h-36 max-w-3xl animate-pulse rounded-2xl bg-secondary"
+        />
+      }
+    >
+      <Page />
     </React.Suspense>
-  </React.StrictMode>
+  </React.StrictMode>,
 );
 
 function dismissBootSplash() {

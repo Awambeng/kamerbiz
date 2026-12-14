@@ -16,7 +16,7 @@ import {
   Truck,
   Wallet,
 } from "lucide-react";
-import { KeycloakProvider,useAuth } from "./auth/KeycloakProvider";
+import { KeycloakProvider, useAuth } from "./auth/KeycloakProvider";
 import { useLanguage } from "./lib/language";
 import { useApi } from "./auth/api";
 import { Logo } from "./components/brand/logo";
@@ -50,7 +50,6 @@ import SalesSummary from "./dashboard/SalesSummary";
 import DashboardPage from "./dashboard/DashboardPage";
 import OrdersPage from "./orders/OrdersPage";
 const PaymentsPage = lazy(() => import("./orders/PaymentsPage"));
-
 
 type Business = {
   id: string;
@@ -285,7 +284,11 @@ async function responseData<T>(response: Response, messages: ErrorMessages): Pro
 }
 
 export default function App() {
- return <KeycloakProvider><BusinessWorkspace/></KeycloakProvider>;
+  return (
+    <KeycloakProvider>
+      <BusinessWorkspace />
+    </KeycloakProvider>
+  );
 }
 
 function BusinessWorkspace() {

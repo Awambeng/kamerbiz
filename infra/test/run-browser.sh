@@ -13,10 +13,11 @@ export VITE_API_PROXY_TARGET=http://127.0.0.1:18080 VITE_KEYCLOAK_URL=http://loc
 mvn -B --no-transfer-progress -f services/api/pom.xml -Dmaven.test.skip=true package
 java -jar services/api/target/kamerbiz-api-0.1.0-SNAPSHOT.jar >target/pilot-test/api.log 2>&1 &
 api_pid=$!
+web_pid=
+trap 'kill "$api_pid" ${web_pid:+"$web_pid"} 2>/dev/null || true' EXIT
 (cd apps/web && npm run build)
 (cd apps/web && exec ./node_modules/.bin/vite preview --host localhost --port 15173 --strictPort) >target/pilot-test/web.log 2>&1 &
 web_pid=$!
-trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
 for url in "$KEYCLOAK_ISSUER_URI/.well-known/openid-configuration" http://localhost:18080/actuator/health/readiness "$WEB_ORIGIN"; do
     curl -fsS --retry 60 --retry-all-errors --retry-delay 2 --max-time 5 "$url" -o /dev/null
 done

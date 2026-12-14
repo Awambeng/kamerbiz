@@ -28,12 +28,12 @@ Configure a hostname and a renewable TLS certificate. The web image reads `fullc
 
 Prepare three private configuration files outside Git, readable only by the operator and deployment service.
 
-| File | Required settings |
-| --- | --- |
-| Compose environment | `WEB_IMAGE` and `API_IMAGE` as registry image digests, `TLS_DIR`, `WEB_ORIGIN` as the external HTTPS origin without a trailing slash, absolute `API_ENV_FILE` and `IDENTITY_ENV_FILE` |
-| API environment | `WEB_ORIGIN`, `DB_URL` (JDBC PostgreSQL URL with certificate verification), `DB_USERNAME`, `DB_PASSWORD`, `KEYCLOAK_ISSUER_URI` (external origin + `/identity/realms/kamerbiz`), `KEYCLOAK_JWK_SET_URI` (issuer + `/protocol/openid-connect/certs`), `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_PUBLIC_BASE_URL`, `PAYMENT_EVIDENCE_BUCKET` |
-| Identity environment | `KC_DB_URL`, `KC_DB_USERNAME`, `KC_DB_PASSWORD`, initial `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` |
-| Optional API email | `APP_NOTIFICATIONS_EMAIL_ENABLED=true`, `APP_NOTIFICATIONS_SENDER`, `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`. STARTTLS is required in the production profile. |
+| File                 | Required settings                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Compose environment  | `WEB_IMAGE` and `API_IMAGE` as registry image digests, `TLS_DIR`, `WEB_ORIGIN` as the external HTTPS origin without a trailing slash, absolute `API_ENV_FILE` and `IDENTITY_ENV_FILE`                                                                                                                                                                                           |
+| API environment      | `WEB_ORIGIN`, `DB_URL` (JDBC PostgreSQL URL with certificate verification), `DB_USERNAME`, `DB_PASSWORD`, `KEYCLOAK_ISSUER_URI` (external origin + `/identity/realms/kamerbiz`), `KEYCLOAK_JWK_SET_URI` (issuer + `/protocol/openid-connect/certs`), `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_PUBLIC_BASE_URL`, `PAYMENT_EVIDENCE_BUCKET` |
+| Identity environment | `KC_DB_URL`, `KC_DB_USERNAME`, `KC_DB_PASSWORD`, initial `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`                                                                                                                                                                                   |
+| Optional API email   | `APP_NOTIFICATIONS_EMAIL_ENABLED=true`, `APP_NOTIFICATIONS_SENDER`, `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`. STARTTLS is required in the production profile.                                                                                                                                                                     |
 
 The import in `infra/production/realm.json` enables verification, reset, PKCE and bounded sessions. It includes no fixture users. Placeholder expansion occurs at Keycloak import. Existing realms require an explicit reviewed configuration update. Configure a permanent, MFA-protected Keycloak administrator before retiring the bootstrap credentials. Check both a registration verification email and a password-reset email at the intended delivery provider.
 
@@ -80,11 +80,11 @@ Before upgrading, take backups and record the current image digests, schema vers
 
 ## Troubleshooting
 
-| Symptom | Check |
-| --- | --- |
-| API is live but not ready | PostgreSQL reachability, DB grants, Flyway checksums and constraints. Inspect data mismatches before retrying a migration. |
-| Login works but API rejects the token | Exact issuer, audience, JWK endpoint, expiration, active local account and system clocks. |
-| Private receipt fails to load | Store membership and role, separate evidence bucket, object existence, S3 endpoint and credentials. |
-| Notification email stops arriving | Verified recipient, active account, SMTP/TLS configuration, pending and exhausted retries. |
-| Commission stays pending | Payment must be verified and fulfilment completed. Examine the commission event history and any refund. |
+| Symptom                                         | Check                                                                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| API is live but not ready                       | PostgreSQL reachability, DB grants, Flyway checksums and constraints. Inspect data mismatches before retrying a migration.     |
+| Login works but API rejects the token           | Exact issuer, audience, JWK endpoint, expiration, active local account and system clocks.                                      |
+| Private receipt fails to load                   | Store membership and role, separate evidence bucket, object existence, S3 endpoint and credentials.                            |
+| Notification email stops arriving               | Verified recipient, active account, SMTP/TLS configuration, pending and exhausted retries.                                     |
+| Commission stays pending                        | Payment must be verified and fulfilment completed. Examine the commission event history and any refund.                        |
 | Local container is healthy but clients time out | Test connection from the process running the API. Use the documented external-test endpoints or a reachable isolated database. |

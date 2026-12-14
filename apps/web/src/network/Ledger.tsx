@@ -129,6 +129,7 @@ export default function Ledger({
   const [view, setView] = useState<"commissions" | "payouts">("commissions");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Commission | null>(null);
+  const [action, setAction] = useState<"payout" | "dispute">("dispute");
   const [requestKey, setRequestKey] = useState("");
   const [additional, setAdditional] = useState<string[]>([]);
   const [historyId, setHistoryId] = useState<string | null>(null);
@@ -154,14 +155,17 @@ export default function Ledger({
   );
   const settlementAmount =
     BigInt(selected?.amount ?? 0) +
-    siblings.reduce((total, row) => total + (additional.includes(row.id) ? BigInt(row.amount) : 0n), 0n);
+    siblings.reduce(
+      (total, row) => total + (additional.includes(row.id) ? BigInt(row.amount) : 0n),
+      0n,
+    );
   const resource = view === "commissions" ? commissions : payouts;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || mutation.busy) return;
     const form = new FormData(event.currentTarget);
     await mutation.run(async () => {
-      if (businessId) {
+      if (action === "payout" && businessId) {
         await read(
           api,
           base + "/payouts",
@@ -261,24 +265,37 @@ export default function Ledger({
               </ol>
             </>
           )}
-          {manage &&
-            selected?.id !== c.id &&
-            (businessId ? c.status === "PAYABLE" : c.status !== "DISPUTED") && (
+          {manage && selected?.id !== c.id && c.status !== "DISPUTED" && (
+            <div className="flex flex-wrap gap-2">
+              {businessId && c.status === "PAYABLE" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelected(c);
+                    setAction("payout");
+                    setAdditional([]);
+                    setRequestKey(crypto.randomUUID());
+                  }}
+                >
+                  {t.settle}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => {
                   setSelected(c);
-                  setAdditional([]);
-                  setRequestKey(crypto.randomUUID());
+                  setAction("dispute");
                 }}
               >
-                {businessId ? t.settle : t.dispute}
+                {t.dispute}
               </Button>
-            )}
+            </div>
+          )}
           {selected?.id === c.id && (
             <form onSubmit={submit} className="grid max-w-md gap-3 pt-2">
-              {businessId ? (
+              {action === "payout" ? (
                 <>
                   <p className="text-sm">
                     {t.explain} {c.payoutPhone}
@@ -307,7 +324,12 @@ export default function Ledger({
                   )}
                   <Label>
                     {t.amount}
-                    <Input name="amount" type="number" readOnly value={settlementAmount.toString()} />
+                    <Input
+                      name="amount"
+                      type="number"
+                      readOnly
+                      value={settlementAmount.toString()}
+                    />
                   </Label>
                   <Label>
                     {t.method}
