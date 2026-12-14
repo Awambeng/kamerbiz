@@ -170,9 +170,9 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await vendor.getByRole("button", { name: "Refunds and returns" }).click();
     await vendor.getByLabel("Amount refunded (FCFA)").fill("1200");
     await vendor.getByLabel("Units returned to inventory").fill("1");
-    await vendor.getByLabel("Refund reference").fill("RETURN-" + id);
+    await vendor.getByLabel("Refund or return reference").fill("RETURN-" + id);
     await vendor.getByLabel("Reason", { exact: true }).fill("Synthetic customer return");
-    await vendor.getByRole("button", { name: "Record refund" }).click();
+    await vendor.getByRole("button", { name: "Record refund or return" }).click();
     await expect(vendor.getByText("Refunded amount · 1 200 FCFA")).toBeVisible();
     await agent.getByRole("button", { name: "Commissions", exact: true }).click();
     await expect(agent.getByText(/· Reversed/)).toBeVisible();
