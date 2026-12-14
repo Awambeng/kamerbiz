@@ -10,7 +10,7 @@ RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
 USER root
-RUN apk --no-cache upgrade
+RUN apk --no-cache upgrade && apk add --no-cache --upgrade 'nginx>=1.30.7-r0'
 USER 101:101
 COPY --from=build /src/apps/web/dist /usr/share/nginx/html
 COPY infra/production/web.conf /etc/nginx/conf.d/default.conf

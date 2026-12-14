@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p target/pilot-test
-infra/test/stack.sh up -d --wait
+infra/test/stack.sh up -d --wait postgres minio keycloak
+infra/test/stack.sh run --rm minio-init
 export DB_URL=jdbc:postgresql://127.0.0.1:25434/kamerbiz
 export S3_ENDPOINT=http://127.0.0.1:29000 S3_PUBLIC_BASE_URL=http://localhost:29000/kamerbiz-products
 export KEYCLOAK_ISSUER_URI=http://localhost:18081/realms/kamerbiz
