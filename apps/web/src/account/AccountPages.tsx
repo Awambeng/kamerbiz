@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatMoney } from "@/lib/utils";
 import type { Language } from "@/lib/language";
 import Oversight, { displayState } from "./Oversight";
 import { orderStatusLabel } from "@/orders/orderStatus";
@@ -15,6 +16,9 @@ type Summary = {
   agents: number;
   orders: number;
   completedOrders: number;
+  verifiedOrderValue: number;
+  attributedOrders: number;
+  disputes: number;
 };
 type Notice = {
   id: string;
@@ -31,6 +35,9 @@ const words = {
     agents: "Sales agents",
     orders: "Orders",
     completedOrders: "Completed orders",
+    verifiedOrderValue: "Vendor-verified order value",
+    attributedOrders: "Agent-attributed orders",
+    disputes: "Disputed commissions",
     active: "Active",
     suspended: "Suspended",
     suspend: "Suspend account",
@@ -62,6 +69,9 @@ const words = {
     agents: "Agents commerciaux",
     orders: "Commandes",
     completedOrders: "Commandes terminées",
+    verifiedOrderValue: "Valeur des commandes au paiement vérifié",
+    attributedOrders: "Commandes attribuées aux agents",
+    disputes: "Commissions contestées",
     active: "Actif",
     suspended: "Suspendu",
     suspend: "Suspendre le compte",
@@ -119,10 +129,25 @@ export function Administration({ language }: { language: Language }) {
       />
       {summary?.value && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          {(["users", "businesses", "agents", "orders", "completedOrders"] as const).map((key) => (
+          {(
+            [
+              "users",
+              "businesses",
+              "agents",
+              "orders",
+              "completedOrders",
+              "verifiedOrderValue",
+              "attributedOrders",
+              "disputes",
+            ] as const
+          ).map((key) => (
             <Card key={key} className="p-4">
               <h2 className="text-xs">{t[key]}</h2>
-              <strong>{summary.value![key]}</strong>
+              <strong>
+                {key === "verifiedOrderValue"
+                  ? formatMoney(summary.value![key])
+                  : summary.value![key]}
+              </strong>
             </Card>
           ))}
         </div>

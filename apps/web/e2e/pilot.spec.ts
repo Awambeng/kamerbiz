@@ -215,6 +215,15 @@ test("administrator moderates a product, suspends a synthetic vendor and restore
     await admin.locator("input[name=password]").fill(password);
     await admin.getByRole("button", { name: /sign in/i }).click();
     await admin.getByRole("button", { name: "Administration", exact: true }).click();
+    await expect(
+      admin.getByRole("heading", { name: "Vendor-verified order value", exact: true }),
+    ).toBeVisible();
+    await expect(
+      admin.getByRole("heading", { name: "Agent-attributed orders", exact: true }),
+    ).toBeVisible();
+    await expect(
+      admin.getByRole("heading", { name: "Disputed commissions", exact: true }),
+    ).toBeVisible();
     const productCard = admin.getByRole("heading", { name: product, exact: true }).locator("..");
     await productCard.getByRole("button", { name: "Hide product" }).click();
     await productCard.getByLabel("Reason", { exact: true }).fill("Synthetic moderation review");
