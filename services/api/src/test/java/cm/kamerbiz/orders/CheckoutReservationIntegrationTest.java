@@ -116,6 +116,57 @@ class CheckoutReservationIntegrationTest {
   }
 
   @Test
+  void salesPeriodUsesCameroonOrderDatesAndPendingCountTracksReview() {
+    var placed = orders.create(business.slug(), request("3".repeat(64)));
+    String token = placed.trackingUrl().substring(7);
+    var evidence = payments.submit(token, method.id(), "PERIOD-CHECK", null);
+    assertThat(report.pendingPayments(vendor, business.id()).count()).isOne();
+    for (var period : VendorSalesReport.Period.values()) {
+      assertThat(report.summary(vendor, business.id(), period).netRevenue()).isZero();
+    }
+    payments.review(vendor, business.id(), evidence.id(), "VERIFIED", null);
+    assertThat(report.pendingPayments(vendor, business.id()).count()).isZero();
+
+    var today = java.time.LocalDate.now(VendorSalesReport.SALES_ZONE);
+    var current = VendorSalesReport.range(VendorSalesReport.Period.DAY, today);
+    jdbc.update(
+        "update customer_order set created_at=? where id=?", current.start(), evidence.orderId());
+    for (var period : VendorSalesReport.Period.values()) {
+      assertThat(report.summary(vendor, business.id(), period).netRevenue())
+          .isEqualByComparingTo("25000");
+    }
+    var earlier =
+        VendorSalesReport.range(VendorSalesReport.Period.MONTH, today).start().minusMonths(2);
+    jdbc.update("update customer_order set created_at=? where id=?", earlier, evidence.orderId());
+    for (var period :
+        List.of(
+            VendorSalesReport.Period.DAY,
+            VendorSalesReport.Period.WEEK,
+            VendorSalesReport.Period.MONTH)) {
+      var stats = report.summary(vendor, business.id(), period);
+      assertThat(stats.netRevenue()).isZero();
+      assertThat(stats.topProducts()).isEmpty();
+    }
+    assertThat(
+            report
+                .summary(
+                    vendor, business.id(), VendorSalesReport.Period.MONTH, earlier.toLocalDate())
+                .netRevenue())
+        .isEqualByComparingTo("25000");
+    assertThat(report.summary(vendor, business.id()).netRevenue()).isEqualByComparingTo("25000");
+  }
+
+  @Test
+  void weekStartsOnMondayAndDecemberEndsAtTheNextYearInCameroon() {
+    var sunday = java.time.LocalDate.of(2026, 12, 27);
+    var week = VendorSalesReport.range(VendorSalesReport.Period.WEEK, sunday);
+    var month = VendorSalesReport.range(VendorSalesReport.Period.MONTH, sunday);
+    assertThat(week.start().toString()).isEqualTo("2026-12-21T00:00+01:00");
+    assertThat(week.end().toString()).isEqualTo("2026-12-28T00:00+01:00");
+    assertThat(month.end().toString()).isEqualTo("2027-01-01T00:00+01:00");
+  }
+
+  @Test
   void checkoutRetryUsesSameReservationAndCancellationRestoresOnce() throws Exception {
     var request = request("a".repeat(64));
     OrderService.OrderCreated created;

@@ -91,7 +91,7 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 ## Important product and security rules
 
 - Agent accounts are global platform accounts, not accounts belonging to one vendor.
-- A user can act as a vendor, an agent, or both under one login where appropriate; roles and permissions must be explicit.
+- Vendor and sales-agent onboarding use separate accounts. Existing accounts with both roles retain access to their data.
 - A vendor can only access that vendor's private business data.
 - An agent can only access their own private profile, links, attributed orders and commission records, plus public/eligible product information.
 - Customers must not see private agent or vendor information.

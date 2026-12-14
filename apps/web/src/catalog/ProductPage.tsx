@@ -61,6 +61,7 @@ type ImportResult = {
 };
 
 type Props = {
+  onCommission?: (productId: string) => void;
   businessId: string;
   role: "OWNER" | "MANAGER" | "STAFF";
   language: "en" | "fr";
@@ -171,7 +172,7 @@ const words = {
   },
 } as const;
 
-export default function ProductPage({ businessId, role, language }: Props) {
+export default function ProductPage({ businessId, role, language, onCommission }: Props) {
   const api = useApi();
   const t = words[language];
   const canEdit = role !== "STAFF";
@@ -682,7 +683,7 @@ export default function ProductPage({ businessId, role, language }: Props) {
                   {product.price.toLocaleString(language === "fr" ? "fr-FR" : "en-US")} FCFA
                 </p>
                 {canEdit && (
-                  <div className="flex gap-2 border-t border-border/70 pt-3">
+                  <div className="flex flex-wrap gap-2 border-t border-border/70 pt-3">
                     <Button
                       variant="secondary"
                       size="sm"
@@ -705,6 +706,16 @@ export default function ProductPage({ businessId, role, language }: Props) {
                       )}
                       {product.archived ? t.restore : t.archive}
                     </Button>
+                    {!product.archived && onCommission && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => onCommission(product.id)}
+                      >
+                        {language === "fr" ? "Configurer la commission" : "Set agent commission"}
+                      </Button>
+                    )}
                   </div>
                 )}
               </CardContent>

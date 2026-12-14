@@ -10,7 +10,12 @@ import { Feedback, json, Pager, read, useMutation, useResource } from "./data";
 import PerformanceReport from "./Performance";
 import Ledger from "./Ledger";
 
-type Profile = { enrolled: boolean; payoutPhone: string | null };
+type Profile = {
+  enrolled: boolean;
+  payoutPhone: string | null;
+  payoutName: string | null;
+  canEnroll: boolean;
+};
 type Offer = {
   productId: string;
   name: string;
@@ -41,6 +46,9 @@ const words = {
     phone: "Payout phone number",
     save: "Save profile",
     profile: "Payout profile",
+    payoutName: "Name registered on the Mobile Money account",
+    separate: "Use a separate account to register as a sales agent.",
+    back: "Go to business workspace",
     offers: "Products to promote",
     activity: "My activity",
     search: "Search products or vendors",
@@ -72,6 +80,9 @@ const words = {
     phone: "Numéro de téléphone de versement",
     save: "Enregistrer le profil",
     profile: "Coordonnées de versement",
+    payoutName: "Nom enregistré sur le compte Mobile Money",
+    separate: "Utilisez un compte distinct pour vous inscrire comme agent commercial.",
+    back: "Ouvrir l’espace entreprise",
     offers: "Produits à promouvoir",
     activity: "Mon activité",
     search: "Rechercher un produit ou un vendeur",
@@ -272,18 +283,29 @@ export default function AgentPage({ language }: { language: Language }) {
   const api = useApi();
   const mutation = useMutation();
   const profile = useResource<Profile>("/agent/profile", mutation.revision);
-  const [tab, setTab] = useState<"offers" | "activity" | "profile">("offers");
+  const [tab, setTab] = useState<"offers" | "activity" | "profile">(() => {
+    const view = new URLSearchParams(window.location.search).get("tab");
+    return view === "profile" || view === "activity" ? view : "offers";
+  });
   const [revision, setRevision] = useState(0);
   const metrics = useResource<Metrics>(
     profile?.value?.enrolled && tab === "activity" ? "/agent/metrics" : null,
     revision,
   );
+  function selectTab(value: typeof tab) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", value);
+    window.history.replaceState(null, "", url);
+    setTab(value);
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const payoutPhone = String(new FormData(event.currentTarget).get("payoutPhone")).trim();
+    const form = new FormData(event.currentTarget);
+    const payoutPhone = String(form.get("payoutPhone")).trim();
+    const payoutName = String(form.get("payoutName")).trim();
     await mutation.run(async () => {
-      await read(api, "/agent/profile", json("PUT", { payoutPhone }));
-      setTab("offers");
+      await read(api, "/agent/profile", json("PUT", { payoutPhone, payoutName }));
+      if (!profile?.value?.enrolled) selectTab("offers");
     });
   }
   return (
@@ -305,14 +327,22 @@ export default function AgentPage({ language }: { language: Language }) {
               key={key}
               aria-pressed={tab === key}
               variant={tab === key ? "default" : "outline"}
-              onClick={() => setTab(key)}
+              onClick={() => selectTab(key)}
             >
               {t[key]}
             </Button>
           ))}
         </div>
       )}
-      {profile?.value && (!profile.value.enrolled || tab === "profile") && (
+      {profile?.value && !profile.value.canEnroll && (
+        <Card className="space-y-3 p-5">
+          <p>{t.separate}</p>
+          <Button asChild>
+            <a href="/workspace/overview">{t.back}</a>
+          </Button>
+        </Card>
+      )}
+      {profile?.value?.canEnroll && (!profile.value.enrolled || tab === "profile") && (
         <Card className="max-w-md p-5">
           <form onSubmit={save} className="grid gap-4">
             <Label>
@@ -324,6 +354,16 @@ export default function AgentPage({ language }: { language: Language }) {
                 pattern="(\+237)?6[0-9]{8}"
                 placeholder="+2376XXXXXXXX"
                 defaultValue={profile.value.payoutPhone ?? ""}
+                required
+              />
+            </Label>
+            <Label>
+              {t.payoutName}
+              <Input
+                name="payoutName"
+                autoComplete="name"
+                maxLength={120}
+                defaultValue={profile.value.payoutName ?? ""}
                 required
               />
             </Label>

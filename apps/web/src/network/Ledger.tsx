@@ -21,8 +21,12 @@ type Commission = {
   basis: number;
   originalAmount: number;
   amount: number;
+  amountExact?: string;
   status: string;
   payoutPhone?: string;
+  payoutName?: string;
+  businessPhone?: string | null;
+  settled?: boolean;
 };
 type CommissionEvent = {
   status: string;
@@ -38,7 +42,17 @@ type Payout = {
   reference: string;
   paidOn: string;
   businessName: string;
+  agentName: string;
   commissionIds: string[];
+};
+type AgentBalance = {
+  agentId: string;
+  agentName: string;
+  pending: number;
+  payable: number;
+  paid: number;
+  disputed: number;
+  payableCount: number;
 };
 const words = {
   en: {
@@ -62,6 +76,20 @@ const words = {
     eligible: "Eligible item value",
     current: "Current commission",
     bank: "Bank transfer",
+    byAgent: "Balances by agent",
+    showAgent: "View agent commissions",
+    showAll: "Show all agents",
+    batch: "Record a batch payout",
+    batchHelp: "Up to 100 payable commissions per transfer. Check the total before sending.",
+    stale: "No payable commissions are available. Refresh the balance.",
+    agent: "Agent",
+    nameUnprovided: "Recipient name not yet provided",
+    alreadyPaid: "Payout recorded",
+    contact: "Contact business about payment",
+    contactMissing: "This business has no contact number listed.",
+    copy: "Copy number",
+    copied: "Number copied",
+    call: "Call business",
     cash: "Cash",
     statuses: {
       PENDING: "Pending",
@@ -92,6 +120,20 @@ const words = {
     eligible: "Valeur admissible",
     current: "Commission actuelle",
     bank: "Virement bancaire",
+    byAgent: "Soldes par agent",
+    showAgent: "Voir les commissions de l’agent",
+    showAll: "Afficher tous les agents",
+    batch: "Enregistrer un versement groupé",
+    batchHelp: "Jusqu’à 100 commissions par transfert. Vérifiez le total avant d’envoyer.",
+    stale: "Aucune commission à verser. Actualisez le solde.",
+    agent: "Agent",
+    nameUnprovided: "Nom du bénéficiaire non renseigné",
+    alreadyPaid: "Versement enregistré",
+    contact: "Contacter le vendeur au sujet du versement",
+    contactMissing: "Cette entreprise n’a renseigné aucun numéro de contact.",
+    copy: "Copier le numéro",
+    copied: "Numéro copié",
+    call: "Appeler le vendeur",
     cash: "Espèces",
     statuses: {
       PENDING: "En attente",
@@ -134,8 +176,39 @@ export default function Ledger({
   const [additional, setAdditional] = useState<string[]>([]);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const mutation = useMutation();
+  const [agent, setAgent] = useState<string>();
+  const [balancePage, setBalancePage] = useState(0);
+  const [batch, setBatch] = useState<Commission[] | null>();
+  const [contactId, setContactId] = useState<string>();
+  const [copied, setCopied] = useState(false);
+  const balances = useResource<AgentBalance[]>(
+    businessId && view === "commissions"
+      ? base + "/agent-balances?page=" + (balancePage ?? 0)
+      : null,
+    mutation.revision,
+  );
+  function chooseAgent(id: string | undefined) {
+    setAgent(id);
+    setSelected(null);
+    setBatch(null);
+    setHistoryId(null);
+    setPage(0);
+  }
+
+  async function openBatch(agentId: string) {
+    await mutation.run(async () => {
+      const rows = await read<Commission[]>(api, base + "/agent-balances/" + agentId + "/payable");
+      setBatch(rows);
+      setSelected(rows[0] ?? null);
+      setAdditional(rows.slice(1).map((row) => row.id));
+      setAction("payout");
+      setRequestKey(crypto.randomUUID());
+    });
+  }
   const commissions = useResource<Commission[]>(
-    view === "commissions" ? base + "/commissions?page=" + page : null,
+    view === "commissions"
+      ? base + "/commissions?page=" + page + (agent && businessId ? "&agent=" + agent : "")
+      : null,
     mutation.revision,
   );
   const payouts = useResource<Payout[]>(
@@ -146,7 +219,7 @@ export default function Ledger({
     historyId ? base + "/commissions/" + historyId + "/events" : null,
     mutation.revision,
   );
-  const siblings = (commissions?.value ?? []).filter(
+  const siblings = (batch ?? commissions?.value ?? []).filter(
     (row) =>
       selected &&
       row.agentId === selected.agentId &&
@@ -154,9 +227,10 @@ export default function Ledger({
       row.id !== selected.id,
   );
   const settlementAmount =
-    BigInt(selected?.amount ?? 0) +
+    BigInt(selected?.amountExact ?? selected?.amount ?? 0) +
     siblings.reduce(
-      (total, row) => total + (additional.includes(row.id) ? BigInt(row.amount) : 0n),
+      (total, row) =>
+        total + (additional.includes(row.id) ? BigInt(row.amountExact ?? row.amount) : 0n),
       0n,
     );
   const resource = view === "commissions" ? commissions : payouts;
@@ -187,9 +261,89 @@ export default function Ledger({
         );
       }
       setSelected(null);
+      setBatch(null);
       onChanged?.();
     });
   }
+  function recordForm(c: Commission) {
+    return (
+      <form onSubmit={submit} className="grid max-w-md gap-3 pt-2">
+        {action === "payout" ? (
+          <>
+            <p className="text-sm">
+              {t.explain} {c.payoutName || t.nameUnprovided} · {c.payoutPhone}
+            </p>
+            {siblings.length > 0 && (
+              <fieldset className="space-y-2">
+                <legend className="mb-2 text-sm font-semibold">{t.also}</legend>
+                {siblings.map((row) => (
+                  <label className="flex gap-2 text-sm" key={row.id}>
+                    <input
+                      type="checkbox"
+                      checked={additional.includes(row.id)}
+                      onChange={(event) => {
+                        setAdditional((items) =>
+                          event.target.checked
+                            ? [...items, row.id]
+                            : items.filter((id) => id !== row.id),
+                        );
+                        setRequestKey(crypto.randomUUID());
+                      }}
+                    />
+                    {row.orderReference} · {row.productName} · {formatMoney(row.amount)}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <Label>
+              {t.amount}
+              <Input name="amount" type="number" readOnly value={settlementAmount.toString()} />
+            </Label>
+            <Label>
+              {t.method}
+              <select className={selectClass} name="method">
+                {["MTN_MOMO", "ORANGE_MONEY", "BANK", "CASH"].map((v) => (
+                  <option key={v} value={v}>
+                    {methodLabel(v, language)}
+                  </option>
+                ))}
+              </select>
+            </Label>
+            <Label>
+              {t.reference}
+              <Input required maxLength={100} name="reference" />
+            </Label>
+            <Label>
+              {t.paidOn}
+              <Input name="paidOn" required type="date" />
+            </Label>
+          </>
+        ) : (
+          <Label>
+            {t.reason}
+            <Input name="reason" required maxLength={500} />
+          </Label>
+        )}
+        <div className="flex gap-2">
+          <Button type="submit" disabled={mutation.busy}>
+            {t.save}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={mutation.busy}
+            onClick={() => {
+              setSelected(null);
+              setBatch(null);
+            }}
+          >
+            {t.cancel}
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap gap-2">
@@ -199,7 +353,7 @@ export default function Ledger({
             variant={view === v ? "default" : "outline"}
             aria-pressed={view === v}
             onClick={() => {
-              setSelected(null);
+              chooseAgent(undefined);
               setHistoryId(null);
               setPage(0);
               setView(v);
@@ -215,6 +369,72 @@ export default function Ledger({
         status={resource?.status ?? mutation.status}
         retry={mutation.refresh}
       />
+      {businessId && view === "commissions" && balances?.value && balances.value.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">{t.byAgent}</h2>
+            {agent && (
+              <Button variant="outline" onClick={() => chooseAgent(undefined)}>
+                {t.showAll}
+              </Button>
+            )}
+          </div>
+          {balances.value.map((row) => (
+            <Card key={row.agentId} className="space-y-3 p-4">
+              <h3 className="font-semibold break-words">
+                {row.agentName || t.agent} · {row.agentId.slice(0, 8)}
+              </h3>
+              <p className="flex flex-wrap gap-x-3 text-sm">
+                <span>
+                  {t.statuses.PENDING} {formatMoney(row.pending)}
+                </span>
+                <span>
+                  {t.statuses.PAYABLE} {formatMoney(row.payable)}
+                </span>
+                <span>
+                  {t.statuses.PAID} {formatMoney(row.paid)}
+                </span>
+                <span>
+                  {t.statuses.DISPUTED} {formatMoney(row.disputed)}
+                </span>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  aria-pressed={agent === row.agentId}
+                  onClick={() => chooseAgent(row.agentId)}
+                >
+                  {t.showAgent}
+                </Button>
+                {manage && row.payableCount > 0 && (
+                  <Button disabled={mutation.busy} onClick={() => void openBatch(row.agentId)}>
+                    {t.batch} ({row.payableCount})
+                  </Button>
+                )}
+              </div>
+              {batch && selected?.agentId === row.agentId && (
+                <div className="space-y-2 border-t pt-2">
+                  <p className="text-sm">{t.batchHelp}</p>
+                  {recordForm(selected)}
+                </div>
+              )}
+            </Card>
+          ))}
+          {batch?.length === 0 && <p role="status">{t.stale}</p>}
+          <Pager
+            language={language}
+            count={balances.value.length}
+            page={balancePage ?? 0}
+            setPage={(next) => {
+              chooseAgent(undefined);
+              setBalancePage(next);
+            }}
+          />
+        </section>
+      )}
+      {balances?.status !== undefined && (
+        <Feedback language={language} status={balances.status} retry={mutation.refresh} />
+      )}
       {resource?.value?.length === 0 && <p className="text-sm text-muted-foreground">{t.none}</p>}
       {commissions?.value?.map((c) => (
         <Card key={c.id} className="space-y-2 p-4">
@@ -227,7 +447,55 @@ export default function Ledger({
           <p className="text-sm">
             {c.orderReference} · {businessId ? c.agentName : c.businessName} ·{" "}
             {t.statuses[c.status as keyof typeof t.statuses] ?? c.status}
+            {c.settled && c.status !== "PAID" && <span> · {t.alreadyPaid}</span>}
           </p>
+          {!businessId && c.status === "PAYABLE" && !c.settled && (
+            <div className="space-y-2">
+              <Button
+                variant="outline"
+                size="sm"
+                aria-expanded={contactId === c.id}
+                onClick={() => {
+                  setContactId(contactId === c.id ? undefined : c.id);
+                  setCopied(false);
+                }}
+              >
+                {t.contact}
+              </Button>
+              {contactId === c.id &&
+                (c.businessPhone ? (
+                  <div className="flex flex-wrap items-end gap-2">
+                    <Label>
+                      {t.contact}
+                      <Input
+                        readOnly
+                        value={c.businessPhone}
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
+                    </Label>
+                    {/^\+?[0-9]{6,15}$/.test(c.businessPhone.replace(/[ .()-]/g, "")) && (
+                      <Button variant="outline" asChild>
+                        <a href={"tel:" + c.businessPhone.replace(/[ .()-]/g, "")}>{t.call}</a>
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        void navigator.clipboard?.writeText(c.businessPhone!).then(
+                          () => setCopied(true),
+                          () => setCopied(false),
+                        )
+                      }
+                    >
+                      {t.copy}
+                    </Button>
+                    {copied && <span role="status">{t.copied}</span>}
+                  </div>
+                ) : (
+                  <p className="text-sm">{t.contactMissing}</p>
+                ))}
+            </div>
+          )}
           <p className="text-xs text-muted-foreground">
             {t.eligible} {formatMoney(c.basis)} ·{" "}
             {c.kind === "PERCENT" ? c.value + "%" : formatMoney(c.value)} · {t.original}{" "}
@@ -273,6 +541,7 @@ export default function Ledger({
                   size="sm"
                   onClick={() => {
                     setSelected(c);
+                    setBatch(null);
                     setAction("payout");
                     setAdditional([]);
                     setRequestKey(crypto.randomUUID());
@@ -286,6 +555,7 @@ export default function Ledger({
                 size="sm"
                 onClick={() => {
                   setSelected(c);
+                  setBatch(null);
                   setAction("dispute");
                 }}
               >
@@ -293,90 +563,13 @@ export default function Ledger({
               </Button>
             </div>
           )}
-          {selected?.id === c.id && (
-            <form onSubmit={submit} className="grid max-w-md gap-3 pt-2">
-              {action === "payout" ? (
-                <>
-                  <p className="text-sm">
-                    {t.explain} {c.payoutPhone}
-                  </p>
-                  {siblings.length > 0 && (
-                    <fieldset className="space-y-2">
-                      <legend className="mb-2 text-sm font-semibold">{t.also}</legend>
-                      {siblings.map((row) => (
-                        <label className="flex gap-2 text-sm" key={row.id}>
-                          <input
-                            type="checkbox"
-                            checked={additional.includes(row.id)}
-                            onChange={(event) => {
-                              setAdditional((items) =>
-                                event.target.checked
-                                  ? [...items, row.id]
-                                  : items.filter((id) => id !== row.id),
-                              );
-                              setRequestKey(crypto.randomUUID());
-                            }}
-                          />
-                          {row.orderReference} · {row.productName} · {formatMoney(row.amount)}
-                        </label>
-                      ))}
-                    </fieldset>
-                  )}
-                  <Label>
-                    {t.amount}
-                    <Input
-                      name="amount"
-                      type="number"
-                      readOnly
-                      value={settlementAmount.toString()}
-                    />
-                  </Label>
-                  <Label>
-                    {t.method}
-                    <select className={selectClass} name="method">
-                      {["MTN_MOMO", "ORANGE_MONEY", "BANK", "CASH"].map((v) => (
-                        <option key={v} value={v}>
-                          {methodLabel(v, language)}
-                        </option>
-                      ))}
-                    </select>
-                  </Label>
-                  <Label>
-                    {t.reference}
-                    <Input required maxLength={100} name="reference" />
-                  </Label>
-                  <Label>
-                    {t.paidOn}
-                    <Input name="paidOn" required type="date" />
-                  </Label>
-                </>
-              ) : (
-                <Label>
-                  {t.reason}
-                  <Input name="reason" required maxLength={500} />
-                </Label>
-              )}
-              <div className="flex gap-2">
-                <Button type="submit" disabled={mutation.busy}>
-                  {t.save}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={mutation.busy}
-                  onClick={() => setSelected(null)}
-                >
-                  {t.cancel}
-                </Button>
-              </div>
-            </form>
-          )}
+          {selected?.id === c.id && !batch && recordForm(c)}
         </Card>
       ))}
       {payouts?.value?.map((p) => (
         <Card key={p.id} className="space-y-1 p-4">
           <div className="flex justify-between gap-2">
-            <strong>{p.businessName}</strong>
+            <strong>{businessId ? p.agentName || t.agent : p.businessName}</strong>
             <strong>{formatMoney(p.amount)}</strong>
           </div>
           <p className="text-sm">
@@ -400,6 +593,7 @@ export default function Ledger({
           count={resource.value.length}
           setPage={(v) => {
             setSelected(null);
+            setBatch(null);
             setPage(v);
           }}
           language={language}

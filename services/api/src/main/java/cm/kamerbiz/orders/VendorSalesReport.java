@@ -3,9 +3,16 @@ package cm.kamerbiz.orders;
 import cm.kamerbiz.business.BusinessMembershipAuthorizationService;
 import cm.kamerbiz.business.BusinessRole;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -13,7 +20,9 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class VendorSalesReport {
@@ -26,17 +35,69 @@ public class VendorSalesReport {
     this.authorization = authorization;
   }
 
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public Summary summary(Jwt jwt, UUID businessId) {
+    return summary(jwt, businessId, Period.ALL);
+  }
+
+  public enum Period {
+    DAY,
+    WEEK,
+    MONTH,
+    ALL
+  }
+
+  static final ZoneId SALES_ZONE = ZoneId.of("Africa/Douala");
+
+  record Range(OffsetDateTime start, OffsetDateTime end) {}
+
+  static Range range(Period period, LocalDate today) {
+    LocalDate start =
+        switch (period) {
+          case DAY -> today;
+          case WEEK -> today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+          case MONTH -> today.withDayOfMonth(1);
+          case ALL -> LocalDate.of(1970, 1, 1);
+        };
+    LocalDate end =
+        switch (period) {
+          case DAY -> start.plusDays(1);
+          case WEEK -> start.plusWeeks(1);
+          case MONTH -> start.plusMonths(1);
+          case ALL -> LocalDate.of(9999, 1, 1);
+        };
+    return new Range(
+        start.atStartOfDay(SALES_ZONE).toOffsetDateTime(),
+        end.atStartOfDay(SALES_ZONE).toOffsetDateTime());
+  }
+
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public Summary summary(Jwt jwt, UUID businessId, Period period) {
+    return summary(jwt, businessId, period, null);
+  }
+
   @GetMapping("/api/v1/businesses/{businessId}/sales-summary")
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-  public Summary summary(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID businessId) {
+  public Summary summary(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID businessId,
+      @RequestParam(defaultValue = "ALL") Period period,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate date) {
+    if (date != null && (date.getYear() < 1970 || date.getYear() > 9998)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date outside the report range.");
+    }
+    var range = range(period, date == null ? LocalDate.now(SALES_ZONE) : date);
     authorization.requireMembership(jwt, businessId, Set.of(BusinessRole.values()));
     List<PaymentCount> payments =
         jdbc.query(
             """
-            select payment_status, count(*) from customer_order where business_id = ? group by payment_status order by payment_status
+            select payment_status, count(*) from customer_order where business_id = ? and created_at >= ? and created_at < ? group by payment_status order by payment_status
             """,
             (rs, n) -> new PaymentCount(rs.getString(1), rs.getLong(2)),
-            businessId);
+            businessId,
+            range.start(),
+            range.end());
     List<TopProduct> top =
         jdbc.query(
             """
@@ -47,7 +108,7 @@ public class VendorSalesReport {
             select p.id, p.name, sum(i.quantity-coalesce(r.units,0)) units, sum(i.line_total-coalesce(r.amount,0)) revenue
             from customer_order o join customer_order_item i on i.order_id = o.id
             join product p on p.id = i.product_id left join refunds r on r.order_item_id = i.id
-            where o.business_id = ? and o.payment_status = 'VERIFIED'
+            where o.business_id = ? and o.payment_status = 'VERIFIED' and o.created_at >= ? and o.created_at < ?
             group by p.id,p.name having sum(i.line_total-coalesce(r.amount,0)) > 0
             order by revenue desc,units desc,p.id limit 10
             """,
@@ -58,7 +119,9 @@ public class VendorSalesReport {
                     rs.getLong(3),
                     rs.getBigDecimal(4)),
             businessId,
-            businessId);
+            businessId,
+            range.start(),
+            range.end());
     return jdbc.queryForObject(
         """
         with inventory as (
@@ -72,7 +135,7 @@ public class VendorSalesReport {
             coalesce(sum(total_amount) filter (where payment_status='VERIFIED'),0) gross,
             coalesce(sum(refunded_amount),0) refunds,
             coalesce(round(avg(total_amount-refunded_amount) filter (where payment_status='VERIFIED'),2),0) average_value
-          from customer_order where business_id = ?
+          from customer_order where business_id = ? and created_at >= ? and created_at < ?
         )
         select orders,completed,verified,gross,refunds,gross-refunds net,average_value,units,unavailable,low from totals cross join inventory
         """,
@@ -91,7 +154,22 @@ public class VendorSalesReport {
                 top,
                 payments),
         businessId,
-        businessId);
+        businessId,
+        range.start(),
+        range.end());
+  }
+
+  public record PendingPayments(long count) {}
+
+  @GetMapping("/api/v1/businesses/{businessId}/payments/pending-count")
+  public PendingPayments pendingPayments(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID businessId) {
+    authorization.requireMembership(jwt, businessId, Set.of(BusinessRole.values()));
+    return new PendingPayments(
+        jdbc.queryForObject(
+            "select count(*) from customer_order where business_id=? and payment_status='SUBMITTED'",
+            Long.class,
+            businessId));
   }
 
   @GetMapping("/api/v1/businesses/{businessId}/overview")

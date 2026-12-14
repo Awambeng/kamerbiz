@@ -2,17 +2,17 @@
 
 ## Agents
 
-Sign in using the same identity you use elsewhere in KamerBiz. Set an agent payout number in Cameroon mobile format, for example `+2376XXXXXXXX`. This registers an independent agent profile. Store owners can also register as agents and promote products sold by other businesses.
+Choose **Register as a sales agent** and use a separate account from your business workspace. Set a payout number in Cameroon mobile format, for example `+2376XXXXXXXX`, and enter the name registered on that Mobile Money account. This registers an independent agent profile. Existing accounts with both roles retain their historical records and agent functions.
 
 Search the marketplace by product or business name or choose a category. Review the displayed unit price, commission kind, value and vendor conditions. Generate a link for the selected product. Copy that link into WhatsApp, Facebook, TikTok or another channel. Use the link the platform returns to preserve the referral. Opening the public link sends a buyer to the product in the vendor's store.
 
-A referral click by itself creates no earnings. On an attributed checkout, the line appears as pending. Payment verification and completed fulfilment make it payable. Each payout names the business, transfer method, external reference, payment date and covered commission IDs. Compare the receipt with the money you received. Open a dispute from an affected commission and give a reason if they differ. Changing your payout number affects the contact shown for future payments.
+A referral click by itself creates no earnings. On an attributed checkout, the line appears as pending. Payment verification and completed fulfilment make it payable. Each payout names the business, transfer method, external reference, payment date and covered commission IDs. Compare the receipt with the money you received. Open a dispute from an affected commission and give a reason if they differ. Changing your payout details affects the name and number shown for future payments. On a payable commission, **Contact business about payment** displays the vendor’s configured public number for copying or calling when available.
 
 ## Vendors
 
-Choose a product in your business and set its promotion terms. A fixed value is XAF per qualifying unit. A percentage uses the net merchandise subtotal. Supply any conditions the agent needs before promoting the product. Disable promotion to stop future referrals. Existing eligible clicks retain their recorded terms for 30 days.
+Open **Products → Set agent commission**, or choose a product under **Agent commissions → Promotion settings**. A fixed value is XAF per qualifying unit. A percentage uses the net merchandise subtotal. Supply any conditions the agent needs before promoting the product. Disable promotion to stop future referrals. Existing eligible clicks retain their recorded terms for 30 days.
 
-Review the commissions for your own business. After you verify payment and complete delivery or pickup, eligible earnings become payable. Pay the agent outside KamerBiz, then record the amount, method, date, actual transfer reference and the commissions settled. Verify the displayed payout contact with the recipient before sending money. The receipt view preserves the amount actually recorded even after a refund. Record merchandise refunds and returned quantities against the affected order line. Record delivery-only refunds separately.
+Review balances by agent under **Agent commissions**. Each agent’s row shows pending, payable, paid and disputed amounts and opens the filtered ledger. **Record a batch payout** loads up to 100 payable entries for that agent. It uses the existing exact-amount and duplicate-settlement safeguards. After you verify payment and complete delivery or pickup, eligible earnings become payable. Pay the agent outside KamerBiz, then record the amount, method, date, actual transfer reference and the commissions settled. Verify the displayed payout contact with the recipient before sending money. The receipt view preserves the amount actually recorded even after a refund. Record merchandise refunds and returned quantities against the affected order line. Record delivery-only refunds separately.
 
 Use **Report a discrepancy** on a commission to open a dispute with a reason, including after payment or reversal. Disputed commissions cannot be selected for another payout. An administrator reviews the history and records the resolution. Opening a dispute preserves the historical external transfer record.
 
@@ -27,7 +27,7 @@ All paths below are relative to `/api/v1`. Authenticated routes require a bearer
 | Method and path                                         | Request or response                                                                                                      |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | GET /agent/profile                                      | Returns enrolled and payoutPhone.                                                                                        |
-| PUT /agent/profile                                      | Send payoutPhone to register or update.                                                                                  |
+| PUT /agent/profile                                      | Send payoutPhone and payoutName to register or update.                                                                   |
 | GET /agent/offers                                       | Optional q, category and page. Returns product information, current terms and vendor name.                               |
 | POST /agent/links/{productId}                           | Returns a reusable relative url.                                                                                         |
 | GET /public/referrals/{token}                           | Returns 303 to the product and sets the browser cookie on a valid visit.                                                 |

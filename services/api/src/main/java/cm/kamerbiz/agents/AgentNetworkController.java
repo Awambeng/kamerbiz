@@ -113,8 +113,23 @@ public class AgentNetworkController {
   public List<CommissionService.Commission> vendorClaims(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID business,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(required = false) UUID agent) {
+    return ledger.vendorCommissions(jwt, business, page, agent);
+  }
+
+  @GetMapping("/businesses/{business}/agent-balances")
+  public List<CommissionService.AgentBalance> vendorBalances(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID business,
       @RequestParam(defaultValue = "0") int page) {
-    return ledger.vendorCommissions(jwt, business, page);
+    return ledger.vendorBalances(jwt, business, page);
+  }
+
+  @GetMapping("/businesses/{business}/agent-balances/{agent}/payable")
+  public List<CommissionService.Commission> payableBatch(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID business, @PathVariable UUID agent) {
+    return ledger.payableBatch(jwt, business, agent);
   }
 
   @GetMapping("/agent/payouts")

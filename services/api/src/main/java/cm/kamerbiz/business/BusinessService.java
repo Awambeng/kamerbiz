@@ -45,6 +45,10 @@ public class BusinessService {
   @Transactional
   public BusinessResponse create(Jwt jwt, CreateBusinessRequest request) {
     UserAccount user = identityService.synchronize(jwt);
+    identityService.lockWorkspace(user.getId());
+    if (identityService.isAgent(user)) {
+      throw new AccessDeniedException("Use a separate account to register a business.");
+    }
     String name = request.name().trim();
     String slug = uniqueSlug(name);
     BusinessAccount business = businessRepository.save(new BusinessAccount(name, slug));

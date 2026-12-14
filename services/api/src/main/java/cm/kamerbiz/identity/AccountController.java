@@ -24,9 +24,15 @@ public class AccountController {
         account.getEmail(),
         account.getDisplayName(),
         account.isEmailVerified(),
-        identityService.isPlatformAdmin(account));
+        identityService.isPlatformAdmin(account),
+        identityService.isAgent(account));
   }
 
   public record AccountResponse(
-      UUID id, String email, String displayName, boolean emailVerified, boolean platformAdmin) {}
+      UUID id,
+      String email,
+      String displayName,
+      boolean emailVerified,
+      boolean platformAdmin,
+      boolean agent) {}
 }

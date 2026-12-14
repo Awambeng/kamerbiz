@@ -16,7 +16,7 @@ type AuthContextValue = {
   displayName: string | null;
   error: string | null;
   signIn: (locale: string) => void;
-  register: (locale: string) => void;
+  register: (locale: string, path: string) => void;
   accountUrl: string | null;
   signOut: () => void;
   getAccessToken: () => Promise<string>;
@@ -82,13 +82,16 @@ export function KeycloakProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback((locale: string) => {
     void keycloak
-      ?.login({ locale, redirectUri: window.location.origin + window.location.pathname })
+      ?.login({
+        locale,
+        redirectUri: window.location.origin + window.location.pathname + window.location.search,
+      })
       .catch(() => setError("identity"));
   }, []);
 
-  const register = useCallback((locale: string) => {
+  const register = useCallback((locale: string, path: string) => {
     void keycloak
-      ?.register({ locale, redirectUri: window.location.origin + window.location.pathname })
+      ?.register({ locale, redirectUri: new URL(path, window.location.origin).href })
       .catch(() => setError("identity"));
   }, []);
 

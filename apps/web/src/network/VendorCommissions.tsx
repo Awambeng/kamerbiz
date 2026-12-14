@@ -16,6 +16,8 @@ const words = {
     product: "Product",
     pick: "Choose a product",
     enabled: "Allow agents to promote this product",
+    active: "Promotion is on",
+    inactive: "Promotion is off",
     kind: "Commission type",
     fixed: "Fixed FCFA per unit",
     percent: "Percentage of item value",
@@ -30,6 +32,8 @@ const words = {
     product: "Produit",
     pick: "Choisir un produit",
     enabled: "Autoriser les agents à promouvoir ce produit",
+    active: "Promotion activée",
+    inactive: "Promotion désactivée",
     kind: "Type de commission",
     fixed: "Montant fixe en FCFA par unité",
     percent: "Pourcentage de la valeur de l’article",
@@ -60,6 +64,7 @@ function TermsForm({
   const mutation = useMutation();
   const terms = useResource<Terms>(path, mutation.revision);
   const [kind, setKind] = useState<string>();
+  const [enabled, setEnabled] = useState<boolean>();
   const [saved, setSaved] = useState(false);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,16 +75,19 @@ function TermsForm({
         api,
         path,
         json("PUT", {
-          enabled: form.has("enabled"),
-          kind: form.get("kind"),
-          value: Number(form.get("value")),
+          enabled: isEnabled,
+          kind: current,
+          value: isEnabled ? Number(form.get("value")) : 0,
           conditions: form.get("conditions"),
         }),
       );
+      setEnabled(undefined);
+      setKind(undefined);
       setSaved(true);
     });
   }
   const current = kind ?? terms?.value?.kind ?? "FIXED";
+  const isEnabled = enabled ?? terms?.value?.enabled ?? false;
   return (
     <>
       <Feedback
@@ -90,14 +98,21 @@ function TermsForm({
       />
       {terms?.value && (
         <form onSubmit={save} className="grid max-w-xl gap-3">
+          <p className="text-sm font-medium">{terms.value.enabled ? t.active : t.inactive}</p>
           <Label className="flex items-center gap-2">
-            <input type="checkbox" name="enabled" defaultChecked={terms.value.enabled} />
+            <input
+              type="checkbox"
+              name="enabled"
+              checked={isEnabled}
+              onChange={(event) => setEnabled(event.target.checked)}
+            />
             {t.enabled}
           </Label>
           <Label>
             {t.kind}
             <select
               name="kind"
+              disabled={!isEnabled}
               className={selectClass}
               value={current}
               onChange={(e) => setKind(e.target.value)}
@@ -109,7 +124,8 @@ function TermsForm({
           <Label>
             {t.value}
             <Input
-              required
+              required={isEnabled}
+              disabled={!isEnabled}
               name="value"
               type="number"
               min="0"
@@ -133,14 +149,17 @@ export default function VendorCommissions({
   businessId,
   language,
   manage,
+  initialProductId = "",
 }: {
   businessId: string;
   language: Language;
   manage: boolean;
+  initialProductId?: string;
 }) {
   const base = "/businesses/" + businessId;
   const t = words[language];
-  const [id, setId] = useState("");
+  const [pickedId, setId] = useState<string>();
+  const id = pickedId ?? initialProductId;
   const [revision, setRevision] = useState(0);
   const list = useResource<Product[]>(manage ? base + "/products" : null, revision);
   const product = list?.value?.find((p) => p.id === id);

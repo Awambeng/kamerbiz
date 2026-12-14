@@ -101,6 +101,31 @@ class AdministrationIntegrationTest {
   }
 
   @Test
+  @Transactional
+  void marksAllUnreadPagesForOneAccountAndDoesNotAffectOtherAccounts() throws Exception {
+    Jwt recipient = token(), other = token();
+    var recipientId = identities.synchronize(recipient).getId();
+    var otherId = identities.synchronize(other).getId();
+    db.update(
+        "insert into account_notification(user_id,kind,reference) select ?, 'NEW_ORDER', n::text from generate_series(1,55) n",
+        recipientId);
+    db.update(
+        "insert into account_notification(user_id,kind,reference) values(?, 'NEW_ORDER', 'unrelated')",
+        otherId);
+    http.perform(get("/api/v1/account/notifications/unread").with(jwt().jwt(recipient)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.count").value(55));
+    for (int i = 0; i < 2; i++) {
+      http.perform(post("/api/v1/account/notifications/read-all").with(jwt().jwt(recipient)))
+          .andExpect(status().isNoContent());
+    }
+    http.perform(get("/api/v1/account/notifications/unread").with(jwt().jwt(recipient)))
+        .andExpect(jsonPath("$.count").value(0));
+    http.perform(get("/api/v1/account/notifications/unread").with(jwt().jwt(other)))
+        .andExpect(jsonPath("$.count").value(1));
+  }
+
+  @Test
   void simultaneousFirstRequestsUseOneIdentity() throws Exception {
     Jwt user = token();
     var barrier = new CyclicBarrier(2);

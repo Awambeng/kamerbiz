@@ -47,6 +47,8 @@ const words = {
     cancel: "Cancel",
     notifications: "Notifications",
     read: "Mark as read",
+    readAll: "Mark all as read",
+    unread: "Unread",
     none: "No notifications on this page.",
     events: {
       NEW_ORDER: "New order",
@@ -81,6 +83,8 @@ const words = {
     cancel: "Annuler",
     notifications: "Notifications",
     read: "Marquer comme lu",
+    readAll: "Tout marquer comme lu",
+    unread: "Non lu",
     none: "Aucune notification sur cette page.",
     events: {
       NEW_ORDER: "Nouvelle commande",
@@ -216,15 +220,41 @@ function noticeLabel(kind: string, language: Language) {
   }
   return kind;
 }
-export function Notifications({ language }: { language: Language }) {
+export function Notifications({
+  language,
+  onChanged,
+}: {
+  language: Language;
+  onChanged?: () => void;
+}) {
   const t = words[language];
   const api = useApi();
   const mutation = useMutation();
   const [page, setPage] = useState(0);
   const list = useResource<Notice[]>("/account/notifications?page=" + page, mutation.revision);
+  const unread = useResource<{ count: number }>("/account/notifications/unread", mutation.revision);
+  async function markRead(id?: string) {
+    await mutation.run(async () => {
+      await read(
+        api,
+        id ? "/account/notifications/" + id + "/read" : "/account/notifications/read-all",
+        { method: "POST" },
+      );
+      onChanged?.();
+    });
+  }
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-bold">{t.notifications}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">{t.notifications}</h1>
+        <Button
+          variant="outline"
+          disabled={mutation.busy || !unread?.value?.count}
+          onClick={() => void markRead()}
+        >
+          {t.readAll}
+        </Button>
+      </div>
       <Feedback
         language={language}
         loading={!list}
@@ -236,7 +266,12 @@ export function Notifications({ language }: { language: Language }) {
         <Card className="p-4" key={n.id}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="font-semibold">{noticeLabel(n.kind, language)}</p>
+              <p className="font-semibold">
+                {noticeLabel(n.kind, language)}{" "}
+                {!n.readAt && (
+                  <span className="ml-2 text-xs font-semibold text-primary">{t.unread}</span>
+                )}
+              </p>
               <p className="text-sm">
                 {n.reference} · {new Date(n.createdAt).toLocaleString(language + "-CM")}
               </p>
@@ -246,11 +281,7 @@ export function Notifications({ language }: { language: Language }) {
                 variant="outline"
                 size="sm"
                 disabled={mutation.busy}
-                onClick={() =>
-                  void mutation.run(async () => {
-                    await read(api, "/account/notifications/" + n.id + "/read", { method: "POST" });
-                  })
-                }
+                onClick={() => void markRead(n.id)}
               >
                 {t.read}
               </Button>

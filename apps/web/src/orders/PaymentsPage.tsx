@@ -18,7 +18,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { PaymentMark } from "@/components/ui/payment-method";
 import { StatusBadge } from "@/components/ui/status-badge";
 
-type Props = { businessId: string; language: "en" | "fr"; role: "OWNER" | "MANAGER" | "STAFF" };
+type Props = {
+  businessId: string;
+  language: "en" | "fr";
+  role: "OWNER" | "MANAGER" | "STAFF";
+  onReviewed?: () => void;
+};
 type Method = {
   id?: string;
   type: "MTN_MOMO" | "ORANGE_MONEY";
@@ -124,7 +129,7 @@ const words = {
 const money = (value: number) =>
   new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
-export default function PaymentsPage({ businessId, language, role }: Props) {
+export default function PaymentsPage({ businessId, language, role, onReviewed }: Props) {
   const api = useApi();
   const t = words[language];
   const [methods, setMethods] = useState<Method[]>([
@@ -253,6 +258,7 @@ export default function PaymentsPage({ businessId, language, role }: Props) {
         body: JSON.stringify({ decision, reason: note }),
       });
       if (!response.ok) throw new Error();
+      onReviewed?.();
       await load();
     } catch {
       setError(t.failed);

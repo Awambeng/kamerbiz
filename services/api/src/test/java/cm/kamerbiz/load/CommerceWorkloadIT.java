@@ -68,7 +68,7 @@ class CommerceWorkloadIT {
     var business =
         businesses.create(
             vendor, new BusinessService.CreateBusinessRequest("Load " + UUID.randomUUID()));
-    agents.enroll(agent, new AgentNetworkService.ProfileUpdate("+237600000001"));
+    agents.enroll(agent, new AgentNetworkService.ProfileUpdate("+237600000001", "QA Recipient"));
     var method =
         payments.saveMethod(
             vendor, business.id(), "MTN_MOMO", "Synthetic vendor", "000000000", true);

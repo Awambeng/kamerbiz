@@ -14,7 +14,12 @@ async function checkAccessibility(page: Page) {
 const runId = () => randomUUID().slice(0, 8);
 async function register(page: Page, path: string, role: string, id: string) {
   await page.goto(path);
-  await page.getByRole("button", { name: "Create an account" }).click();
+  await page
+    .getByRole("button", {
+      name: path === "/agent" ? "Register as a sales agent" : "Register a business",
+      exact: true,
+    })
+    .click();
   await page.locator('input[name="firstName"]').fill(role);
   await page.locator('input[name="lastName"]').fill("Pilot");
   await page
@@ -64,9 +69,12 @@ test("French landing, accessible names, mobile layout and identity navigation", 
   await page.goto("/");
   await page.getByRole("button", { name: "FR", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-  await expect(page.getByRole("button", { name: "Créer un compte" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inscrire une entreprise" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "S’inscrire comme agent commercial" }),
+  ).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Créer un compte" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inscrire une entreprise" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await checkAccessibility(page);
   await page.getByRole("button", { name: "Se connecter à KamerBiz" }).click();
@@ -97,18 +105,34 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       guest = await customerContext.newPage();
     await register(vendor, "/", "Vendor", id);
     await setupStore(vendor, business, name);
+    await vendor.getByRole("button", { name: "Business profile", exact: true }).first().click();
+    await vendor.getByLabel("Phone number", { exact: true }).fill("677000010");
+    await vendor.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(vendor.getByText("Your changes have been saved.")).toBeVisible();
     await configurePayments(vendor, business);
-    await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();
-    await vendor
-      .getByRole("combobox", { name: "Product", exact: true })
-      .selectOption({ label: name + " · 1 200 FCFA" });
+    await vendor.getByRole("button", { name: "Products", exact: true }).click();
+    const productsPath = new URL(vendor.url()).pathname;
+    await vendor.reload();
+    await expect(vendor.getByRole("heading", { name, exact: true })).toBeVisible();
+    expect(new URL(vendor.url()).pathname).toBe(productsPath);
+    await expect(
+      vendor.getByRole("button", { name: "Sales agent workspace", exact: true }),
+    ).toHaveCount(0);
+    await vendor.getByRole("button", { name: "Set agent commission", exact: true }).click();
+    await expect(
+      vendor.getByRole("combobox", { name: "Product", exact: true }).locator("option:checked"),
+    ).toHaveText(name + " · 1 200 FCFA");
     await vendor.getByLabel("Allow agents to promote this product").check();
     await vendor.getByLabel("Commission value").fill("300");
     await vendor.getByLabel("Promotion conditions").fill("Share the current catalogue price.");
     await vendor.getByRole("button", { name: "Save terms" }).click();
     await expect(vendor.getByText("Commission terms saved.")).toBeVisible();
     await register(agent, "/agent", "Agent", id);
+    await expect(
+      agent.getByRole("button", { name: /Add business|New business|Administration/ }),
+    ).toHaveCount(0);
     await agent.getByLabel("Payout phone number").fill("677000008");
+    await agent.getByLabel("Name registered on the Mobile Money account").fill("QA Recipient");
     await agent.getByRole("button", { name: "Become a sales agent" }).click();
     await agent.getByLabel("Search products or vendors").fill(name);
     await agent.getByRole("button", { name: "Filter", exact: true }).click();
@@ -143,10 +167,24 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await agent.getByRole("button", { name: "My activity" }).click();
     await expect(agent.getByText(/· Pending/)).toBeVisible();
     await vendor.getByRole("button", { name: "Payments", exact: true }).click();
+    await expect(vendor.getByRole("button", { name: "Payments", exact: true })).toHaveAttribute(
+      "aria-description",
+      "1",
+    );
     await vendor.getByRole("button", { name: "View receipt" }).click();
     await expect(vendor.getByRole("dialog").locator("img")).toBeVisible();
     await vendor.keyboard.press("Escape");
     await vendor.getByRole("button", { name: "Confirm payment" }).click();
+    await expect(vendor.getByRole("button", { name: "Payments", exact: true })).not.toHaveAttribute(
+      "aria-description",
+      "1",
+    );
+    await vendor.getByRole("button", { name: "Notifications", exact: true }).click();
+    await expect(
+      vendor.getByRole("button", { name: "Notifications", exact: true }),
+    ).toHaveAttribute("aria-description", /[1-9]/);
+    await vendor.getByRole("button", { name: "Mark all as read" }).click();
+    await expect(vendor.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
     await vendor.getByRole("button", { name: "Orders", exact: true }).click();
     await vendor.getByLabel("Fulfilment status").selectOption("READY_FOR_PICKUP");
     await expect(vendor.getByLabel("Fulfilment status")).toHaveValue("READY_FOR_PICKUP");
@@ -158,8 +196,31 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
+    await agent.reload();
+    await expect(agent.getByRole("button", { name: "My activity", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await agent.getByRole("button", { name: "Contact business about payment" }).click();
+    await expect(agent.getByRole("link", { name: "Call business" })).toHaveAttribute(
+      "href",
+      "tel:677000010",
+    );
+    await vendor.getByRole("button", { name: "Overview", exact: true }).click();
+    await vendor.getByLabel("Sales period").selectOption("DAY");
+    await vendor.reload();
+    await expect(vendor.getByLabel("Sales period")).toHaveValue("DAY");
+    await expect(vendor.getByText("Net verified revenue").locator("..")).toContainText(
+      "1 200 FCFA",
+    );
+    await vendor.getByLabel("Date within period").fill("2020-01-01");
+    await vendor.reload();
+    await expect(vendor.getByLabel("Date within period")).toHaveValue("2020-01-01");
+    await expect(vendor.getByText("Net verified revenue").locator("..")).toContainText("0 FCFA");
     await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();
-    await vendor.getByRole("button", { name: "Record direct payout" }).click();
+    await expect(vendor.getByRole("heading", { name: "Balances by agent" })).toBeVisible();
+    await vendor.getByRole("button", { name: "Record a batch payout (1)" }).click();
+    await expect(vendor.getByText(/QA Recipient/)).toBeVisible();
     await vendor.getByLabel("Transfer reference").fill("PAY-" + id);
     await vendor.getByLabel("Payment date").fill(new Date().toISOString().slice(0, 10));
     await vendor.getByRole("button", { name: "Save record" }).click();

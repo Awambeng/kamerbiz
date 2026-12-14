@@ -13,7 +13,11 @@ type Summary = {
 };
 const words = {
   en: {
-    title: "Lifetime sales",
+    title: "Sales report",
+    periods: { DAY: "Day", WEEK: "Week", MONTH: "Month", ALL: "All time" },
+    period: "Sales period",
+    date: "Date within period",
+    basis: "By order date in Cameroon. Net revenue includes recorded refunds on those orders.",
     netRevenue: "Net verified revenue",
     refundedAmount: "Recorded refunds",
     averageOrderValue: "Average verified order after refunds",
@@ -24,7 +28,17 @@ const words = {
     empty: "No verified product sales yet.",
   },
   fr: {
-    title: "Ventes cumulées",
+    title: "Rapport des ventes",
+    periods: {
+      DAY: "Jour",
+      WEEK: "Semaine",
+      MONTH: "Mois",
+      ALL: "Depuis le début",
+    },
+    period: "Période des ventes",
+    date: "Date dans la période",
+    basis:
+      "Par date de commande au Cameroun. Les recettes nettes tiennent compte des remboursements de ces commandes.",
     netRevenue: "Recettes vérifiées nettes",
     refundedAmount: "Remboursements enregistrés",
     averageOrderValue: "Panier moyen vérifié après remboursement",
@@ -43,11 +57,80 @@ export default function SalesSummary({
   language: Language;
 }) {
   const t = words[language];
+  type Period = keyof typeof t.periods;
+  const [period, setPeriod] = useState<Period>(() => {
+    const value = new URLSearchParams(window.location.search).get("period");
+    return value === "DAY" || value === "WEEK" || value === "MONTH" ? value : "ALL";
+  });
+  const [date, setDate] = useState(() => {
+    const value = new URLSearchParams(window.location.search).get("date") ?? "";
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+  });
+  const todayParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Douala",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const today = ["year", "month", "day"]
+    .map((part) => todayParts.find(({ type }) => type === part)?.value)
+    .join("-");
   const [revision, setRevision] = useState(0);
-  const report = useResource<Summary>("/businesses/" + businessId + "/sales-summary", revision);
+  const report = useResource<Summary>(
+    "/businesses/" +
+      businessId +
+      "/sales-summary?period=" +
+      period +
+      (date && period !== "ALL" ? "&date=" + date : ""),
+    revision,
+  );
   return (
     <section className="space-y-4">
       <h2 className="text-lg font-semibold">{t.title}</h2>
+      <div className="flex flex-wrap gap-3">
+        <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+          {t.period}
+          <select
+            className="rounded-lg border bg-card px-3 py-2"
+            value={period}
+            onChange={(event) => {
+              const next = event.target.value as Period;
+              const url = new URL(window.location.href);
+              url.searchParams.set("period", next);
+              window.history.replaceState(null, "", url);
+              setPeriod(next);
+            }}
+          >
+            {(Object.keys(t.periods) as Period[]).map((key) => (
+              <option key={key} value={key}>
+                {t.periods[key]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {period !== "ALL" && (
+          <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            {t.date}
+            <input
+              type="date"
+              min="1970-01-01"
+              max={today}
+              className="rounded-lg border bg-card px-3 py-2"
+              value={date || today}
+              onChange={(event) => {
+                const next = event.target.value;
+                if (next && !event.target.validity.valid) return;
+                const url = new URL(window.location.href);
+                if (next) url.searchParams.set("date", next);
+                else url.searchParams.delete("date");
+                window.history.replaceState(null, "", url);
+                setDate(next);
+              }}
+            />
+          </label>
+        )}
+      </div>
+      <p className="text-sm text-muted-foreground">{t.basis}</p>
       <Feedback
         language={language}
         loading={!report}

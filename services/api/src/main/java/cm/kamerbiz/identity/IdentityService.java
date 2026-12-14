@@ -10,6 +10,14 @@ public class IdentityService {
 
   private final UserPlatformRoleRepository roles;
 
+  public boolean isAgent(UserAccount user) {
+    return roles.existsByUser_IdAndRole(user.getId(), PlatformRole.AGENT);
+  }
+
+  public void lockWorkspace(java.util.UUID id) {
+    userAccountRepository.lockWorkspace(id);
+  }
+
   public boolean isPlatformAdmin(UserAccount user) {
     return roles.existsByUser_IdAndRole(user.getId(), PlatformRole.PLATFORM_ADMIN);
   }

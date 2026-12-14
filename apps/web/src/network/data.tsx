@@ -19,7 +19,7 @@ export async function read<T>(api: Api, path: string, init?: RequestInit): Promi
 export function json(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
-export function useResource<T>(path: string | null, revision = 0) {
+export function useResource<T>(path: string | null, revision = 0, retain = false) {
   const api = useApi();
   const [result, setResult] = useState<{
     path: string;
@@ -44,7 +44,9 @@ export function useResource<T>(path: string | null, revision = 0) {
       abort.abort();
     };
   }, [api, path, revision]);
-  return result && result.path === path && result.revision === revision ? result : undefined;
+  return result && result.path === path && (retain || result.revision === revision)
+    ? result
+    : undefined;
 }
 export function useMutation() {
   const [revision, setRevision] = useState(0);

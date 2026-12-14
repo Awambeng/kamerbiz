@@ -34,9 +34,25 @@ async function ledger({
   selected = false,
   status = "PAYABLE",
   action = "dispute",
+  businessPhone,
+  settled,
+  contact = false,
 } = {}) {
-  const row = { ...commission, status };
-  const state = ["commissions", 0, selected ? row : null, action, "retry-key", [], null];
+  const row = { ...commission, status, businessPhone, settled };
+  const state = [
+    "commissions",
+    0,
+    selected ? row : null,
+    action,
+    "retry-key",
+    [],
+    null,
+    undefined,
+    0,
+    null,
+    contact ? row.id : undefined,
+    false,
+  ];
   let index = 0;
   const calls = [];
   const component =
@@ -195,4 +211,23 @@ test("vendor payout keeps its retry key, allocations and external transfer detai
   } finally {
     globalThis.FormData = OriginalFormData;
   }
+});
+
+test("only payable agent entries expose a copyable business contact", async () => {
+  const props = { businessPhone: "+237 600 000 010", contact: true };
+  const { html } = await ledger(props);
+  assert.match(html, /href="tel:\+237600000010"/);
+  assert.match(html, /Copy number/);
+  for (const override of [{ status: "PENDING" }, { status: "PAID" }, { businessId: "store-a" }]) {
+    const result = await ledger({ ...props, ...override });
+    assert.doesNotMatch(result.html, /Call business|Copy number/);
+  }
+  const missing = await ledger({ contact: true });
+  assert.match(missing.html, /no contact number listed/);
+});
+
+test("a disputed commission retains its recorded payout marker", async () => {
+  const { html } = await ledger({ businessId: "store-a", status: "DISPUTED", settled: true });
+  assert.match(html, /Payout recorded/);
+  assert.doesNotMatch(html, /Record direct payout/);
 });

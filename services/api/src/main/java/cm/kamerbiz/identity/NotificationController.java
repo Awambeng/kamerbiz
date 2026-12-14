@@ -33,6 +33,25 @@ public class NotificationController {
         AdministrationService.offset(page));
   }
 
+  public record Unread(long count) {}
+
+  @GetMapping("/unread")
+  public Unread unread(@AuthenticationPrincipal Jwt jwt) {
+    return new Unread(
+        db.queryForObject(
+            "select count(*) from account_notification where user_id=? and read_at is null",
+            Long.class,
+            identities.synchronize(jwt).getId()));
+  }
+
+  @PostMapping("/read-all")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void readAll(@AuthenticationPrincipal Jwt jwt) {
+    db.update(
+        "update account_notification set read_at=now() where user_id=? and read_at is null",
+        identities.synchronize(jwt).getId());
+  }
+
   @PostMapping("/{id}/read")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void read(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {

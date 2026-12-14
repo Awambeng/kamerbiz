@@ -59,10 +59,12 @@ public class AgentNetworkService {
     this.memberships = memberships;
   }
 
-  public record Profile(boolean enrolled, String payoutPhone) {}
+  public record Profile(
+      boolean enrolled, String payoutPhone, String payoutName, boolean canEnroll) {}
 
   public record ProfileUpdate(
-      @NotBlank @Pattern(regexp = "(?:\\+237)?6[0-9]{8}") String payoutPhone) {}
+      @NotBlank @Pattern(regexp = "(?:\\+237)?6[0-9]{8}") String payoutPhone,
+      @NotBlank @Size(max = 120) String payoutName) {}
 
   public record Terms(
       @NotNull Boolean enabled,
@@ -111,25 +113,43 @@ public class AgentNetworkService {
   }
 
   public Profile profile(Jwt jwt) {
-    return db.sql("SELECT true AS enrolled, payout_phone FROM agent_profile WHERE user_id=?")
-        .param(userId(jwt))
+    UUID id = userId(jwt);
+    return db.sql(
+            "SELECT true AS enrolled, payout_phone, payout_name, true AS can_enroll FROM agent_profile WHERE user_id=?")
+        .param(id)
         .query(Profile.class)
         .optional()
-        .orElse(new Profile(false, null));
+        .orElseGet(() -> new Profile(false, null, null, !hasBusinessMembership(id)));
+  }
+
+  private boolean hasBusinessMembership(UUID id) {
+    return db.sql("SELECT EXISTS (SELECT 1 FROM business_membership WHERE user_id=?)")
+        .param(id)
+        .query(Boolean.class)
+        .single();
   }
 
   public Profile enroll(Jwt jwt, ProfileUpdate request) {
     UUID id = userId(jwt);
+    identities.lockWorkspace(id);
+    if (hasBusinessMembership(id)
+        && !db.sql("SELECT EXISTS (SELECT 1 FROM agent_profile WHERE user_id=?)")
+            .param(id)
+            .query(Boolean.class)
+            .single()) {
+      throw new AccessDeniedException("Use a separate account to register as an agent.");
+    }
+    String payoutName = request.payoutName().strip();
     String phone =
         request.payoutPhone().length() == 9
             ? "+237" + request.payoutPhone()
             : request.payoutPhone();
     db.sql(
             """
-            INSERT INTO agent_profile(user_id,payout_phone) VALUES(?,?)
-            ON CONFLICT (user_id) DO UPDATE SET payout_phone=excluded.payout_phone
+            INSERT INTO agent_profile(user_id,payout_phone,payout_name) VALUES(?,?,?)
+            ON CONFLICT (user_id) DO UPDATE SET payout_phone=excluded.payout_phone,payout_name=excluded.payout_name
             """)
-        .params(id, phone)
+        .params(id, phone, payoutName)
         .update();
     db.sql(
             """
@@ -138,7 +158,7 @@ public class AgentNetworkService {
             """)
         .param(id)
         .update();
-    return new Profile(true, phone);
+    return new Profile(true, phone, payoutName, true);
   }
 
   public Terms promotion(Jwt jwt, UUID business, UUID product) {
