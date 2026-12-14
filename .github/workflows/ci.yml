@@ -80,6 +80,7 @@ jobs:
 
   browser:
     name: Browser journeys with PostgreSQL, Keycloak and S3
+    needs: [backend, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
