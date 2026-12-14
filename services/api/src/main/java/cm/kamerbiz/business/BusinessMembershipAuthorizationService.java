@@ -29,6 +29,7 @@ public class BusinessMembershipAuthorizationService {
             .findByIdentityIssuerAndIdentitySubject(jwt.getIssuer().toString(), jwt.getSubject())
             .orElseThrow(() -> new AccessDeniedException("Business access denied."));
 
+    user.requireActive();
     BusinessMembership membership =
         membershipRepository
             .findByBusinessIdAndUserId(requestedBusinessId, user.getId())

@@ -28,6 +28,14 @@ public class VendorOrderController {
     return service.list(jwt, businessId);
   }
 
+  @GetMapping("/page")
+  public VendorPage<VendorOrderResponse> page(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID businessId,
+      @RequestParam(defaultValue = "0") int page) {
+    return service.page(jwt, businessId, page);
+  }
+
   @PostMapping("/{orderId}/decision")
   public VendorOrderResponse decide(
       @AuthenticationPrincipal Jwt jwt,

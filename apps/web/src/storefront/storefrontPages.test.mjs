@@ -114,6 +114,16 @@ function mockReact(stateValues = []) {
 async function loadPage(path, stateValues = []) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
   const importsRemoved = source
+    .replace(
+      '"./checkoutAmounts.mjs"',
+      JSON.stringify(new URL("./checkoutAmounts.mjs", import.meta.url).href),
+    )
+    .replace('import OrderHistory from "./OrderHistory";', "const OrderHistory = () => null;")
+    .replace('import Refunds from "./Refunds";', "const Refunds = () => null;")
+    .replace(
+      'import { useLanguage } from "../lib/language";',
+      'const useLanguage = () => globalThis.__pageMocks.React.useState("en");',
+    )
     .replace(/import CheckoutPayment,[^;]+;/, "const CheckoutPayment = () => null;")
     .replace(
       /import \{[^}]+\} from "react";/,

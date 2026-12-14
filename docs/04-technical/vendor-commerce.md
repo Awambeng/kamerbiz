@@ -1,0 +1,57 @@
+# Selling, payment review and refunds
+
+## Vendor workflow
+
+1. Open your business workspace, add the products and stock quantities you can supply, and set the delivery fee. A store accepts one vendor per checkout.
+2. In Payments, configure the recipient name and phone for MTN Mobile Money or Orange Money. Enable a method after checking the recipient details. Share the store URL with customers.
+3. A guest checkout reserves available units for 15 minutes and snapshots your recipient details, prices, quantities and total. The shopper sees the recipient and payment instructions after the reservation succeeds. Payment evidence submitted before expiry keeps the reservation active during review.
+4. Compare the amount, recipient and transaction reference with the transfer in your own merchant account. An owner or manager verifies the payment or rejects it with a reason. Verification starts preparation on stock-reserved orders. Rejection grants another 15 minutes to resubmit, after which the unpaid reservation can expire and release stock.
+5. For pickup, mark the order ready for pickup, then completed. For delivery, mark it dispatched, then delivered. The guest can check progress using the private tracking link.
+6. When issuing a refund, pay the customer directly and record the external payment reference, reason, amount and affected line. Use the delivery-fee allocation for a refunded delivery charge. Enter a returned quantity only for units you can put back on sale. The refund record credits stock by exactly that quantity.
+
+## Payment review
+
+Payment methods and payments are under `/api/v1/businesses/{businessId}`. Bearer authentication and a business membership are required. Owners and managers configure payment methods and review payments. Staff can view payment history and receipts for their business.
+
+| Request                                         | Purpose                                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `GET /payment-methods`, `PUT /payment-methods`  | Read or configure an enabled or disabled payment number                                          |
+| `GET /payments`                                 | List submitted attempts, vendor decisions, reasons, references and duplicate indicators          |
+| `POST /payments/{submissionId}/review`          | Record `VERIFIED` or `REJECTED` with a reason for rejection                                      |
+| `GET /payments/{submissionId}/evidence`         | Retrieve the receipt from private object storage with membership authorization                   |
+| `GET /orders`                                   | Read fulfilment and financial status, order item IDs, original totals and recorded refund totals |
+| `GET /orders/{orderId}/history?page=0`          | Read a page of 50 order, fulfilment, payment and refund events, newest first                     |
+| `PATCH /orders/{orderId}/fulfilment?status=...` | Advance a verified, accepted order through the applicable fulfilment states                      |
+
+An attempt receives a duplicate indicator when another order at the same business uses the same case-insensitive reference on the same payment method or identical receipt bytes. Repeated attempts for one order are excluded. Older receipts support reference comparisons. File comparisons apply to uploads captured from migration V600 onwards. The flag prompts manual investigation and creates no automatic payment decision. A public submission response omits information about other shoppers' evidence.
+
+The holder of the private tracking link can retrieve the same event types at `GET /api/v1/public/orders/track/{token}/history?page=0`. Timeline entries expose the event kind, status, time and any recorded amount. Actor IDs, receipt files and payment references stay in the vendor workspace.
+
+## Refund recording API
+
+Owners and managers can read and record refunds at `/api/v1/businesses/{businessId}/orders/{orderId}/refunds`. GET returns ledger entries in reverse chronological order. POST accepts one allocation per request. The following example records a synthetic merchandise refund for one returned unit.
+
+```json
+{
+  "requestKey": "18eeef2c-8be9-42e1-9b81-856fec4d0ad6",
+  "orderItemId": "f050f80d-9acd-485e-bf41-70094c50bdef",
+  "amount": 1500,
+  "returnedQuantity": 1,
+  "reference": "SYNTHETIC-REFUND-001",
+  "reason": "Item returned to stock"
+}
+```
+
+Use a new request key for each allocation. Retry a failed connection with the same key and exact payload. Assign a merchandise allocation to its order item ID and a delivery allocation to a null item ID with zero returned units. A transfer that covers multiple lines can use the same real-world reference across those lines. Each allocation is committed independently. On a connection failure, fetch the ledger and retry any outstanding allocations.
+
+A stock-only return uses a positive returned quantity, zero amount and an external return reference. The ledger keeps the stock movement separate from any later monetary refund. Only vendor-verified charges can be refunded. The server locks the order during recording, caps the cumulative amount at the original line or delivery charge, and caps restocking at the purchased quantity. A fully refunded order awaiting fulfilment closes as cancelled. Completed orders retain their fulfilment history. Customer tracking and vendor order views expose the sum of recorded refunds as `refundedAmount`. The verified payment and original order values remain available for reconciliation.
+
+## Sales reporting
+
+`GET /api/v1/businesses/{businessId}/sales-summary` returns a consistent snapshot for the selected business. All amounts are XAF. Gross revenue sums vendor-verified orders including delivery. Net revenue subtracts recorded refunds. Average order value divides net revenue by the number of verified orders, including fully refunded orders. Completed counts follow fulfilment and payment counts follow the separate payment status.
+
+The ten highest-revenue products are ranked by verified merchandise value less allocated refunds. Product units exclude units recorded as returned to stock. Inventory counts include active, unmoderated products. An unavailable product has zero sellable stock, and low stock means one through five sellable units.
+
+For workspace lists, `GET /orders/page?page=0` and `GET /payments/page?page=0` return `entries` and `hasNext`. Pages contain at most 25 records and sort by most recent first with an ID tie-breaker. The original list endpoints remain available for older clients.
+
+The workspace overview uses `GET /api/v1/businesses/{businessId}/overview`. It counts new orders, accepted orders, pending payments and active stock alerts across the business and returns up to five recent orders and five products needing restock. Its 30-day sales figure is the original total of verified orders placed during that rolling period. Use the lifetime sales report for net sales after refunds.

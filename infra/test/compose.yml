@@ -1,0 +1,15 @@
+services:
+  postgres:
+    container_name: kamerbiz-pilot-test-postgres
+    ports: !override
+      - "127.0.0.1:25434:5432"
+  keycloak:
+    container_name: kamerbiz-pilot-test-keycloak
+    ports: !override
+      - "127.0.0.1:${PILOT_KEYCLOAK_PORT:-18081}:8080"
+    volumes: !override
+      - ./target/pilot-test/realm.json:/opt/keycloak/data/import/kamerbiz-realm.json:ro
+      - kamerbiz-keycloak-data:/opt/keycloak/data
+  minio:
+    ports: !override
+      - "127.0.0.1:29000:9000"

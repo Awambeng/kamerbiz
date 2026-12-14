@@ -46,6 +46,13 @@ public class Product {
   @Column(nullable = false)
   private boolean archived;
 
+  @Column(nullable = false, updatable = false)
+  private boolean moderated;
+
+  public boolean isModerated() {
+    return moderated;
+  }
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 

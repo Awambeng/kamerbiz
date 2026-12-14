@@ -34,6 +34,9 @@ public class PaymentSubmission {
   @Column(name = "evidence_object_key", length = 500)
   private String evidenceObjectKey;
 
+  @Column(name = "evidence_sha256", length = 64)
+  private String evidenceSha256;
+
   @Column(nullable = false, length = 24)
   private String status;
 
@@ -69,6 +72,10 @@ public class PaymentSubmission {
     this.evidenceObjectKey = evidenceObjectKey;
     this.status = "SUBMITTED";
     this.submittedAt = Instant.now();
+  }
+
+  void recordEvidenceDigest(String digest) {
+    this.evidenceSha256 = digest;
   }
 
   public void review(String decision, String reason, UUID reviewerId) {

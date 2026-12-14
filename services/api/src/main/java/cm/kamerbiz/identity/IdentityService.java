@@ -8,7 +8,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class IdentityService {
   private final UserAccountRepository userAccountRepository;
 
-  public IdentityService(UserAccountRepository userAccountRepository) {
+  private final UserPlatformRoleRepository roles;
+
+  public boolean isPlatformAdmin(UserAccount user) {
+    return roles.existsByUser_IdAndRole(user.getId(), PlatformRole.PLATFORM_ADMIN);
+  }
+
+  public IdentityService(
+      UserAccountRepository userAccountRepository, UserPlatformRoleRepository roles) {
+    this.roles = roles;
     this.userAccountRepository = userAccountRepository;
   }
 
@@ -23,7 +31,13 @@ public class IdentityService {
     UserAccount account =
         userAccountRepository
             .findByIdentityIssuerAndIdentitySubject(issuer, subject)
-            .orElseGet(() -> new UserAccount(issuer, subject));
+            .orElseGet(() -> {
+              userAccountRepository.ensureExists(issuer, subject);
+              return userAccountRepository
+                  .findByIdentityIssuerAndIdentitySubject(issuer, subject)
+                  .orElseThrow();
+            });
+    account.requireActive();
 
     String email = firstNonBlank(jwt.getClaimAsString("email"), account.getEmail());
     String displayName =
@@ -34,7 +48,9 @@ public class IdentityService {
     account.updateProfile(
         email,
         displayName,
-        emailVerifiedClaim != null ? emailVerifiedClaim : account.isEmailVerified());
+        emailVerifiedClaim != null
+            ? emailVerifiedClaim
+            : (java.util.Objects.equals(email, account.getEmail()) && account.isEmailVerified()));
     return userAccountRepository.save(account);
   }
 

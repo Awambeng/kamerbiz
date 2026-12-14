@@ -20,8 +20,13 @@ public class AccountController {
   public AccountResponse currentAccount(@AuthenticationPrincipal Jwt jwt) {
     UserAccount account = identityService.synchronize(jwt);
     return new AccountResponse(
-        account.getId(), account.getEmail(), account.getDisplayName(), account.isEmailVerified());
+        account.getId(),
+        account.getEmail(),
+        account.getDisplayName(),
+        account.isEmailVerified(),
+        identityService.isPlatformAdmin(account));
   }
 
-  public record AccountResponse(UUID id, String email, String displayName, boolean emailVerified) {}
+  public record AccountResponse(
+      UUID id, String email, String displayName, boolean emailVerified, boolean platformAdmin) {}
 }

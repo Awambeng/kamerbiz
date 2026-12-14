@@ -40,7 +40,7 @@ Implementation details:
 - The unique constraint on `tracking_token_hash` already creates its lookup index. There is no additional tracking index.
 - An order belongs to exactly one business. Customer contact and fulfilment details are stored as order snapshots. Customer accounts are not required.
 - `order_status_event` records order creation, vendor acceptance or rejection, and fulfilment transitions. Guest checkout creation has no actor user. Vendor initiated transitions store the authenticated member.
-- The current order schema includes independent payment status, vendor payment methods, payment submissions and append only payment review history. Payment evidence is stored in a dedicated private object storage bucket configured with `PAYMENT_EVIDENCE_BUCKET` (default `kamerbiz-payment-evidence`). Local Compose provisions this bucket without enabling anonymous downloads. Product images remain in the separate public product bucket. Payment processing, custody, automated confirmation, refunds and payouts are not implemented. Agent attribution and commission records remain future capabilities.
+- The current order schema includes independent payment status, vendor payment methods, payment submissions and append only payment review history. Payment evidence is stored in a dedicated private object storage bucket configured with `PAYMENT_EVIDENCE_BUCKET` (default `kamerbiz-payment-evidence`). Local Compose provisions this bucket without enabling anonymous downloads. Product images remain in the separate public product bucket. V600 records external refunds. V700 implements referral attribution, commissions and external payout receipts. Both parties transfer money outside KamerBiz.
 - Current amounts are presented as FCFA. Multi currency support is not implemented.
 - Public storefront and checkout errors on `GET /api/v1/public/stores/{slug}`, `POST /api/v1/public/stores/{slug}/orders` and `GET /api/v1/public/orders/track/{token}` use a JSON response with `status`, `error` and `message`. Unknown stores or tracking tokens return 404, invalid checkout input returns 400, and stock conflicts return 409. These errors are handled at the `PublicStoreController` boundary and do not expose an OAuth2 bearer challenge. Other methods on `/api/v1/public/**` still fall through to the security chain and return 401 with a bearer challenge, and unmatched public paths return the default Spring error body.
 - The existing `NUMERIC(14,2)` product price supports the configured maximum of `999999999999.99`. The `NUMERIC(18,2)` order total and line amount columns support the full allowed cart of 50 distinct lines with up to 100 units each at that maximum price.
@@ -58,6 +58,15 @@ Applied Flyway migrations:
 9. `V9__order_status_events.sql` - order and fulfilment audit history.
 10. `V10__vendor_payments.sql` - vendor payment methods, submissions and review history.
 11. `V11__order_payment_status.sql` - independent payment status on customer orders.
+12. `V12__checkout_reservations.sql` - reserved stock and checkout payment snapshots.
+13. `V13__account_controls.sql` - account state, moderation and audit.
+14. `V14__order_notifications.sql` - order and payment notifications.
+15. `V600__order_refunds_and_evidence.sql` - refund ledger and evidence indexes.
+16. `V601__order_item_tenancy.sql` - database-enforced order and product tenant matching.
+17. `V700__sales_agent_network.sql` - agent profiles, promotions, browser attributions, immutable commission snapshots, events, external payouts and allocations.
+18. `V800__commission_notifications.sql` - in-app commission and payout notifications.
+19. `V801__agent_conversion_measurement.sql` - anonymous click measurement and financial report lookup indexes.
+20. `V802__promotion_and_payout_contact_audit.sql` - promotion history and redacted payout contact audit.
 
 ## 3. Proposed target tables
 
@@ -157,17 +166,9 @@ Do not accept `agent_id`, commission rate or vendor identity from the browser as
 
 ## 6. Commission calculation and settlement
 
-The first-release calculation service should accept an immutable input snapshot and return a deterministic amount. Do not spread commission calculations across controllers or frontend code.
+At checkout the database stores one immutable calculation snapshot per attributed order line. Order and refund triggers advance the balance and write events. Each vendor-recorded payout allocates its entire amount among payable commissions for one agent. Composite keys enforce vendor and agent ownership. A unique commission allocation and transactional request key prevent duplicate settlement.
 
-Before implementation, agree:
-
-- Percentage commission basis: before or after product discounts.
-- Whether delivery charges and taxes are excluded.
-- Whether fixed commission is per unit or per order item.
-- Treatment of quantity changes, partial fulfilment, partial refunds and returns.
-- Whether a vendor can pay a commission in parts.
-
-A payout must allocate only payable commission amounts. Recording a payout must be transactional and idempotent so retries do not double-settle the same amount.
+[Physical ledger and API](agent-network-api.md) · [Pilot calculation rules](../06-decisions/ADR-0005-agent-attribution-and-settlement.md)
 
 ## 7. Data access and tenant isolation
 
@@ -183,10 +184,10 @@ A payout must allocate only payable commission amounts. Recording a payout must 
 
 The implemented migrations are listed in section 2. Future migrations should introduce the remaining target model in small, forward only steps, without rewriting or renumbering migrations that have already been applied.
 
-Likely future areas include separate store publication settings, customer records, payment methods and submissions, explicit fulfilment records, referral links and attribution, agent commissions, vendor payouts and broader audit events. Add each only when its workflow is being implemented.
+Likely future areas include separate store publication settings, customer records, item-level fulfilment records and broader audit events. Add each only when its workflow is being implemented.
 
 Keep each migration small and reviewed. Use Testcontainers to verify foreign keys, uniqueness, tenant boundaries, transaction behaviour and commission calculations against PostgreSQL.
 
 ## 9. Not decided by this schema
 
-This logical model deliberately does not settle product policy for cross-device attribution, attribution extending from one product to other products from the same vendor, commission basis, partial returns, payout thresholds or the full identity-verification policy. Track these in `docs/06-decisions/open-questions.md` before implementing the relevant behaviour.
+Future policy decisions include cross-device attribution and additional identity verification. Track these in `docs/06-decisions/open-questions.md` before implementing the relevant behaviour.

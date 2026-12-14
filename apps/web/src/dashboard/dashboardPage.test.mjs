@@ -91,10 +91,20 @@ async function loadDashboard(stateValues) {
   return (await import(`data:text/javascript;base64,${encoded}`)).default;
 }
 
+const emptyOverview = {
+  newOrders: 0,
+  activeOrders: 0,
+  pendingPayments: 0,
+  inventoryAlerts: 0,
+  periodSales: 0,
+  recentOrders: [],
+  attentionProducts: [],
+};
+
 const props = { businessId: "business-a", language: "en", onNavigate() {} };
 
 test("dashboard shows a loading state before its data is ready", async () => {
-  const DashboardPage = await loadDashboard([[], [], [], true, false]);
+  const DashboardPage = await loadDashboard([null, true, false]);
   const html = renderToStaticMarkup(React.createElement(DashboardPage, props));
   assert.match(html, /Loading your business overview/);
 });
@@ -102,39 +112,38 @@ test("dashboard shows a loading state before its data is ready", async () => {
 test("dashboard separates verified sales from submitted payment evidence", async () => {
   const now = new Date().toISOString();
   const DashboardPage = await loadDashboard([
-    [
-      {
-        id: "verified-order",
-        reference: "KB-VERIFIED",
-        status: "ACCEPTED",
-        fulfilmentStatus: "PREPARING",
-        paymentStatus: "VERIFIED",
-        total: 12000,
-        createdAt: now,
-      },
-      {
-        id: "unverified-order",
-        reference: "KB-UNVERIFIED",
-        status: "NEW",
-        fulfilmentStatus: "NOT_ARRANGED",
-        paymentStatus: "SUBMITTED",
-        total: 50000,
-        createdAt: now,
-      },
-    ],
-    [
-      {
-        id: "payment-1",
-        orderReference: "KB-UNVERIFIED",
-        status: "SUBMITTED",
-        amount: 50000,
-      },
-    ],
-    [
-      { id: "low", name: "Low stock item", stockQuantity: 3, archived: false },
-      { id: "empty", name: "Out of stock item", stockQuantity: 0, archived: false },
-      { id: "archived", name: "Archived item", stockQuantity: 0, archived: true },
-    ],
+    {
+      ...emptyOverview,
+      newOrders: 1,
+      activeOrders: 1,
+      pendingPayments: 1,
+      inventoryAlerts: 2,
+      periodSales: 12000,
+      recentOrders: [
+        {
+          id: "verified-order",
+          reference: "KB-VERIFIED",
+          status: "ACCEPTED",
+          fulfilmentStatus: "PREPARING",
+          paymentStatus: "VERIFIED",
+          total: 12000,
+          createdAt: now,
+        },
+        {
+          id: "unverified-order",
+          reference: "KB-UNVERIFIED",
+          status: "NEW",
+          fulfilmentStatus: "NOT_ARRANGED",
+          paymentStatus: "SUBMITTED",
+          total: 50000,
+          createdAt: now,
+        },
+      ],
+      attentionProducts: [
+        { id: "empty", name: "Out of stock item", stockQuantity: 0 },
+        { id: "low", name: "Low stock item", stockQuantity: 3 },
+      ],
+    },
     false,
     false,
   ]);
@@ -151,14 +160,14 @@ test("dashboard separates verified sales from submitted payment evidence", async
 });
 
 test("dashboard renders its API error state", async () => {
-  const DashboardPage = await loadDashboard([[], [], [], false, true]);
+  const DashboardPage = await loadDashboard([null, false, true]);
   const html = renderToStaticMarkup(React.createElement(DashboardPage, props));
   assert.match(html, /could not load your business overview/i);
   assert.match(html, /Try again/);
 });
 
 test("dashboard renders empty order and inventory states", async () => {
-  const DashboardPage = await loadDashboard([[], [], [], false, false]);
+  const DashboardPage = await loadDashboard([emptyOverview, false, false]);
   const html = renderToStaticMarkup(React.createElement(DashboardPage, props));
   assert.match(html, /No orders yet/);
   assert.match(html, /healthy stock levels/);
@@ -167,34 +176,36 @@ test("dashboard renders empty order and inventory states", async () => {
 test("dashboard excludes verified orders older than 30 days and counts stock alerts", async () => {
   const now = Date.now();
   const DashboardPage = await loadDashboard([
-    [
-      {
-        id: "recent",
-        reference: "KB-RECENT",
-        status: "COMPLETED",
-        fulfilmentStatus: "DELIVERED",
-        paymentStatus: "VERIFIED",
-        total: 12500.5,
-        createdAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      },
-      {
-        id: "old",
-        reference: "KB-OLD",
-        status: "COMPLETED",
-        fulfilmentStatus: "DELIVERED",
-        paymentStatus: "VERIFIED",
-        total: 90000,
-        createdAt: new Date(now - 31 * 24 * 60 * 60 * 1000).toISOString(),
-      },
-    ],
-    [],
-    [
-      { id: "low-one", name: "Low one", stockQuantity: 5, archived: false },
-      { id: "low-two", name: "Low two", stockQuantity: 1, archived: false },
-      { id: "empty-one", name: "Empty one", stockQuantity: 0, archived: false },
-      { id: "healthy", name: "Healthy", stockQuantity: 6, archived: false },
-      { id: "archived-empty", name: "Archived empty", stockQuantity: 0, archived: true },
-    ],
+    {
+      ...emptyOverview,
+      inventoryAlerts: 3,
+      periodSales: 12500.5,
+      recentOrders: [
+        {
+          id: "recent",
+          reference: "KB-RECENT",
+          status: "COMPLETED",
+          fulfilmentStatus: "DELIVERED",
+          paymentStatus: "VERIFIED",
+          total: 12500.5,
+          createdAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+        },
+        {
+          id: "old",
+          reference: "KB-OLD",
+          status: "COMPLETED",
+          fulfilmentStatus: "DELIVERED",
+          paymentStatus: "VERIFIED",
+          total: 90000,
+          createdAt: new Date(now - 31 * 24 * 60 * 60 * 1000).toISOString(),
+        },
+      ],
+      attentionProducts: [
+        { id: "empty-one", name: "Empty one", stockQuantity: 0 },
+        { id: "low-two", name: "Low two", stockQuantity: 1 },
+        { id: "low-one", name: "Low one", stockQuantity: 5 },
+      ],
+    },
     false,
     false,
   ]);

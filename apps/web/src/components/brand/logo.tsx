@@ -70,7 +70,10 @@ export function Logo({
               inverted ? "text-primary-foreground/60" : "text-brand-forest/65",
             )}
           >
-            Stronger businesses. A stronger Cameroon.
+            <span className="brand-tagline-en">Stronger businesses. A stronger Cameroon.</span>
+            <span className="brand-tagline-fr">
+              Des entreprises plus fortes. Un Cameroun plus fort.
+            </span>
           </span>
         )}
       </span>

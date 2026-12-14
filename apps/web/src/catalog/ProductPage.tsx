@@ -293,6 +293,11 @@ export default function ProductPage({ businessId, role, language }: Props) {
   }
 
   async function toggleArchive(product: Product) {
+    if (
+      !product.archived &&
+      !window.confirm(language === "fr" ? "Archiver ce produit ?" : "Archive this product?")
+    )
+      return;
     try {
       const action = product.archived ? "restore" : "archive";
       const response = await api(
@@ -429,7 +434,6 @@ export default function ProductPage({ businessId, role, language }: Props) {
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">KAMERBIZ CATALOG</p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
           <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">{t.intro}</p>
         </div>
@@ -642,6 +646,7 @@ export default function ProductPage({ businessId, role, language }: Props) {
               <div className="relative aspect-[4/3] overflow-hidden bg-secondary/60">
                 {product.imageUrl ? (
                   <img
+                    loading="lazy"
                     src={product.imageUrl}
                     alt={product.name}
                     className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -723,6 +728,11 @@ export default function ProductPage({ businessId, role, language }: Props) {
             <DialogTitle>{editing ? t.edit : t.add}</DialogTitle>
             <DialogDescription>{t.intro}</DialogDescription>
           </DialogHeader>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
             <Label className="sm:col-span-2">
               {t.name}

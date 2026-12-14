@@ -27,18 +27,14 @@ type Order = {
   createdAt: string;
 };
 
-type Payment = {
-  id: string;
-  orderReference: string;
-  status: string;
-  amount: number;
-};
-
-type Product = {
-  id: string;
-  name: string;
-  stockQuantity: number;
-  archived: boolean;
+type Overview = {
+  newOrders: number;
+  activeOrders: number;
+  pendingPayments: number;
+  inventoryAlerts: number;
+  periodSales: number;
+  recentOrders: Order[];
+  attentionProducts: { id: string; name: string; stockQuantity: number }[];
 };
 
 type Props = {
@@ -162,9 +158,7 @@ const dateLabel = (value: string, language: "en" | "fr") =>
 export default function DashboardPage({ businessId, language, onNavigate }: Props) {
   const api = useApi();
   const t = words[language];
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
 
@@ -172,22 +166,9 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
     setLoading(true);
     setHasError(false);
     try {
-      const [ordersResponse, paymentsResponse, productsResponse] = await Promise.all([
-        api(`/api/v1/businesses/${businessId}/orders`),
-        api(`/api/v1/businesses/${businessId}/payments`),
-        api(`/api/v1/businesses/${businessId}/products`),
-      ]);
-      if (!ordersResponse.ok || !paymentsResponse.ok || !productsResponse.ok) {
-        throw new Error();
-      }
-      const [nextOrders, nextPayments, nextProducts] = await Promise.all([
-        ordersResponse.json() as Promise<Order[]>,
-        paymentsResponse.json() as Promise<Payment[]>,
-        productsResponse.json() as Promise<Product[]>,
-      ]);
-      setOrders(nextOrders);
-      setPayments(nextPayments);
-      setProducts(nextProducts);
+      const response = await api(`/api/v1/businesses/${businessId}/overview`);
+      if (!response.ok) throw new Error();
+      setOverview((await response.json()) as Overview);
     } catch {
       setHasError(true);
     } finally {
@@ -198,23 +179,6 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
   useEffect(() => {
     void load();
   }, [load]);
-
-  const now = Date.now();
-  const periodStart = now - 30 * 24 * 60 * 60 * 1000;
-  const periodOrders = orders.filter(
-    (order) =>
-      order.paymentStatus === "VERIFIED" && new Date(order.createdAt).getTime() >= periodStart,
-  );
-  const sales = periodOrders.reduce((total, order) => total + order.total, 0);
-  const activeProducts = products.filter((product) => !product.archived);
-  const lowStockProducts = activeProducts.filter(
-    (product) => product.stockQuantity > 0 && product.stockQuantity <= 5,
-  );
-  const outOfStockProducts = activeProducts.filter((product) => product.stockQuantity === 0);
-  const recentOrders = [...orders]
-    .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())
-    .slice(0, 5);
-  const attentionProducts = [...outOfStockProducts, ...lowStockProducts].slice(0, 5);
 
   if (loading) {
     return (
@@ -230,7 +194,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
     );
   }
 
-  if (hasError) {
+  if (hasError || !overview) {
     return (
       <Card className="mx-auto max-w-lg p-8 text-center">
         <div role="alert" className="flex flex-col items-center gap-3">
@@ -247,10 +211,11 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
     );
   }
 
+  const { recentOrders, attentionProducts } = overview;
   const metrics = [
     {
       label: t.newOrders,
-      value: orders.filter((order) => order.status === "NEW").length,
+      value: overview.newOrders,
       icon: ClipboardList,
       tone: "bg-secondary text-primary",
       action: () => onNavigate("orders"),
@@ -258,7 +223,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
     },
     {
       label: t.activeOrders,
-      value: orders.filter((order) => order.status === "ACCEPTED").length,
+      value: overview.activeOrders,
       icon: Clock3,
       tone: "bg-primary/8 text-primary",
       action: () => onNavigate("orders"),
@@ -266,7 +231,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
     },
     {
       label: t.pendingPayments,
-      value: payments.filter((payment) => payment.status === "SUBMITTED").length,
+      value: overview.pendingPayments,
       icon: CreditCard,
       tone: "bg-accent/20 text-accent-ink",
       action: () => onNavigate("payments"),
@@ -274,7 +239,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
     },
     {
       label: t.inventoryAlerts,
-      value: lowStockProducts.length + outOfStockProducts.length,
+      value: overview.inventoryAlerts,
       icon: PackageSearch,
       tone: "bg-warning/12 text-warning",
       action: () => onNavigate("products"),
@@ -286,7 +251,6 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">KAMERBIZ OVERVIEW</p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
           <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">{t.intro}</p>
         </div>
@@ -344,11 +308,11 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
               </span>
             </div>
             <strong className="mt-3 block text-3xl font-extrabold tracking-[-0.03em] tabular-nums sm:text-4xl">
-              {money(sales)}
+              {money(overview.periodSales)}
             </strong>
             <p className="mt-1 text-xs text-primary-foreground/55">
               {t.last30Days}
-              {periodOrders.length === 0 ? ` · ${t.noSales}` : ""}
+              {overview.periodSales === 0 ? ` · ${t.noSales}` : ""}
             </p>
           </div>
           <p className="max-w-xs text-[11px] leading-relaxed text-primary-foreground/50">

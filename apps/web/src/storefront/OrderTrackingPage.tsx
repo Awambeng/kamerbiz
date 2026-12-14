@@ -1,3 +1,5 @@
+import OrderHistory from "./OrderHistory";
+import { useLanguage } from "../lib/language";
 import { useEffect, useState, type FormEvent } from "react";
 import { Check, CreditCard, Package, ShieldCheck, Truck, Upload } from "lucide-react";
 import { orderStatusLabel } from "../orders/orderStatus";
@@ -15,6 +17,7 @@ type Tracking = {
   status: string;
   fulfilmentStatus: string;
   paymentStatus: string;
+  refundedAmount?: number;
   reservationExpiresAt?: string | null;
 };
 type PaymentStatus = {
@@ -106,7 +109,7 @@ export default function OrderTrackingPage() {
   const [data, setData] = useState<Tracking | null>(null);
   const [payment, setPayment] = useState<PaymentStatus | null>(null);
   const [methods, setMethods] = useState<Method[]>([]);
-  const [language, setLanguage] = useState<"en" | "fr">("en");
+  const [language, setLanguage] = useLanguage();
   const [failed, setFailed] = useState(false);
   const [methodId, setMethodId] = useState("");
   const [reference, setReference] = useState("");
@@ -138,9 +141,14 @@ export default function OrderTrackingPage() {
 
   useEffect(() => {
     const refresh = () => Promise.all([refreshOrder(), refreshPayment()]);
-    void refresh().catch(() => setFailed(true));
+    void refresh()
+      .then(() => setFailed(false))
+      .catch(() => setFailed(true));
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refresh().catch(() => {});
+      if (document.visibilityState === "visible")
+        void refresh()
+          .then(() => setFailed(false))
+          .catch(() => {});
     }, 10000);
     return () => window.clearInterval(interval);
   }, [token]);
@@ -177,7 +185,7 @@ export default function OrderTrackingPage() {
   }
 
   async function cancel() {
-    if (busy) return;
+    if (busy || !window.confirm(t.cancel + "?")) return;
     setBusy(true);
     setError("");
     try {
@@ -298,6 +306,11 @@ export default function OrderTrackingPage() {
                   })}
                 </ol>
 
+                {Number(data.refundedAmount) > 0 && (
+                  <p className="mt-4 text-sm">
+                    {fr ? "Montant remboursé" : "Refunded amount"} · {money(data.refundedAmount!)}
+                  </p>
+                )}
                 {payment.rejectionReason && (
                   <p
                     role="alert"
@@ -315,6 +328,7 @@ export default function OrderTrackingPage() {
               </CardContent>
             </Card>
 
+            <OrderHistory token={token} language={language} />
             {["UNPAID", "REJECTED"].includes(payment.status) && data.status === "NEW" && (
               <Card className="overflow-hidden">
                 <div className="on-forest relative overflow-hidden bg-[linear-gradient(140deg,#2a5b45_0%,#24523d_55%,#1a3f30_100%)] px-5 py-5 text-primary-foreground sm:px-6">

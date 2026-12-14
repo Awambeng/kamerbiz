@@ -97,7 +97,8 @@ public class PaymentService {
         || recipientName.isBlank()
         || recipientName.length() > 160
         || paymentNumber == null
-        || !paymentNumber.matches("[+0-9 ]{8,32}")) {
+        || paymentNumber.length() > 32
+        || !paymentNumber.trim().replace(" ", "").matches("[+]?[0-9]{8,15}")) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid payment method details.");
     }
     VendorPaymentMethod method =
@@ -113,7 +114,8 @@ public class PaymentService {
         method.getId(),
         method.getMethodType(),
         method.getRecipientName(),
-        method.getPaymentNumber());
+        method.getPaymentNumber(),
+        method.isEnabled());
   }
 
   @Transactional(readOnly = true)
@@ -170,22 +172,26 @@ public class PaymentService {
     }
 
     int attempt = submissions.findLastAttempt(order.getId()) + 1;
-    String key = evidence == null || evidence.isEmpty() ? null : storeEvidence(order, evidence);
+    StoredEvidence receipt =
+        evidence == null || evidence.isEmpty() ? null : storeEvidence(order, evidence);
     PaymentSubmission submission =
-        submissions.save(
-            new PaymentSubmission(
-                order.getBusinessId(),
-                order.getId(),
-                method.getId(),
-                attempt,
-                order.getTotalAmount(),
-                transactionReference,
-                key));
+        new PaymentSubmission(
+            order.getBusinessId(),
+            order.getId(),
+            method.getId(),
+            attempt,
+            order.getTotalAmount(),
+            transactionReference,
+            receipt == null ? null : receipt.key());
+    if (receipt != null) submission.recordEvidenceDigest(receipt.sha256());
+    submission = submissions.save(submission);
     order.updatePaymentStatus("SUBMITTED");
-    return view(submission, method, order);
+    return view(submission, method, order, false);
   }
 
-  private String storeEvidence(CustomerOrder order, MultipartFile evidence) {
+  private record StoredEvidence(String key, String sha256) {}
+
+  private StoredEvidence storeEvidence(CustomerOrder order, MultipartFile evidence) {
     validateEvidence(evidence);
     byte[] bytes;
     try {
@@ -224,7 +230,7 @@ public class PaymentService {
             }
           });
     }
-    return key;
+    return new StoredEvidence(key, TrackingTokenHash.hash(bytes));
   }
 
   @Transactional(readOnly = true)
@@ -279,8 +285,21 @@ public class PaymentService {
   @Transactional(readOnly = true)
   public List<PaymentSubmissionView> list(Jwt jwt, UUID businessId) {
     authorization.requireMembership(jwt, businessId, VIEWERS);
-    List<PaymentSubmission> paymentSubmissions =
-        submissions.findAllByBusinessIdOrderBySubmittedAtDesc(businessId);
+    return vendorPayments(
+        businessId, submissions.findAllByBusinessIdOrderBySubmittedAtDesc(businessId));
+  }
+
+  @Transactional(readOnly = true)
+  public VendorPage<PaymentSubmissionView> page(Jwt jwt, UUID businessId, int page) {
+    authorization.requireMembership(jwt, businessId, VIEWERS);
+    var result =
+        submissions.findAllByBusinessIdOrderBySubmittedAtDescIdAsc(
+            businessId, VendorPage.request(page));
+    return new VendorPage<>(vendorPayments(businessId, result.getContent()), result.hasNext());
+  }
+
+  private List<PaymentSubmissionView> vendorPayments(
+      UUID businessId, List<PaymentSubmission> paymentSubmissions) {
     if (paymentSubmissions.isEmpty()) return List.of();
     Map<UUID, VendorPaymentMethod> methodsById =
         methods.findAllByBusinessIdOrderByMethodType(businessId).stream()
@@ -292,6 +311,9 @@ public class PaymentService {
                 businessId)
             .stream()
             .collect(Collectors.toMap(CustomerOrder::getId, Function.identity()));
+    Set<UUID> duplicates =
+        submissions.findDuplicateEvidenceIds(
+            businessId, paymentSubmissions.stream().map(PaymentSubmission::getId).toList());
     return paymentSubmissions.stream()
         .flatMap(item -> {
           VendorPaymentMethod method = methodsById.get(item.getPaymentMethodId());
@@ -303,7 +325,7 @@ public class PaymentService {
                 method == null ? "payment method" : "order");
             return Stream.empty();
           }
-          return Stream.of(view(item, method, order));
+          return Stream.of(view(item, method, order, duplicates.contains(item.getId())));
         })
         .toList();
   }
@@ -341,6 +363,9 @@ public class PaymentService {
     submission.review(
         normalized, "REJECTED".equals(normalized) ? reason.trim() : null, actor.getUser().getId());
     order.updatePaymentStatus(normalized);
+    if ("REJECTED".equals(normalized)) {
+      order.extendRejectedReservation(Instant.now().plus(OrderService.CHECKOUT_HOLD));
+    }
     if ("VERIFIED".equals(normalized) && order.hasCheckoutReservation()) {
       order.accept();
       events.save(
@@ -356,7 +381,13 @@ public class PaymentService {
             "REJECTED".equals(normalized) ? reason.trim() : null));
     VendorPaymentMethod method =
         methods.findByIdAndBusinessId(submission.getPaymentMethodId(), businessId).orElseThrow();
-    return view(submission, method, order);
+    return view(
+        submission,
+        method,
+        order,
+        submissions
+            .findDuplicateEvidenceIds(businessId, List.of(submissionId))
+            .contains(submissionId));
   }
 
   @Transactional(readOnly = true)
@@ -379,7 +410,10 @@ public class PaymentService {
   }
 
   private PaymentSubmissionView view(
-      PaymentSubmission item, VendorPaymentMethod method, CustomerOrder order) {
+      PaymentSubmission item,
+      VendorPaymentMethod method,
+      CustomerOrder order,
+      boolean duplicateEvidence) {
     return new PaymentSubmissionView(
         item.getId(),
         item.getOrderId(),
@@ -397,7 +431,8 @@ public class PaymentService {
         item.getEvidenceObjectKey() != null,
         item.getStatus(),
         item.getRejectionReason(),
-        item.getSubmittedAt());
+        item.getSubmittedAt(),
+        duplicateEvidence);
   }
 
   private void validateEvidence(MultipartFile file) {
@@ -462,7 +497,8 @@ public class PaymentService {
       boolean hasEvidence,
       String status,
       String rejectionReason,
-      java.time.Instant submittedAt) {}
+      java.time.Instant submittedAt,
+      boolean duplicateEvidence) {}
 
   public record PaymentTrackingView(
       String status, String rejectionReason, int attempts, java.math.BigDecimal amount) {}

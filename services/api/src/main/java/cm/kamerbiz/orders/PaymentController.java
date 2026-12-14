@@ -81,6 +81,14 @@ public class PaymentController {
     return service.list(jwt, businessId);
   }
 
+  @GetMapping("/api/v1/businesses/{businessId}/payments/page")
+  public VendorPage<PaymentSubmissionView> page(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID businessId,
+      @RequestParam(defaultValue = "0") int page) {
+    return service.page(jwt, businessId, page);
+  }
+
   @PostMapping("/api/v1/businesses/{businessId}/payments/{submissionId}/review")
   public PaymentSubmissionView review(
       @AuthenticationPrincipal Jwt jwt,

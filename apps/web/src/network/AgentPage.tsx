@@ -1,0 +1,365 @@
+import { useState, type FormEvent } from "react";
+import { useApi } from "@/auth/api";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { formatMoney } from "@/lib/utils";
+import type { Language } from "@/lib/language";
+import { Feedback, json, Pager, read, useMutation, useResource } from "./data";
+import PerformanceReport from "./Performance";
+import Ledger from "./Ledger";
+
+type Profile = { enrolled: boolean; payoutPhone: string | null };
+type Offer = {
+  productId: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  price: number;
+  imageUrl: string | null;
+  businessName: string;
+  storeSlug: string;
+  kind: string;
+  value: number;
+  conditions: string | null;
+};
+type Metrics = {
+  clicks: number;
+  attributedOrders: number;
+  pending: number;
+  payable: number;
+  paid: number;
+};
+const words = {
+  en: {
+    material: "Open product image",
+    title: "Sales agent workspace",
+    enroll: "Become a sales agent",
+    intro:
+      "Promote products from participating stores. Vendors pay you directly for qualifying sales.",
+    phone: "Payout phone number",
+    save: "Save profile",
+    profile: "Payout profile",
+    offers: "Products to promote",
+    activity: "My activity",
+    search: "Search products or vendors",
+    category: "Category",
+    filter: "Filter",
+    none: "No eligible products match these filters.",
+    commission: "Commission",
+    perUnit: "per unit",
+    sales: "of eligible item sales",
+    generate: "Create referral link",
+    link: "Your referral link",
+    copy: "Copy link",
+    copied: "Copied",
+    share: "Share link",
+    copyHelp: "Select and copy the link to share it.",
+    clicks: "Referral clicks",
+    attributedOrders: "Attributed orders",
+    pending: "Pending commissions",
+    payable: "Payable commissions",
+    paid: "Paid commissions",
+    view: "View product",
+  },
+  fr: {
+    material: "Ouvrir la photo du produit",
+    title: "Espace agent commercial",
+    enroll: "Devenir agent commercial",
+    intro:
+      "Faites la promotion des produits des boutiques participantes. Les vendeurs vous versent directement les commissions sur les ventes admissibles.",
+    phone: "Numéro de téléphone de versement",
+    save: "Enregistrer le profil",
+    profile: "Coordonnées de versement",
+    offers: "Produits à promouvoir",
+    activity: "Mon activité",
+    search: "Rechercher un produit ou un vendeur",
+    category: "Catégorie",
+    filter: "Filtrer",
+    none: "Aucun produit admissible ne correspond à ces filtres.",
+    commission: "Commission",
+    perUnit: "par unité",
+    sales: "des ventes d’articles admissibles",
+    generate: "Créer un lien de parrainage",
+    link: "Votre lien de parrainage",
+    copy: "Copier le lien",
+    copied: "Copié",
+    share: "Partager le lien",
+    copyHelp: "Sélectionnez et copiez le lien pour le partager.",
+    clicks: "Clics sur les liens",
+    attributedOrders: "Commandes attribuées",
+    pending: "Commissions en attente",
+    payable: "Commissions à verser",
+    paid: "Commissions versées",
+    view: "Voir le produit",
+  },
+};
+function Offers({ language }: { language: Language }) {
+  const t = words[language];
+  const api = useApi();
+  const [query, setQuery] = useState({ q: "", category: "" });
+  const [page, setPage] = useState(0);
+  const mutation = useMutation();
+  const offers = useResource<Offer[]>(
+    "/agent/offers?" + new URLSearchParams({ ...query, page: String(page) }),
+    mutation.revision,
+  );
+  const [link, setLink] = useState<{ id: string; url: string } | null>(null);
+  const [notice, setNotice] = useState("");
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setQuery({
+      q: String(form.get("q") ?? "").trim(),
+      category: String(form.get("category") ?? "").trim(),
+    });
+    setPage(0);
+    setLink(null);
+  }
+  async function generate(offer: Offer) {
+    await mutation.run(async () => {
+      const result = await read<{ url: string }>(api, "/agent/links/" + offer.productId, {
+        method: "POST",
+      });
+      const url = new URL(result.url, window.location.origin);
+      if (
+        url.origin !== window.location.origin ||
+        !url.pathname.startsWith("/api/v1/public/referrals/")
+      )
+        throw new Error();
+      setLink({ id: offer.productId, url: url.href });
+      setNotice("");
+    });
+  }
+  return (
+    <section className="space-y-4">
+      <form className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_auto]" onSubmit={search}>
+        <Label>
+          {t.search}
+          <Input name="q" type="search" maxLength={120} />
+        </Label>
+        <Label>
+          {t.category}
+          <Input name="category" maxLength={100} />
+        </Label>
+        <Button>{t.filter}</Button>
+      </form>
+      <Feedback
+        language={language}
+        loading={!offers}
+        status={offers?.status ?? mutation.status}
+        retry={mutation.refresh}
+      />
+      {offers?.value?.length === 0 && <p className="text-muted-foreground">{t.none}</p>}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {offers?.value?.map((o) => (
+          <Card className="flex flex-col gap-3 p-4" key={o.productId}>
+            {o.imageUrl && (
+              <img
+                src={o.imageUrl}
+                alt={o.name}
+                loading="lazy"
+                className="aspect-[4/3] w-full rounded-xl object-cover"
+              />
+            )}
+            <p className="text-xs text-muted-foreground">
+              {o.businessName} {o.category && "· " + o.category}
+            </p>
+            <h3 className="text-lg font-bold">
+              <a
+                href={"/store/" + encodeURIComponent(o.storeSlug) + "/p/" + o.productId}
+                className="hover:underline"
+              >
+                {o.name}
+              </a>
+            </h3>
+            <strong>{formatMoney(o.price)}</strong>
+            {o.description && <p className="text-sm text-muted-foreground">{o.description}</p>}
+            <p className="rounded-lg bg-secondary px-3 py-2 text-sm">
+              {t.commission} ·{" "}
+              {o.kind === "PERCENT"
+                ? o.value + "% " + t.sales
+                : formatMoney(o.value) + " " + t.perUnit}
+            </p>
+            {o.conditions && <p className="text-sm">{o.conditions}</p>}
+            {o.imageUrl && (
+              <a
+                className="text-sm text-primary underline"
+                href={o.imageUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t.material}
+              </a>
+            )}
+            {link?.id === o.productId ? (
+              <div className="space-y-2">
+                <Label>
+                  {t.link}
+                  <Input readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} />
+                </Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(link.url);
+                        setNotice(t.copied);
+                      } catch {
+                        setNotice(t.copyHelp);
+                      }
+                    }}
+                  >
+                    {t.copy}
+                  </Button>
+                  <a
+                    href={"https://wa.me/?text=" + encodeURIComponent(o.name + " " + link.url)}
+                    rel="noreferrer"
+                    target="_blank"
+                    className="text-sm text-primary underline"
+                  >
+                    WhatsApp
+                  </a>
+                  <a
+                    href={
+                      "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(link.url)
+                    }
+                    rel="noreferrer"
+                    target="_blank"
+                    className="text-sm text-primary underline"
+                  >
+                    Facebook
+                  </a>
+                  {typeof navigator.share === "function" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        try {
+                          await navigator.share({ title: o.name, url: link.url });
+                        } catch (e) {
+                          if (!(e instanceof DOMException && e.name === "AbortError"))
+                            setNotice(t.copyHelp);
+                        }
+                      }}
+                    >
+                      {t.share}
+                    </Button>
+                  )}
+                </div>
+                <p role="status" className="text-sm">
+                  {notice}
+                </p>
+              </div>
+            ) : (
+              <Button disabled={mutation.busy} className="mt-auto" onClick={() => void generate(o)}>
+                {t.generate}
+              </Button>
+            )}
+          </Card>
+        ))}
+      </div>
+      {offers?.value && (
+        <Pager language={language} page={page} count={offers.value.length} setPage={setPage} />
+      )}
+    </section>
+  );
+}
+export default function AgentPage({ language }: { language: Language }) {
+  const t = words[language];
+  const api = useApi();
+  const mutation = useMutation();
+  const profile = useResource<Profile>("/agent/profile", mutation.revision);
+  const [tab, setTab] = useState<"offers" | "activity" | "profile">("offers");
+  const [revision, setRevision] = useState(0);
+  const metrics = useResource<Metrics>(
+    profile?.value?.enrolled && tab === "activity" ? "/agent/metrics" : null,
+    revision,
+  );
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const payoutPhone = String(new FormData(event.currentTarget).get("payoutPhone")).trim();
+    await mutation.run(async () => {
+      await read(api, "/agent/profile", json("PUT", { payoutPhone }));
+      setTab("offers");
+    });
+  }
+  return (
+    <section className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t.intro}</p>
+      </header>
+      <Feedback
+        language={language}
+        loading={!profile}
+        status={profile?.status ?? mutation.status}
+        retry={mutation.refresh}
+      />
+      {profile?.value?.enrolled && (
+        <div className="flex flex-wrap gap-2">
+          {(["offers", "activity", "profile"] as const).map((key) => (
+            <Button
+              key={key}
+              aria-pressed={tab === key}
+              variant={tab === key ? "default" : "outline"}
+              onClick={() => setTab(key)}
+            >
+              {t[key]}
+            </Button>
+          ))}
+        </div>
+      )}
+      {profile?.value && (!profile.value.enrolled || tab === "profile") && (
+        <Card className="max-w-md p-5">
+          <form onSubmit={save} className="grid gap-4">
+            <Label>
+              {t.phone}
+              <Input
+                name="payoutPhone"
+                type="tel"
+                autoComplete="tel"
+                pattern="(\+237)?6[0-9]{8}"
+                placeholder="+2376XXXXXXXX"
+                defaultValue={profile.value.payoutPhone ?? ""}
+                required
+              />
+            </Label>
+            <Button disabled={mutation.busy}>{profile.value.enrolled ? t.save : t.enroll}</Button>
+          </form>
+        </Card>
+      )}
+      {profile?.value?.enrolled && tab === "offers" && <Offers language={language} />}
+      {profile?.value?.enrolled && tab === "activity" && (
+        <>
+          <Feedback
+            language={language}
+            loading={!metrics}
+            status={metrics?.status}
+            retry={() => setRevision((v) => v + 1)}
+          />
+          {metrics?.value && (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+              {(["clicks", "attributedOrders", "pending", "payable", "paid"] as const).map(
+                (key) => (
+                  <Card className="p-4" key={key}>
+                    <h3 className="text-xs text-muted-foreground">{t[key]}</h3>
+                    <p className="mt-2 font-bold">
+                      {key === "clicks" || key === "attributedOrders"
+                        ? metrics.value![key]
+                        : formatMoney(metrics.value![key])}
+                    </p>
+                  </Card>
+                ),
+              )}
+            </div>
+          )}
+          <Ledger language={language} onChanged={() => setRevision((v) => v + 1)} />
+          <PerformanceReport language={language} revision={revision} />
+        </>
+      )}
+    </section>
+  );
+}

@@ -35,6 +35,7 @@ Use these statuses:
 | 2026-11-27 | Track all work through GitHub Issues and PRs using Backlog → Ready → In Progress → Review → Done                  | Accepted delivery decision      | Definition of Ready/Done and delivery ceremonies are in the development workflow                                            |
 | 2026-12-01 | Use Tailwind CSS v4 and shadcn/ui conventions for the web UI                                                      | Accepted technical decision     | Recorded in [ADR-0004](ADR-0004-ui-system.md); tokens and patterns are in the [design system](../03-brand/design-system.md) |
 | 2026-11-26 | Market research plan is not being expanded as part of this documentation change                                   | Accepted                        | Proceed with product refinement as requested                                                                                |
+| 2026-12-08 | Adopt same-product attribution, net-merchandise commission and full-item settlement for the pilot                 | Accepted                        | [ADR 0005](ADR-0005-agent-attribution-and-settlement.md)                                                                    |
 
 ## Adding a decision
 

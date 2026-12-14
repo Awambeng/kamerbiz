@@ -534,3 +534,11 @@
     scroll-behavior: auto !important;
   }
 }
+
+.brand-tagline-fr,
+:lang(fr) > .brand-tagline-en {
+  display: none;
+}
+:lang(fr) > .brand-tagline-fr {
+  display: inline;
+}

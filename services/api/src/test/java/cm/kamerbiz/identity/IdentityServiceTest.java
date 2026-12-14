@@ -23,7 +23,9 @@ class IdentityServiceTest {
     Jwt jwt = token();
     when(userAccountRepository.findByIdentityIssuerAndIdentitySubject(
             "http://localhost:8081/realms/kamerbiz", "subject-123"))
-        .thenReturn(Optional.empty());
+        .thenReturn(
+            Optional.empty(),
+            Optional.of(new UserAccount(jwt.getIssuer().toString(), jwt.getSubject())));
     when(userAccountRepository.save(any(UserAccount.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 

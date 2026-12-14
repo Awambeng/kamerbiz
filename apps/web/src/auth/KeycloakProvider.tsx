@@ -15,7 +15,9 @@ type AuthContextValue = {
   loading: boolean;
   displayName: string | null;
   error: string | null;
-  signIn: () => void;
+  signIn: (locale: string) => void;
+  register: (locale: string) => void;
+  accountUrl: string | null;
   signOut: () => void;
   getAccessToken: () => Promise<string>;
 };
@@ -26,7 +28,11 @@ const keycloakRealm = import.meta.env.VITE_KEYCLOAK_REALM;
 const keycloakClientId = import.meta.env.VITE_KEYCLOAK_CLIENT_ID;
 const configured = Boolean(keycloakUrl && keycloakRealm && keycloakClientId);
 const keycloak = configured
-  ? new Keycloak({ url: keycloakUrl, realm: keycloakRealm, clientId: keycloakClientId })
+  ? new Keycloak({
+      url: new URL(keycloakUrl, window.location.origin).href.replace(/\/$/, ""),
+      realm: keycloakRealm,
+      clientId: keycloakClientId,
+    })
   : null;
 let initialization: Promise<boolean> | undefined;
 
@@ -39,6 +45,13 @@ export function KeycloakProvider({ children }: { children: ReactNode }) {
     if (!keycloak) return;
     let active = true;
 
+    const client = keycloak;
+    client.onAuthLogout = () => {
+      if (active) setAuthenticated(false);
+    };
+    client.onAuthRefreshError = () => {
+      client.clearToken();
+    };
     initialization ??= keycloak.init({
       onLoad: "check-sso",
       pkceMethod: "S256",
@@ -62,11 +75,21 @@ export function KeycloakProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
+      client.onAuthLogout = undefined;
+      client.onAuthRefreshError = undefined;
     };
   }, []);
 
-  const signIn = useCallback(() => {
-    void keycloak?.login({ redirectUri: window.location.origin });
+  const signIn = useCallback((locale: string) => {
+    void keycloak
+      ?.login({ locale, redirectUri: window.location.origin + window.location.pathname })
+      .catch(() => setError("identity"));
+  }, []);
+
+  const register = useCallback((locale: string) => {
+    void keycloak
+      ?.register({ locale, redirectUri: window.location.origin + window.location.pathname })
+      .catch(() => setError("identity"));
   }, []);
 
   const signOut = useCallback(() => {
@@ -87,11 +110,13 @@ export function KeycloakProvider({ children }: { children: ReactNode }) {
       loading,
       displayName: keycloak?.tokenParsed?.name ?? keycloak?.tokenParsed?.preferred_username ?? null,
       error,
+      register,
+      accountUrl: authenticated ? (keycloak?.createAccountUrl() ?? null) : null,
       signIn,
       signOut,
       getAccessToken,
     }),
-    [authenticated, error, getAccessToken, loading, signIn, signOut],
+    [authenticated, error, getAccessToken, loading, register, signIn, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -51,6 +51,9 @@ public class CustomerOrder {
   @Column(name = "total_amount", nullable = false, precision = 18, scale = 2)
   private BigDecimal totalAmount;
 
+  @Column(name = "refunded_amount", nullable = false, precision = 18, scale = 2)
+  private BigDecimal refundedAmount = BigDecimal.ZERO;
+
   @Column(name = "reservation_expires_at")
   private Instant reservationExpiresAt;
 
@@ -113,12 +116,29 @@ public class CustomerOrder {
     this.checkoutPaymentNumber = method.getPaymentNumber();
   }
 
+  public void extendRejectedReservation(Instant expiry) {
+    if (hasCheckoutReservation() && "REJECTED".equals(paymentStatus)) {
+      this.reservationExpiresAt = expiry;
+    }
+  }
+
+  public BigDecimal getRefundedAmount() {
+    return refundedAmount;
+  }
+
+  public void recordRefund(BigDecimal amount) {
+    this.refundedAmount = refundedAmount.add(amount);
+    this.updatedAt = Instant.now();
+  }
+
   public boolean hasCheckoutReservation() {
     return reservationExpiresAt != null;
   }
 
   public boolean isUnpaidReservation() {
-    return hasCheckoutReservation() && "NEW".equals(orderStatus) && "UNPAID".equals(paymentStatus);
+    return hasCheckoutReservation()
+        && "NEW".equals(orderStatus)
+        && ("UNPAID".equals(paymentStatus) || "REJECTED".equals(paymentStatus));
   }
 
   public boolean reservationExpiredAt(Instant now) {

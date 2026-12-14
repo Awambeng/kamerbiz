@@ -40,7 +40,7 @@ function DialogContent({
         {showClose && (
           <DialogPrimitive.Close
             className="absolute right-4 top-4 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Close"
+            aria-label={document.documentElement.lang === "fr" ? "Fermer" : "Close"}
           >
             <X className="size-4" />
           </DialogPrimitive.Close>

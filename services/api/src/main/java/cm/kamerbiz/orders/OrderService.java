@@ -1,5 +1,6 @@
 package cm.kamerbiz.orders;
 
+import cm.kamerbiz.agents.AgentNetworkService;
 import cm.kamerbiz.business.BusinessAccount;
 import cm.kamerbiz.business.BusinessAccountRepository;
 import cm.kamerbiz.business.BusinessMembershipAuthorizationService;
@@ -41,8 +42,9 @@ public class OrderService {
   private static final Set<BusinessRole> EDITORS =
       Set.of(BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.STAFF);
   private static final SecureRandom RANDOM = new SecureRandom();
-  private static final Duration CHECKOUT_HOLD = Duration.ofMinutes(15);
+  static final Duration CHECKOUT_HOLD = Duration.ofMinutes(15);
 
+  private final AgentNetworkService agentNetwork;
   private final BusinessAccountRepository businesses;
   private final ProductRepository products;
   private final CustomerOrderRepository orders;
@@ -58,7 +60,9 @@ public class OrderService {
       CustomerOrderItemRepository items,
       OrderStatusEventRepository events,
       VendorPaymentMethodRepository paymentMethods,
-      BusinessMembershipAuthorizationService authorization) {
+      BusinessMembershipAuthorizationService authorization,
+      AgentNetworkService agentNetwork) {
+    this.agentNetwork = agentNetwork;
     this.businesses = businesses;
     this.products = products;
     this.orders = orders;
@@ -104,12 +108,18 @@ public class OrderService {
 
   @Transactional
   public OrderCreated create(String slug, @Valid CreateOrderRequest request) {
+    return create(slug, request, null);
+  }
+
+  @Transactional
+  public OrderCreated create(String slug, @Valid CreateOrderRequest request, String browserToken) {
     BusinessAccount business =
         businesses
             .findForCheckout(slug)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     String trackingToken = request.checkoutToken() == null ? token() : request.checkoutToken();
     String trackingTokenHash = hashToken(trackingToken);
+    if (request.checkoutToken() != null) orders.serializeCheckoutKey(trackingTokenHash);
     var priorOrder = orders.findByTrackingTokenHash(trackingTokenHash);
     if (priorOrder.isPresent()) {
       CustomerOrder existing = priorOrder.get();
@@ -117,6 +127,9 @@ public class OrderService {
           || !existing.isUnpaidReservation()
           || existing.reservationExpiredAt(Instant.now())) {
         throw new ResponseStatusException(HttpStatus.CONFLICT, "CHECKOUT_CLOSED");
+      }
+      if (!matchesReservation(existing, request)) {
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "CHECKOUT_CHANGED");
       }
       return created(existing, trackingToken);
     }
@@ -154,7 +167,10 @@ public class OrderService {
       Product product =
           products
               .findForUpdate(line.productId(), business.getId())
-              .filter(item -> !item.isArchived() && item.getStockQuantity() >= line.quantity())
+              .filter(item ->
+                  !item.isArchived()
+                      && !item.isModerated()
+                      && item.getStockQuantity() >= line.quantity())
               .orElseThrow(
                   () -> new ResponseStatusException(HttpStatus.CONFLICT, "STOCK_UNAVAILABLE"));
       total = total.add(product.getPrice().multiply(BigDecimal.valueOf(line.quantity())));
@@ -186,9 +202,41 @@ public class OrderService {
       product.decreaseStock(quantity);
       items.save(
           new CustomerOrderItem(
-              order.getId(), product.getId(), product.getName(), product.getPrice(), quantity));
+              business.getId(),
+              order.getId(),
+              product.getId(),
+              product.getName(),
+              product.getPrice(),
+              quantity));
+    }
+    if (browserToken != null) {
+      items.flush();
+      agentNetwork.attribute(order.getId(), browserToken);
     }
     return created(order, trackingToken);
+  }
+
+  private boolean matchesReservation(CustomerOrder order, CreateOrderRequest request) {
+    if (!order.getCustomerName().equals(clean(request.customerName()))
+        || !order.getPhone().equals(clean(request.phone()))
+        || !order.getFulfilmentMethod().equals(request.fulfilmentMethod())
+        || !java.util.Objects.equals(
+            order.getDeliveryAddress(),
+            "DELIVERY".equals(request.fulfilmentMethod()) ? clean(request.deliveryAddress()) : null)
+        || !java.util.Objects.equals(order.getCustomerNote(), clean(request.note()))
+        || (request.paymentMethodId() != null
+            && !request.paymentMethodId().equals(order.getCheckoutPaymentMethodId()))
+        || (request.expectedTotal() != null
+            && request.expectedTotal().compareTo(order.getTotalAmount()) != 0)) {
+      return false;
+    }
+    var reserved =
+        items.findAllByOrderId(order.getId()).stream()
+            .map(item -> new OrderLine(item.getProductId(), item.getQuantity()))
+            .sorted(Comparator.comparing(OrderLine::productId))
+            .toList();
+    return reserved.equals(
+        request.items().stream().sorted(Comparator.comparing(OrderLine::productId)).toList());
   }
 
   private OrderCreated created(CustomerOrder order, String token) {
@@ -247,13 +295,25 @@ public class OrderService {
         order.reservationExpiredAt(Instant.now()) ? "EXPIRED" : order.getOrderStatus(),
         order.getFulfilmentStatus(),
         order.getPaymentStatus(),
-        order.getReservationExpiresAt());
+        order.getReservationExpiresAt(),
+        order.getRefundedAmount());
   }
 
   @Transactional(readOnly = true)
   public List<VendorOrderResponse> list(Jwt jwt, UUID businessId) {
     authorization.requireMembership(jwt, businessId, VIEWERS);
-    List<CustomerOrder> businessOrders = orders.findAllByBusinessIdOrderByCreatedAtDesc(businessId);
+    return vendorOrders(orders.findAllByBusinessIdOrderByCreatedAtDesc(businessId));
+  }
+
+  @Transactional(readOnly = true)
+  public VendorPage<VendorOrderResponse> page(Jwt jwt, UUID businessId, int page) {
+    authorization.requireMembership(jwt, businessId, VIEWERS);
+    var result =
+        orders.findAllByBusinessIdOrderByCreatedAtDescIdAsc(businessId, VendorPage.request(page));
+    return new VendorPage<>(vendorOrders(result.getContent()), result.hasNext());
+  }
+
+  private List<VendorOrderResponse> vendorOrders(List<CustomerOrder> businessOrders) {
     if (businessOrders.isEmpty()) {
       return List.of();
     }
@@ -342,7 +402,9 @@ public class OrderService {
               .orElseThrow(() ->
                   new ResponseStatusException(
                       HttpStatus.CONFLICT, "A product is no longer available."));
-      if (product.isArchived() || product.getStockQuantity() < item.getQuantity()) {
+      if (product.isArchived()
+          || product.isModerated()
+          || product.getStockQuantity() < item.getQuantity()) {
         throw new ResponseStatusException(
             HttpStatus.CONFLICT, "There is not enough stock to accept this order.");
       }
@@ -366,6 +428,7 @@ public class OrderService {
         sourceItems.stream()
             .map(item ->
                 new OrderItemResponse(
+                    item.getId(),
                     item.getProductName(),
                     item.getUnitPrice(),
                     item.getQuantity(),
@@ -385,7 +448,8 @@ public class OrderService {
         order.hasCheckoutReservation(),
         order.getTotalAmount(),
         order.getCreatedAt(),
-        orderItems);
+        orderItems,
+        order.getRefundedAmount());
   }
 
   private String hashToken(String token) {
@@ -448,10 +512,11 @@ public class OrderService {
       String status,
       String fulfilmentStatus,
       String paymentStatus,
-      Instant reservationExpiresAt) {}
+      Instant reservationExpiresAt,
+      BigDecimal refundedAmount) {}
 
   public record OrderItemResponse(
-      String name, BigDecimal unitPrice, int quantity, BigDecimal total) {}
+      UUID id, String name, BigDecimal unitPrice, int quantity, BigDecimal total) {}
 
   public record VendorOrderResponse(
       UUID id,
@@ -467,5 +532,6 @@ public class OrderService {
       boolean reservedCheckout,
       BigDecimal total,
       Instant createdAt,
-      List<OrderItemResponse> items) {}
+      List<OrderItemResponse> items,
+      BigDecimal refundedAmount) {}
 }
