@@ -45,6 +45,8 @@ The local Keycloak container uses development mode and an embedded database. Pro
 
 ### Try the demo storefront
 
+For manual acceptance testing with your own local account, run `bash infra/demo/seed.sh your-local-email@example.test` and follow the [manual pilot test guide](docs/05-delivery/manual-pilot-testing.md).
+
 With the local stack running and the API migrations applied, run `bash infra/demo/seed.sh` from the repository root. It adds Maison Ndé Demo to the local database, uploads four product photos to MinIO, and assigns ownership to the existing local Keycloak `test-user`. Running the seed again preserves orders and stock levels.
 
 Open [Maison Ndé Demo](http://localhost:5173/store/maison-nde-demo). Use a fictional Mobile Money transaction reference such as `DEMO-12345`, or attach one of the images from `infra/demo/images` to test receipt upload. The sample payment numbers are dummy values. Sign in on the workspace home page with the development account in [the local realm](infra/keycloak/kamerbiz-realm.json) and open **Payments** to review the submission. A verified payment moves the reserved order into **Preparing** automatically.
