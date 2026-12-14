@@ -16,6 +16,11 @@ async function checkIdentityLayout(page: Page, field: string) {
   await expect(brand).toHaveText("KamerBiz");
   await expect(brand).toHaveCSS("flex-direction", "column");
   await expect(brand).toHaveCSS("align-items", "center");
+  await expect(page.locator("#kc-header #login-select-toggle")).toBeVisible();
+  await expect(page.locator("main .pf-m-primary").first()).toHaveCSS(
+    "background-color",
+    "rgb(244, 119, 33)",
+  );
   const input = page.locator(`input[name="${field}"]`);
   await expect(input.locator("..")).toHaveCSS("border-start-start-radius", "12px");
   const width = await page.evaluate(() => innerWidth);
@@ -36,7 +41,7 @@ async function register(page: Page, path: string, role: string, id: string) {
       exact: true,
     })
     .click();
-  await expect(page.getByRole("heading", { name: "Create your KamerBiz account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await checkIdentityLayout(page, "firstName");
   await page.locator('input[name="firstName"]').fill(role);
   await page.locator('input[name="lastName"]').fill("Pilot");
@@ -97,21 +102,40 @@ test("French landing, accessible names, mobile layout and identity navigation", 
   await checkAccessibility(page);
   await page.getByRole("button", { name: "Se connecter à KamerBiz" }).click();
   await expect(page.locator('input[name="username"]')).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Connectez-vous à KamerBiz" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connexion" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect(page.locator("#keycloak-bg")).toHaveCSS("background-image", /radial-gradient/);
   await checkIdentityLayout(page, "username");
+  await checkAccessibility(page);
+  const locale = page.locator("#login-select-toggle");
+  await locale.selectOption(
+    (await locale.getByRole("option", { name: /English/ }).getAttribute("value"))!,
+  );
+  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await locale.selectOption(
+    (await locale.getByRole("option", { name: /Français/ }).getAttribute("value"))!,
+  );
+  await expect(page.getByRole("heading", { name: "Connexion" })).toBeVisible();
   const back = page.getByRole("link", { name: "Retour à KamerBiz" });
   await expect(back).toHaveAttribute("href", "http://localhost:15173/");
   await page.locator('a[href*="reset-credentials"]').click();
   await expect(
-    page.getByRole("heading", { name: "Réinitialisez votre mot de passe KamerBiz" }),
+    page.getByRole("heading", { name: "Réinitialisez votre mot de passe" }),
   ).toBeVisible();
   await expect(back).toBeVisible();
   await checkIdentityLayout(page, "username");
   await back.click();
   await page.getByRole("button", { name: "Inscrire une entreprise", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Créez votre compte KamerBiz" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Créez votre compte" })).toBeVisible();
+  await checkIdentityLayout(page, "firstName");
+  await checkAccessibility(page);
+  const firstName = (await page.locator("input[name=firstName]").boundingBox())!;
+  const lastName = (await page.locator("input[name=lastName]").boundingBox())!;
+  const register = page.locator("#kc-register-form input[type=submit]");
+  expect(firstName.y).toBe(lastName.y);
+  expect(firstName.x + firstName.width).toBeLessThan(lastName.x);
+  await expect(register).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 320, height: 650 });
   await checkIdentityLayout(page, "firstName");
   const password = page.locator('input[name="password"]');
   await expect(password).toHaveAttribute("type", "password");
