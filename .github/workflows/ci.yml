@@ -75,6 +75,8 @@ jobs:
 
       - name: Format check, test, and package
         run: mvn --batch-mode --no-transfer-progress verify
+      - name: Report measured Java coverage
+        run: python3 infra/test/coverage-summary.py
 
   browser:
     name: Browser journeys with PostgreSQL, Keycloak and S3
