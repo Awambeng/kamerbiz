@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Language } from "@/lib/language";
 import { formatMoney } from "@/lib/utils";
+import { decimalAmount } from "@/storefront/checkoutAmounts.mjs";
+import { refundBalance } from "./refundAmounts.mjs";
 import { Feedback, json, read, selectClass, useResource, useMutation } from "@/network/data";
 type Item = { id: string; name: string; quantity: number; total: number };
 type Refund = {
@@ -68,10 +70,8 @@ export default function Refunds({
   const path = "/businesses/" + businessId + "/orders/" + orderId + "/refunds";
   const refunds = useResource<Refund[]>(open ? path : null, mutation.revision);
   const item = items.find((i) => i.id === itemId);
-  const shipping = total - items.reduce((n, i) => n + i.total, 0);
-  const prior = (refunds?.value ?? []).filter((r) => r.orderItemId === (itemId || null));
-  const remaining = (item?.total ?? shipping) - prior.reduce((n, r) => n + r.amount, 0);
-  const remainingQty = (item?.quantity ?? 0) - prior.reduce((n, r) => n + r.returnedQuantity, 0);
+  const balance = refundBalance(total, items, refunds?.value ?? [], itemId);
+  const remainingQty = balance.quantity;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -83,7 +83,7 @@ export default function Refunds({
         json("POST", {
           requestKey: key,
           orderItemId: itemId || null,
-          amount: Number(data.get("amount")),
+          amount: String(data.get("amount") ?? ""),
           reference: data.get("reference"),
           reason: data.get("reason"),
           returnedQuantity: Number(data.get("returnedQuantity") ?? 0),
@@ -138,7 +138,7 @@ export default function Refunds({
                         {i.name}
                       </option>
                     ))}
-                    {shipping > 0 && <option value="">{t.delivery}</option>}
+                    {balance.delivery > 0n && <option value="">{t.delivery}</option>}
                   </select>
                 </Label>
                 <Label>
@@ -149,7 +149,7 @@ export default function Refunds({
                     name="amount"
                     step="0.01"
                     min={item && remainingQty > 0 ? 0 : 0.01}
-                    max={remaining}
+                    max={decimalAmount(balance.amount)}
                   />
                 </Label>
                 {item && (
@@ -173,7 +173,7 @@ export default function Refunds({
                   {t.reason}
                   <Input name="reason" maxLength={300} required />
                 </Label>
-                <Button disabled={(remaining <= 0 && remainingQty <= 0) || mutation.busy}>
+                <Button disabled={(balance.amount <= 0n && remainingQty <= 0) || mutation.busy}>
                   {t.save}
                 </Button>
               </form>
