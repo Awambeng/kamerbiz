@@ -35,4 +35,5 @@ export E2E_ADMIN_EMAIL=test-user@kamerbiz.local E2E_ADMIN_PASSWORD=TestUser123!
 (cd apps/web && npx --no-install playwright test)
 if [[ "${RUN_COMMERCE_WORKLOAD:-false}" == true ]]; then
     mvn -B --no-transfer-progress -f services/api/pom.xml -Dtest=CommerceWorkloadIT test
+    bash infra/test/rehearse-recovery.sh
 fi
