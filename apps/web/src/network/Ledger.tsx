@@ -159,16 +159,20 @@ export default function Ledger({
   language,
   manage = true,
   onChanged,
+  focus,
+  payout,
 }: {
   businessId?: string;
   language: Language;
   manage?: boolean;
   onChanged?: () => void;
+  focus?: string | null;
+  payout?: boolean;
 }) {
   const api = useApi();
   const t = words[language];
   const base = businessId ? "/businesses/" + businessId : "/agent";
-  const [view, setView] = useState<"commissions" | "payouts">("commissions");
+  const [view, setView] = useState<"commissions" | "payouts">(payout ? "payouts" : "commissions");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Commission | null>(null);
   const [action, setAction] = useState<"payout" | "dispute">("dispute");
@@ -182,7 +186,7 @@ export default function Ledger({
   const [contactId, setContactId] = useState<string>();
   const [copied, setCopied] = useState(false);
   const balances = useResource<AgentBalance[]>(
-    businessId && view === "commissions"
+    businessId && !focus && view === "commissions"
       ? base + "/agent-balances?page=" + (balancePage ?? 0)
       : null,
     mutation.revision,
@@ -205,14 +209,19 @@ export default function Ledger({
       setRequestKey(crypto.randomUUID());
     });
   }
+  const focusQuery = focus ? "&focus=" + encodeURIComponent(focus) : "";
   const commissions = useResource<Commission[]>(
     view === "commissions"
-      ? base + "/commissions?page=" + page + (agent && businessId ? "&agent=" + agent : "")
+      ? base +
+          "/commissions?page=" +
+          page +
+          focusQuery +
+          (agent && businessId ? "&agent=" + agent : "")
       : null,
     mutation.revision,
   );
   const payouts = useResource<Payout[]>(
-    view === "payouts" ? base + "/payouts?page=" + page : null,
+    view === "payouts" ? base + "/payouts?page=" + page + focusQuery : null,
     mutation.revision,
   );
   const history = useResource<CommissionEvent[]>(
@@ -346,23 +355,36 @@ export default function Ledger({
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {(["commissions", "payouts"] as const).map((v) => (
-          <Button
-            key={v}
-            variant={view === v ? "default" : "outline"}
-            aria-pressed={view === v}
-            onClick={() => {
-              chooseAgent(undefined);
-              setHistoryId(null);
-              setPage(0);
-              setView(v);
-            }}
+      {focus && (
+        <Button asChild variant="outline" size="sm">
+          <a
+            href={
+              businessId ? "/workspace/commissions?business=" + businessId : "/agent?tab=activity"
+            }
           >
-            {t[v]}
-          </Button>
-        ))}
-      </div>
+            {language === "fr" ? "Voir tout le registre" : "Show full ledger"}
+          </a>
+        </Button>
+      )}
+      {!focus && (
+        <div className="flex flex-wrap gap-2">
+          {(["commissions", "payouts"] as const).map((v) => (
+            <Button
+              key={v}
+              variant={view === v ? "default" : "outline"}
+              aria-pressed={view === v}
+              onClick={() => {
+                chooseAgent(undefined);
+                setHistoryId(null);
+                setPage(0);
+                setView(v);
+              }}
+            >
+              {t[v]}
+            </Button>
+          ))}
+        </div>
+      )}
       <Feedback
         language={language}
         loading={!resource}

@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import cm.kamerbiz.business.BusinessService;
 import cm.kamerbiz.catalog.Product;
 import cm.kamerbiz.catalog.ProductRepository;
+import cm.kamerbiz.identity.NotificationController;
 import cm.kamerbiz.orders.OrderRefundService;
 import cm.kamerbiz.orders.OrderService;
 import cm.kamerbiz.orders.PaymentService;
@@ -43,6 +44,7 @@ import org.springframework.web.server.ResponseStatusException;
 @AutoConfigureMockMvc
 @Transactional
 class AgentNetworkIntegrationTest {
+  @Autowired NotificationController notifications;
   @Autowired MockMvc http;
   @Autowired AgentNetworkService network;
   @Autowired CommissionService ledger;
@@ -219,6 +221,13 @@ class AgentNetworkIntegrationTest {
         .singleElement()
         .satisfies(p -> assertThat(p.commissionIds()).containsExactly(payable.id()));
     assertThat(ledger.agentPayouts(rival, 0)).isEmpty();
+    assertThat(notifications.list(agent, 0))
+        .extracting(row -> row.get("destination"))
+        .contains(
+            "/agent?tab=activity&focus=" + payable.id(),
+            "/agent?tab=activity&ledger=payouts&focus=" + paid.id());
+    assertThat(ledger.agentCommissions(rival, 0, payable.id())).isEmpty();
+    assertThat(ledger.agentPayouts(rival, 0, paid.id())).isEmpty();
     assertThat(ledger.vendorCommissions(vendor, shop.id(), 0).getFirst().status())
         .isEqualTo("PAID");
     assertThatThrownBy(() -> ledger.recordPayout(vendor, shop.id(), payout(payable, "140")))
@@ -501,6 +510,9 @@ class AgentNetworkIntegrationTest {
     assertThatThrownBy(() -> ledger.dispute(rival, commission.id(), "Incorrect"))
         .isInstanceOf(ResponseStatusException.class);
     ledger.dispute(agent, commission.id(), "Please check");
+    assertThat(notifications.list(vendor, 0))
+        .extracting(row -> row.get("destination"))
+        .contains("/workspace/commissions?business=" + shop.id() + "&focus=" + commission.id());
     assertThatThrownBy(() -> ledger.resolve(vendor, commission.id(), "Reviewed"))
         .isInstanceOf(AccessDeniedException.class);
     assertThat(ledger.agentCommissions(agent, 0).getFirst().status()).isEqualTo("DISPUTED");

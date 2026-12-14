@@ -150,11 +150,13 @@ export default function VendorCommissions({
   language,
   manage,
   initialProductId = "",
+  focus,
 }: {
   businessId: string;
   language: Language;
   manage: boolean;
   initialProductId?: string;
+  focus?: string | null;
 }) {
   const base = "/businesses/" + businessId;
   const t = words[language];
@@ -166,7 +168,7 @@ export default function VendorCommissions({
   return (
     <section className="space-y-6">
       <h1 className="text-2xl font-bold sm:text-3xl">{t.title}</h1>
-      {manage && (
+      {manage && !focus && (
         <Card className="space-y-4 p-5">
           <h2 className="font-semibold">{t.terms}</h2>
           <Feedback
@@ -199,12 +201,15 @@ export default function VendorCommissions({
         </Card>
       )}
       <Ledger
+        focus={focus}
         language={language}
         businessId={businessId}
         manage={manage}
         onChanged={() => setRevision((v) => v + 1)}
       />
-      <PerformanceReport language={language} businessId={businessId} revision={revision} />
+      {!focus && (
+        <PerformanceReport language={language} businessId={businessId} revision={revision} />
+      )}
     </section>
   );
 }

@@ -45,6 +45,8 @@ Prepare three private configuration files outside Git, readable only by the oper
 
 The import in `infra/production/realm.json` enables verification, reset, PKCE and bounded sessions. It includes no fixture users. Placeholder expansion occurs at Keycloak import. Existing realms require an explicit reviewed configuration update. Configure a permanent, MFA-protected Keycloak administrator before retiring the bootstrap credentials. Check both a registration verification email and a password-reset email at the intended delivery provider.
 
+Both Compose stacks mount the KamerBiz theme. For an existing realm, restart Keycloak with the theme mount, then open **Realm settings → Themes** and select `kamerbiz` for **Login theme** and **Email theme**. In **Localization**, enable internationalization, add `en` and `fr`, and set the default to `en`. Under **Clients → kamerbiz-web → Settings**, set **Home URL** to the web origin followed by `/`. Open the app in a private browser window and verify login, registration and password recovery in both languages.
+
 Validate without exposing resolved secrets. On a separately approved deployment host the commands are:
 
 ```bash

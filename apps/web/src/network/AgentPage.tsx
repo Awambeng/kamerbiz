@@ -278,7 +278,15 @@ function Offers({ language }: { language: Language }) {
     </section>
   );
 }
-export default function AgentPage({ language }: { language: Language }) {
+export default function AgentPage({
+  language,
+  focus,
+  payout,
+}: {
+  language: Language;
+  focus?: string | null;
+  payout?: boolean;
+}) {
   const t = words[language];
   const api = useApi();
   const mutation = useMutation();
@@ -396,7 +404,12 @@ export default function AgentPage({ language }: { language: Language }) {
               )}
             </div>
           )}
-          <Ledger language={language} onChanged={() => setRevision((v) => v + 1)} />
+          <Ledger
+            language={language}
+            focus={focus}
+            payout={payout}
+            onChanged={() => setRevision((v) => v + 1)}
+          />
           <PerformanceReport language={language} revision={revision} />
         </>
       )}

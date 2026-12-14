@@ -130,8 +130,13 @@ public class CommissionService {
   private static final String PAYOUT_PAGE = " ORDER BY p.created_at DESC,p.id LIMIT 50 OFFSET ?";
 
   public List<Commission> agentCommissions(Jwt jwt, int page) {
-    return db.sql(COMMISSIONS + " WHERE c.agent_id=?" + PAGE)
-        .params(agents.agentId(jwt), AgentNetworkService.offset(page))
+    return agentCommissions(jwt, page, null);
+  }
+
+  public List<Commission> agentCommissions(Jwt jwt, int page, UUID focus) {
+    return db.sql(
+            COMMISSIONS + " WHERE c.agent_id=? AND c.id=coalesce(cast(? as uuid),c.id)" + PAGE)
+        .params(agents.agentId(jwt), focus, AgentNetworkService.offset(page))
         .query(Commission.class)
         .list();
   }
@@ -141,13 +146,19 @@ public class CommissionService {
   }
 
   public List<Commission> vendorCommissions(Jwt jwt, UUID business, int page, UUID agent) {
+    return vendorCommissions(jwt, business, page, agent, null);
+  }
+
+  public List<Commission> vendorCommissions(
+      Jwt jwt, UUID business, int page, UUID agent, UUID focus) {
     memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
     return db.sql(
             COMMISSIONS
-                + " WHERE c.business_id=:business AND c.agent_id=coalesce(cast(:agent as uuid),c.agent_id)"
+                + " WHERE c.business_id=:business AND c.agent_id=coalesce(cast(:agent as uuid),c.agent_id) AND c.id=coalesce(cast(:focus as uuid),c.id)"
                 + " ORDER BY c.created_at DESC,c.id LIMIT 50 OFFSET :offset")
         .param("business", business)
         .param("agent", agent)
+        .param("focus", focus)
         .param("offset", AgentNetworkService.offset(page))
         .query(Commission.class)
         .list();
@@ -188,8 +199,13 @@ public class CommissionService {
   }
 
   public List<Payout> agentPayouts(Jwt jwt, int page) {
-    return db.sql(PAYOUTS + " WHERE p.agent_id=?" + PAYOUT_PAGE)
-        .params(agents.agentId(jwt), AgentNetworkService.offset(page))
+    return agentPayouts(jwt, page, null);
+  }
+
+  public List<Payout> agentPayouts(Jwt jwt, int page, UUID focus) {
+    return db.sql(
+            PAYOUTS + " WHERE p.agent_id=? AND p.id=coalesce(cast(? as uuid),p.id)" + PAYOUT_PAGE)
+        .params(agents.agentId(jwt), focus, AgentNetworkService.offset(page))
         .query(CommissionService::payout)
         .list();
   }

@@ -23,6 +23,7 @@ type Props = {
   language: "en" | "fr";
   role: "OWNER" | "MANAGER" | "STAFF";
   onReviewed?: () => void;
+  focus?: string | null;
 };
 type Method = {
   id?: string;
@@ -129,7 +130,7 @@ const words = {
 const money = (value: number) =>
   new Intl.NumberFormat("fr-CM").format(value).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
-export default function PaymentsPage({ businessId, language, role, onReviewed }: Props) {
+export default function PaymentsPage({ businessId, language, role, onReviewed, focus }: Props) {
   const api = useApi();
   const t = words[language];
   const [methods, setMethods] = useState<Method[]>([
@@ -154,7 +155,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed }:
     setError("");
     try {
       const paymentResponse = await api(
-        `/api/v1/businesses/${businessId}/payments/page?page=${page}`,
+        `/api/v1/businesses/${businessId}/payments/page?page=${page}${focus ? "&focus=" + encodeURIComponent(focus) : ""}`,
       );
       if (!paymentResponse.ok) throw new Error();
       const result = (await paymentResponse.json()) as { entries: Submission[]; hasNext: boolean };
@@ -165,7 +166,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed }:
     } finally {
       setLoading(false);
     }
-  }, [api, businessId, page, t.failed]);
+  }, [api, businessId, page, focus, t.failed]);
 
   useEffect(() => {
     let active = true;
@@ -288,6 +289,13 @@ export default function PaymentsPage({ businessId, language, role, onReviewed }:
   const canReview = role !== "STAFF";
   return (
     <section className="space-y-8">
+      {focus && (
+        <Button asChild variant="outline" size="sm">
+          <a href={"/workspace/payments?business=" + businessId}>
+            {language === "fr" ? "Voir toute la liste" : "Show full list"}
+          </a>
+        </Button>
+      )}
       <header>
         <p className="eyebrow">{t.eyebrow}</p>
         <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>

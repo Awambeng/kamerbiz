@@ -97,7 +97,8 @@ class AdministrationIntegrationTest {
       http.perform(post("/api/v1/account/notifications/{id}/read", id).with(jwt().jwt(recipient)))
           .andExpect(status().isNoContent());
     http.perform(get("/api/v1/account/notifications").with(jwt().jwt(recipient)))
-        .andExpect(jsonPath("$[0].readAt").exists());
+        .andExpect(jsonPath("$[0].readAt").exists())
+        .andExpect(jsonPath("$[0].destination").doesNotExist());
   }
 
   @Test

@@ -320,6 +320,8 @@ function readWorkspaceLocation() {
     section: section as Section,
     business: url.searchParams.get("business"),
     product: url.searchParams.get("product"),
+    focus: url.searchParams.get("focus"),
+    payout: url.searchParams.get("ledger") === "payouts",
     explicitVendor: workspace === "workspace",
   };
 }
@@ -1034,7 +1036,7 @@ function BusinessWorkspace() {
           )}
 
           {activeSection === "agent" ? (
-            <AgentPage language={language} />
+            <AgentPage language={language} focus={location.focus} payout={location.payout} />
           ) : activeSection === "notifications" ? (
             <Notifications language={language} onChanged={refreshCounts} />
           ) : activeSection === "admin" && account?.value?.platformAdmin ? (
@@ -1075,28 +1077,31 @@ function BusinessWorkspace() {
               )}
               {activeSection === "payments" && (
                 <PaymentsPage
-                  key={selected.id}
+                  key={selected.id + ":" + (location.focus ?? "")}
                   businessId={selected.id}
                   language={language}
+                  focus={location.focus}
                   role={selected.role}
                   onReviewed={refreshCounts}
                 />
               )}
               {activeSection === "orders" && (
                 <OrdersPage
-                  key={selected.id}
+                  key={selected.id + ":" + (location.focus ?? "")}
                   businessId={selected.id}
                   language={language}
+                  focus={location.focus}
                   canRefund={selected.role !== "STAFF"}
                 />
               )}
               {activeSection === "commissions" && selected.role !== "STAFF" && (
                 <VendorCommissions
-                  key={selected.id + ":" + (location.product ?? "")}
+                  key={selected.id + ":" + (location.product ?? "") + ":" + (location.focus ?? "")}
                   businessId={selected.id}
                   manage={true}
                   initialProductId={location.product ?? ""}
                   language={language}
+                  focus={location.focus}
                 />
               )}
               {activeSection === "products" && (

@@ -7,6 +7,7 @@ import cm.kamerbiz.business.BusinessService;
 import cm.kamerbiz.catalog.Product;
 import cm.kamerbiz.catalog.ProductRepository;
 import cm.kamerbiz.catalog.ProductService;
+import cm.kamerbiz.identity.NotificationController;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -34,6 +35,7 @@ class CheckoutReservationIntegrationTest {
   @Autowired private OrderRefundService refunds;
   @Autowired private VendorSalesReport report;
   @Autowired private OrderHistoryController history;
+  @Autowired private NotificationController notifications;
   @Autowired private JdbcTemplate jdbc;
 
   private BusinessService.BusinessResponse business;
@@ -113,6 +115,30 @@ class CheckoutReservationIntegrationTest {
     payments.review(vendor, business.id(), evidence.id(), "VERIFIED", null);
     assertThat(orders.track(token).fulfilmentStatus()).isEqualTo("PREPARING");
     assertThat(orders.store(business.slug()).products()).isEmpty();
+  }
+
+  @Test
+  void notificationTargetsResolveOnlyWhileTheRecipientHasBusinessAccess() {
+    var placed = orders.create(business.slug(), request("4".repeat(64)));
+    var order = orders.list(vendor, business.id()).getFirst();
+    var evidence = payments.submit(placed.trackingUrl().substring(7), method.id(), "INBOX", null);
+    String query = "?business=" + business.id() + "&focus=" + order.id();
+    assertThat(notifications.list(vendor, 0))
+        .filteredOn(row -> placed.reference().equals(row.get("reference")))
+        .extracting(row -> row.get("destination"))
+        .contains("/workspace/orders" + query, "/workspace/payments" + query);
+    assertThat(orders.page(vendor, business.id(), 0, order.id()).entries())
+        .extracting(OrderService.VendorOrderResponse::id)
+        .containsExactly(order.id());
+    assertThat(payments.page(vendor, business.id(), 0, order.id()).entries())
+        .extracting(PaymentService.PaymentSubmissionView::id)
+        .containsExactly(evidence.id());
+    assertThat(orders.page(vendor, business.id(), 0, UUID.randomUUID()).entries()).isEmpty();
+
+    jdbc.update("delete from business_membership where business_id=?", business.id());
+    assertThat(notifications.list(vendor, 0))
+        .isNotEmpty()
+        .allSatisfy(row -> assertThat(row.get("destination")).isNull());
   }
 
   @Test

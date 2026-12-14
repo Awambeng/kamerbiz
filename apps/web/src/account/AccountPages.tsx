@@ -26,6 +26,7 @@ type Notice = {
   reference: string;
   createdAt: string;
   readAt: string | null;
+  destination?: string | null;
 };
 const words = {
   en: {
@@ -49,6 +50,7 @@ const words = {
     read: "Mark as read",
     readAll: "Mark all as read",
     unread: "Unread",
+    open: "Open record",
     none: "No notifications on this page.",
     events: {
       NEW_ORDER: "New order",
@@ -85,6 +87,7 @@ const words = {
     read: "Marquer comme lu",
     readAll: "Tout marquer comme lu",
     unread: "Non lu",
+    open: "Ouvrir le dossier",
     none: "Aucune notification sur cette page.",
     events: {
       NEW_ORDER: "Nouvelle commande",
@@ -263,7 +266,7 @@ export function Notifications({
       />
       {list?.value?.length === 0 && <p>{t.none}</p>}
       {list?.value?.map((n) => (
-        <Card className="p-4" key={n.id}>
+        <Card className="p-4" key={n.id} role="article" aria-label={noticeLabel(n.kind, language)}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-semibold">
@@ -276,16 +279,40 @@ export function Notifications({
                 {n.reference} · {new Date(n.createdAt).toLocaleString(language + "-CM")}
               </p>
             </div>
-            {!n.readAt && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={mutation.busy}
-                onClick={() => void markRead(n.id)}
-              >
-                {t.read}
-              </Button>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {n.destination && (
+                <Button asChild size="sm" variant="secondary">
+                  <a
+                    href={n.destination}
+                    onClick={(event) => {
+                      if (
+                        n.readAt ||
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey
+                      )
+                        return;
+                      event.preventDefault();
+                      const destination = event.currentTarget.href;
+                      void markRead(n.id).finally(() => window.location.assign(destination));
+                    }}
+                  >
+                    {t.open}
+                  </a>
+                </Button>
+              )}
+              {!n.readAt && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={mutation.busy}
+                  onClick={() => void markRead(n.id)}
+                >
+                  {t.read}
+                </Button>
+              )}
+            </div>
           </div>
         </Card>
       ))}

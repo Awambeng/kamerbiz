@@ -5,6 +5,12 @@ cd "$(dirname "$0")/../.."
 subject=$(infra/test/stack.sh exec -T keycloak bash -ec '
   cfg=$(mktemp); trap '\''rm -f "$cfg"'\'' EXIT
   /opt/keycloak/bin/kcadm.sh config credentials --config "$cfg" --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
+  /opt/keycloak/bin/kcadm.sh update realms/kamerbiz --config "$cfg" \
+    -s loginTheme=kamerbiz -s emailTheme=kamerbiz -s internationalizationEnabled=true \
+    -s '"'"'supportedLocales=["en","fr"]'"'"' -s defaultLocale=en >/dev/null
+  client=$(/opt/keycloak/bin/kcadm.sh get clients --config "$cfg" -r kamerbiz -q clientId=kamerbiz-web --fields id --format csv --noquotes | tr -d "\r" | sed "/^id$/d")
+  [[ "$client" =~ ^[[:xdigit:]-]{36}$ ]]
+  /opt/keycloak/bin/kcadm.sh update "clients/$client" --config "$cfg" -r kamerbiz -s baseUrl=http://localhost:15173/ >/dev/null
   /opt/keycloak/bin/kcadm.sh get users --config "$cfg" -r kamerbiz -q username=test-user -q exact=true --fields id --format csv --noquotes
 ' | tr -d '\r' | sed '/^id$/d')
 [[ "$subject" =~ ^[[:xdigit:]-]{36}$ ]]

@@ -9,6 +9,7 @@ services:
       - "127.0.0.1:${PILOT_KEYCLOAK_PORT:-18081}:8080"
     volumes: !override
       - ./target/pilot-test/realm.json:/opt/keycloak/data/import/kamerbiz-realm.json:ro
+      - ./infra/keycloak/themes/kamerbiz:/opt/keycloak/themes/kamerbiz:ro
       - kamerbiz-keycloak-data:/opt/keycloak/data
   minio:
     ports: !override

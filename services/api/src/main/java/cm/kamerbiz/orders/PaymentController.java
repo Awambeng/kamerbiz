@@ -85,8 +85,9 @@ public class PaymentController {
   public VendorPage<PaymentSubmissionView> page(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID businessId,
-      @RequestParam(defaultValue = "0") int page) {
-    return service.page(jwt, businessId, page);
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(required = false) UUID focus) {
+    return service.page(jwt, businessId, page, focus);
   }
 
   @PostMapping("/api/v1/businesses/{businessId}/payments/{submissionId}/review")

@@ -19,6 +19,10 @@ public interface PaymentSubmissionRepository extends JpaRepository<PaymentSubmis
       findAllByBusinessIdOrderBySubmittedAtDescIdAsc(
           UUID businessId, org.springframework.data.domain.Pageable pageable);
 
+  org.springframework.data.domain.Slice<PaymentSubmission>
+      findAllByBusinessIdAndOrderIdOrderByAttemptNumberDesc(
+          UUID businessId, UUID orderId, org.springframework.data.domain.Pageable pageable);
+
   @Query(
       value =
           """

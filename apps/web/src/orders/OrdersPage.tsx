@@ -36,6 +36,7 @@ type Order = {
 };
 
 type Props = {
+  focus?: string | null;
   businessId: string;
   canRefund?: boolean;
   language: "en" | "fr";
@@ -100,7 +101,7 @@ function paymentLabel(order: Order, language: "en" | "fr") {
   return language === "fr" ? "Non payé" : "Unpaid";
 }
 
-export default function OrdersPage({ businessId, language, canRefund }: Props) {
+export default function OrdersPage({ businessId, language, canRefund, focus }: Props) {
   const api = useApi();
   const t = words[language];
   const [orders, setOrders] = useState<Order[]>([]);
@@ -115,7 +116,9 @@ export default function OrdersPage({ businessId, language, canRefund }: Props) {
     setLoading(true);
     setError("");
     try {
-      const response = await api(`/api/v1/businesses/${businessId}/orders/page?page=${page}`);
+      const response = await api(
+        `/api/v1/businesses/${businessId}/orders/page?page=${page}${focus ? "&focus=" + encodeURIComponent(focus) : ""}`,
+      );
       if (!response.ok) throw new Error();
       const result = (await response.json()) as { entries: Order[]; hasNext: boolean };
       setOrders(result.entries);
@@ -125,7 +128,7 @@ export default function OrdersPage({ businessId, language, canRefund }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [api, businessId, page, t.failed]);
+  }, [api, businessId, page, focus, t.failed]);
 
   useEffect(() => {
     void load();
@@ -172,6 +175,13 @@ export default function OrdersPage({ businessId, language, canRefund }: Props) {
 
   return (
     <section className="space-y-6">
+      {focus && (
+        <Button asChild variant="outline" size="sm">
+          <a href={"/workspace/orders?business=" + businessId}>
+            {language === "fr" ? "Voir toute la liste" : "Show full list"}
+          </a>
+        </Button>
+      )}
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">{t.title}</p>
