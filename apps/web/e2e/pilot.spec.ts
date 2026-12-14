@@ -11,6 +11,22 @@ async function checkAccessibility(page: Page) {
   ).toEqual([]);
 }
 
+async function checkIdentityLayout(page: Page, field: string) {
+  const brand = page.locator("#kc-header-wrapper");
+  await expect(brand).toHaveText("KamerBiz");
+  await expect(brand).toHaveCSS("flex-direction", "column");
+  await expect(brand).toHaveCSS("align-items", "center");
+  const input = page.locator(`input[name="${field}"]`);
+  await expect(input.locator("..")).toHaveCSS("border-start-start-radius", "12px");
+  const width = await page.evaluate(() => innerWidth);
+  for (const element of [brand, page.locator("main"), page.locator("#kc-page-title")]) {
+    const box = await element.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box!.x + box!.width / 2 - width / 2)).toBeLessThan(3);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
 const runId = () => randomUUID().slice(0, 8);
 async function register(page: Page, path: string, role: string, id: string) {
   await page.goto(path);
@@ -21,6 +37,7 @@ async function register(page: Page, path: string, role: string, id: string) {
     })
     .click();
   await expect(page.getByRole("heading", { name: "Create your KamerBiz account" })).toBeVisible();
+  await checkIdentityLayout(page, "firstName");
   await page.locator('input[name="firstName"]').fill(role);
   await page.locator('input[name="lastName"]').fill("Pilot");
   await page
@@ -83,7 +100,7 @@ test("French landing, accessible names, mobile layout and identity navigation", 
   await expect(page.getByRole("heading", { name: "Connectez-vous à KamerBiz" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect(page.locator("#keycloak-bg")).toHaveCSS("background-image", /radial-gradient/);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await checkIdentityLayout(page, "username");
   const back = page.getByRole("link", { name: "Retour à KamerBiz" });
   await expect(back).toHaveAttribute("href", "http://localhost:15173/");
   await page.locator('a[href*="reset-credentials"]').click();
@@ -91,6 +108,15 @@ test("French landing, accessible names, mobile layout and identity navigation", 
     page.getByRole("heading", { name: "Réinitialisez votre mot de passe KamerBiz" }),
   ).toBeVisible();
   await expect(back).toBeVisible();
+  await checkIdentityLayout(page, "username");
+  await back.click();
+  await page.getByRole("button", { name: "Inscrire une entreprise", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Créez votre compte KamerBiz" })).toBeVisible();
+  await checkIdentityLayout(page, "firstName");
+  const password = page.locator('input[name="password"]');
+  await expect(password).toHaveAttribute("type", "password");
+  await page.locator("#password-show-password").click();
+  await expect(password).toHaveAttribute("type", "text");
 });
 test("vendor, independent agent and mobile guest complete an attributed sale, payout and refund", async ({
   page: vendor,
