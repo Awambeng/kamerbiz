@@ -97,6 +97,8 @@ jobs:
       - run: npm ci && npx playwright install --with-deps chromium
         working-directory: apps/web
       - run: bash infra/test/run-browser.sh
+        env:
+          RUN_COMMERCE_WORKLOAD: "true"
 
   security:
     name: Runtime dependency and secret scan

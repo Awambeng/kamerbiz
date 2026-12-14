@@ -15,7 +15,15 @@ mvn -B --no-transfer-progress -f services/api/pom.xml -Dmaven.test.skip=true pac
 java -jar services/api/target/kamerbiz-api-0.1.0-SNAPSHOT.jar >target/pilot-test/api.log 2>&1 &
 api_pid=$!
 web_pid=
-trap 'kill "$api_pid" ${web_pid:+"$web_pid"} 2>/dev/null || true' EXIT
+cleanup() {
+    result=$?
+    kill "$api_pid" ${web_pid:+"$web_pid"} 2>/dev/null || true
+    if [[ "$result" -ne 0 ]]; then
+        tail -n 80 target/pilot-test/api.log target/pilot-test/web.log >&2 || true
+    fi
+    exit "$result"
+}
+trap cleanup EXIT
 (cd apps/web && npm run build)
 (cd apps/web && exec ./node_modules/.bin/vite preview --host localhost --port 15173 --strictPort) >target/pilot-test/web.log 2>&1 &
 web_pid=$!
@@ -25,3 +33,6 @@ done
 infra/test/admin.sh
 export E2E_ADMIN_EMAIL=test-user@kamerbiz.local E2E_ADMIN_PASSWORD=TestUser123!
 (cd apps/web && npx --no-install playwright test)
+if [[ "${RUN_COMMERCE_WORKLOAD:-false}" == true ]]; then
+    mvn -B --no-transfer-progress -f services/api/pom.xml -Dtest=CommerceWorkloadIT test
+fi
