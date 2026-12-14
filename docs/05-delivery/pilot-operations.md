@@ -9,6 +9,14 @@ Use Java 21, Maven, Node 22 or later, Docker and Compose with support for the `!
 bash infra/test/run-browser.sh
 ```
 
+To include the synthetic commerce workload and a database recovery rehearsal after the browser journeys, run:
+
+```bash
+RUN_COMMERCE_WORKLOAD=true bash infra/test/run-browser.sh
+```
+
+CI uses this mode. The recovery rehearsal executes the production backup and restore scripts inside the isolated PostgreSQL container. It restores into a new synthetic database and compares order, refund, commission, payout, allocation and migration totals. It does not restore S3 objects, Keycloak's database or external payment records. Those require an operator rehearsal in the intended hosting environment.
+
 The dedicated Compose project is `kamerbiz-pilot-test`. It uses its own PostgreSQL, Keycloak and object-store volumes. The runner starts the API on 18080, the web app on 15173, Keycloak on 18081, PostgreSQL on 25434 and S3 on 29000. Playwright creates synthetic users, products, payments and commission records. Stop the test dependencies with `infra/test/stack.sh stop`. The stack preserves its fixtures between runs. The admin bootstrap script applies only to the local synthetic identity. Browser logs are under `target/pilot-test/`.
 
 For the full regression, point `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` at a dedicated disposable PostgreSQL instance and run `mvn -B verify` from the root. The default storage integration test starts separate PostgreSQL and S3 Testcontainers. Where the Docker host cannot reach published container ports, set `TEST_S3_ENDPOINT` to an isolated real S3 endpoint and supply the application's S3 credentials. The same test then uploads, reads and deletes objects using the supplied storage. Run `npm run build`, `npm run format:check` and `npm run markdown:check` in `apps/web`. JaCoCo's report is in `services/api/target/site/jacoco/index.html`.

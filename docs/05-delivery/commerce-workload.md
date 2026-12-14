@@ -1,5 +1,7 @@
 # Commerce workload measurements
 
+The 8 December run below is historical. The [14 December regression report](regression-2026-12-14.md#performance-and-recovery-measurements) records the current Spring Boot 4.2 / Java 21 CI measurements and recovery rehearsal. Different hosts and network paths prevent direct capacity comparisons.
+
 A local run on 8 December 2026 completed 32 attributed purchases in 8.122 seconds, or 3.940 checkout-to-completion journeys per second. Four clients each ran eight consecutive journeys against one synthetic vendor with 24 catalogue entries. Every client purchased the same product. All 32 orders reached completion, the product lost exactly 32 units, and the resulting 32 commissions totalled 8,000 FCFA payable.
 
 | Operation                                              | Interface | Samples | Median (ms) | p95 (ms) | Maximum (ms) |

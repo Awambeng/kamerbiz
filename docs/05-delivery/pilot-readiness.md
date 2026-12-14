@@ -31,23 +31,31 @@ The React tests passed 29/29 and the production bundle built. GitHub history sho
 
 ## Current execution checklist
 
-- [x] Read the original master request, existing checklist, implementation history, issue #26 and draft PR #27.
+- [x] Read the original master request, checklist, implementation history, issue #26 and draft PR #27.
 - [x] Preserve existing implementations and continue on the requested branch.
-- [x] Reproduce and repair the Spring Boot 4 security test context failures.
-- [x] Connect vendor commission disputes to the existing authorized backend endpoint.
-- [x] Add six workspace regressions covering permissions, translations, dispute requests and payout requests.
-- [x] Extend the real-service browser journey with vendor dispute reporting (execution blocked).
-- [x] Register browser runner cleanup immediately after API startup.
+- [x] Repair Spring Boot 4 security test contexts and migration-test pooled-schema contamination.
+- [x] Connect bilingual vendor commission disputes and persisted administrative sales/dispute metrics.
+- [x] Add six workspace, four decimal-refund and one real-database storefront persistence regressions.
+- [x] Remove floating-point subtraction from remaining refund/delivery limits.
+- [x] Execute 42 frontend assertions and production compilation successfully.
+- [x] Execute full backend regression on Java 21: 102 tests pass, zero failures/errors/skips.
+- [x] Verify target Node 22 frontend builds and assertions in CI.
+- [x] Execute all four Playwright journeys against actual PostgreSQL, Keycloak and object storage.
+- [x] Verify clean/populated migrations, financial concurrency and private evidence workflows in the tested scope.
+- [x] Execute production PostgreSQL backup/restore scripts against synthetic financial history in a new isolated database.
+- [x] Record Java application-service line coverage: 87.69%; SQL triggers remain outside JaCoCo measurement.
+- [x] Patch confirmed Nginx/glibc vulnerabilities and pass both application image scans.
+- [x] Pass repository dependency/secret scans and CodeQL; retain four low npm development-tool findings explicitly.
+- [x] Repair browser service initialization, cleanup/diagnostics, form labels and Maven cache collisions.
+- [x] Run the current-version 32-journey workload and record real measurements and limits.
 - [x] Repair existing frontend/document formatting failures.
-- [x] Execute frontend assertions and production compilation: 38/38 tests pass.
-- [x] Execute the entire backend suite: 101 tests, 70 pass, 31 dependency errors, zero assertion failures, zero skipped.
-- [x] Execute dependency audit: four low findings in development tooling; zero moderate/high/critical npm findings.
-- [ ] Run Java 21 and Node 22 verification on the target runtime versions.
-- [ ] Restore access to the isolated Docker stack and rerun all backend tests successfully.
-- [ ] Execute the four complete Playwright journeys against PostgreSQL, Keycloak and object storage.
-- [ ] Verify clean and populated migration, backup/restore, financial concurrency and evidence privacy on real services.
-- [ ] Reach and document critical business logic coverage target; the current partial run does not establish it.
-- [ ] Scan backend dependencies, secrets and both built container images; resolve any high/critical findings.
-- [ ] Re-run performance testing against current versions and representative data.
-- [ ] Close implementation and operator policy gaps listed in the report before admitting real users.
-- [ ] Update draft PR #27 with the new checkpoint and obtain required review; do not merge or deploy without approval.
+- [x] Record the final refund precision commit's successful complete CI/browser/workload/recovery results.
+- [x] Verify the final Java and TypeScript CodeQL rerun after caching Java 21 dependencies.
+- [ ] Complete exhaustive bilingual/accessibility/control and affordable-device/slow-network review.
+- [ ] Complete security/DAST and realistic-volume performance evaluation beyond smoke coverage.
+- [ ] Rehearse production proxy, SMTP, object/identity recovery and rollback on the intended host.
+- [ ] Resolve retention/deletion/support ownership and additional implementation gaps in the requirement matrix.
+- [x] Update draft PR #27 with the final checkpoint and explicit remaining gates.
+- [ ] Obtain required review; do not merge or deploy without authorization.
+
+The local Docker socket remains inaccessible to this execution session. Successful real-service regression runs in GitHub Actions; local dependency errors are documented as historical diagnostics in the report.
