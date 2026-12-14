@@ -72,6 +72,10 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            services/api/pom.xml
+            .github/workflows/ci.yml
 
       - name: Format check, test, and package
         run: mvn --batch-mode --no-transfer-progress verify
@@ -90,6 +94,10 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            services/api/pom.xml
+            .github/workflows/ci.yml
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22
@@ -111,6 +119,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+          cache-dependency-path: services/api/pom.xml
       - name: Resolve Maven dependencies before scanning
         run: mvn -B --no-transfer-progress -f services/api/pom.xml dependency:resolve
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
