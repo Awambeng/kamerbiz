@@ -1,37 +1,35 @@
 :root {
   --kb-accent: #f47721;
   --kb-accent-hover: #e96915;
-  --kb-card: #fffdf8;
-  --kb-gradient: #e3ecdf;
-  --kb-canvas: #f5f1e8;
+  --kb-card: #fff;
+  --kb-canvas: #f6f5f2;
   --kb-brand: #24523d;
-  --kb-border: #d7dfd4;
-  --kb-shadow: rgb(26 63 48 / 12%);
+  --kb-border: #e3e1dc;
+  --kb-shadow: rgb(31 29 25 / 9%);
   --kb-field: #fff;
-  --kb-text: #172e24;
-  --kb-field-border: #748379;
+  --kb-text: #242321;
+  --kb-field-border: #777573;
   --kb-link: #24523d;
   --kb-focus: #3e7859;
   --kb-error: #a32625;
 }
 
 :root.pf-v5-theme-dark {
-  --kb-card: #17281f;
-  --kb-gradient: #244638;
-  --kb-canvas: #102019;
-  --kb-brand: #eef5ed;
-  --kb-border: #3a5548;
+  --kb-card: #232426;
+  --kb-canvas: #161719;
+  --kb-brand: #f5f3ef;
+  --kb-border: #424447;
   --kb-shadow: rgb(0 0 0 / 28%);
-  --kb-field: #102019;
-  --kb-text: #eef5ed;
-  --kb-field-border: #839a8d;
+  --kb-field: #161719;
+  --kb-text: #f5f3ef;
+  --kb-field-border: #817f82;
   --kb-link: #b9ddc5;
   --kb-focus: #add9bc;
   --kb-error: #ffaaa4;
 }
 
 #keycloak-bg {
-  background: radial-gradient(ellipse at top, var(--kb-gradient), var(--kb-canvas) 70%);
+  background: var(--kb-canvas);
   font-family: system-ui, sans-serif;
 }
 
@@ -39,10 +37,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  align-content: safe center;
+  grid-template-rows: auto 1fr;
+  gap: 1rem;
   min-block-size: 100dvh;
   inline-size: 100%;
-  padding: clamp(1.25rem, 4vw, 3rem) 1rem;
+  padding: 1rem 1rem 1.5rem;
 }
 
 #keycloak-bg .pf-v5-c-login__container {
@@ -53,6 +52,8 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "header" "main";
   margin-inline: auto;
+  grid-row: 2;
+  align-self: center;
 }
 
 #keycloak-bg[data-page-id="login-register"] .pf-v5-c-login__container {
@@ -63,12 +64,11 @@
   display: grid;
   grid-template-columns: 1fr;
   justify-items: center;
-  padding: 0.125rem 0 1.125rem;
+  padding: 0 0 0.875rem;
   margin: 0;
 }
 
 #kc-header-wrapper {
-  grid-area: 2 / 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -127,9 +127,13 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
   color: var(--kb-text);
 }
 
-#kc-header .pf-v5-c-login__main-header-utilities {
-  grid-area: 1 / 1;
-  justify-self: end;
+.kb-auth-header {
+  justify-self: stretch;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.kb-auth-header .pf-v5-c-login__main-header-utilities {
   margin: 0;
 }
 
@@ -255,7 +259,7 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
 [data-page-id="login-register"] .subtitle {
   margin-block-end: 0.5rem;
   font-size: 0.8125rem;
-  text-align: end;
+  text-align: start;
 }
 
 #kc-register-form {
@@ -274,7 +278,9 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
 
 #kc-register-form > .pf-v5-c-login__main-footer-band {
   margin-block-start: 0;
-  padding-block: 0.625rem 0;
+  padding: 0.25rem 0 0;
+  border: 0;
+  background: transparent;
   text-align: center;
 }
 

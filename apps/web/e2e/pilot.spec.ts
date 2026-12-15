@@ -16,7 +16,7 @@ async function checkIdentityLayout(page: Page, field: string) {
   await expect(brand).toHaveText("KamerBiz");
   await expect(brand).toHaveCSS("flex-direction", "column");
   await expect(brand).toHaveCSS("align-items", "center");
-  await expect(page.locator("#kc-header #login-select-toggle")).toBeVisible();
+  await expect(page.locator(".kb-auth-header #login-select-toggle")).toBeVisible();
   await expect(page.locator("main .pf-m-primary").first()).toHaveCSS(
     "background-color",
     "rgb(244, 119, 33)",
@@ -29,10 +29,16 @@ async function checkIdentityLayout(page: Page, field: string) {
   const locale = (await page.locator("#login-select-toggle").boundingBox())!;
   const logo = (await brand.boundingBox())!;
   expect(locale.y + locale.height).toBeLessThanOrEqual(logo.y + 1);
+  expect(locale.x + locale.width).toBeGreaterThanOrEqual(width - 20);
   if (field === "firstName") {
     const password = (await page.locator("#password").boundingBox())!;
     const confirmation = (await page.locator("#password-confirm").boundingBox())!;
     expect(confirmation.y).toBeGreaterThan(password.y + password.height);
+    await expect(page.locator(".kb-auth-footer")).toHaveCount(0);
+    const signInLink = (await page.locator("#kc-register-form #kc-form-options a").boundingBox())!;
+    const submit = (await page.locator("#kc-register-form .pf-m-primary").boundingBox())!;
+    expect(signInLink.y).toBeGreaterThanOrEqual(submit.y + submit.height);
+    expect(signInLink.y + signInLink.height).toBeLessThan(card.y + card.height);
   }
   for (const element of [brand, page.locator("main"), page.locator("#kc-page-title")]) {
     const box = await element.boundingBox();
@@ -114,7 +120,7 @@ test("French landing, accessible names, mobile layout and identity navigation", 
   await expect(page.locator('input[name="username"]')).toBeVisible();
   await expect(page.getByRole("heading", { name: "Connexion" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-  await expect(page.locator("#keycloak-bg")).toHaveCSS("background-image", /radial-gradient/);
+
   await checkIdentityLayout(page, "username");
   await checkAccessibility(page);
   const locale = page.locator("#login-select-toggle");
