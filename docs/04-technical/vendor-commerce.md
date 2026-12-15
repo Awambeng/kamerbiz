@@ -48,10 +48,20 @@ A stock-only return uses a positive returned quantity, zero amount and an extern
 
 ## Sales reporting
 
+The summary accepts `period=DAY|WEEK|MONTH|ALL` and an optional ISO `date`. Periods use Africa/Douala time. Weeks start on Monday. The date selects the containing period. Sales downloads are proposed work in the [reporting and team plan](../05-delivery/reporting-team-retention-plan.md).
+
 `GET /api/v1/businesses/{businessId}/sales-summary` returns a consistent snapshot for the selected business. All amounts are XAF. Gross revenue sums vendor-verified orders including delivery. Net revenue subtracts recorded refunds. Average order value divides net revenue by the number of verified orders, including fully refunded orders. Completed counts follow fulfilment and payment counts follow the separate payment status.
 
 The ten highest-revenue products are ranked by verified merchandise value less allocated refunds. Product units exclude units recorded as returned to stock. Inventory counts include active, unmoderated products. An unavailable product has zero sellable stock, and low stock means one through five sellable units.
 
-For workspace lists, `GET /orders/page?page=0` and `GET /payments/page?page=0` return `entries` and `hasNext`. Pages contain at most 25 records and sort by most recent first with an ID tie-breaker. The original list endpoints remain available for older clients.
+The workspace uses compact tables with details opened from a record reference. Payment methods are in a separate disclosure. Order details contain fulfilment and refund actions.
+
+For workspace lists, `GET /orders/page?page=0` and `GET /payments/page?page=0` return `entries` and `hasNext`. Both accept optional `search`, `status` and `focus` parameters. Search and status are applied before pagination. Order search covers reference, customer name and phone. Payment search covers order and transaction reference. A focused record takes precedence over the other filters and still requires business authorization. Pages contain at most 25 records and sort by most recent first with an ID tie-breaker. The original list endpoints remain available for older clients.
 
 The workspace overview uses `GET /api/v1/businesses/{businessId}/overview`. It counts new orders, accepted orders, pending payments and active stock alerts across the business and returns up to five recent orders and five products needing restock. Its 30-day sales figure is the original total of verified orders placed during that rolling period. Use the lifetime sales report for net sales after refunds.
+
+## Team access
+
+The API checks OWNER, MANAGER and STAFF membership for the requested business. Staff can view commerce records and process orders. Managers can also edit products, business profiles and payment instructions, review payments, record refunds and manage commission records. All three roles can currently view the sales summary.
+
+The application does not yet expose team invitations, role changes or member removal. A business account login should belong to its individual user. Proposed team onboarding and narrower financial permissions are documented in the [reporting, team access and retention audit](../05-delivery/reporting-team-retention-plan.md).
