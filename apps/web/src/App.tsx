@@ -1075,7 +1075,11 @@ function BusinessWorkspace() {
                     language={language}
                     onNavigate={navigate}
                   />
-                  <SalesSummary businessId={selected.id} language={language} />
+                  <SalesSummary
+                    canExport={selected.role === "OWNER"}
+                    businessId={selected.id}
+                    language={language}
+                  />
                 </div>
               )}
               {activeSection === "payments" && (

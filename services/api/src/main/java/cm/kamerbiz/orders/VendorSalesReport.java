@@ -2,6 +2,9 @@ package cm.kamerbiz.orders;
 
 import cm.kamerbiz.business.BusinessMembershipAuthorizationService;
 import cm.kamerbiz.business.BusinessRole;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.io.PrintWriter;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -84,10 +87,7 @@ public class VendorSalesReport {
       @RequestParam(defaultValue = "ALL") Period period,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate date) {
-    if (date != null && (date.getYear() < 1970 || date.getYear() > 9998)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date outside the report range.");
-    }
-    var range = range(period, date == null ? LocalDate.now(SALES_ZONE) : date);
+    var range = checkedRange(period, date);
     authorization.requireMembership(jwt, businessId, Set.of(BusinessRole.values()));
     List<PaymentCount> payments =
         jdbc.query(
@@ -157,6 +157,129 @@ public class VendorSalesReport {
         businessId,
         range.start(),
         range.end());
+  }
+
+  static Range checkedRange(Period period, LocalDate date) {
+    if (date != null && (date.getYear() < 1970 || date.getYear() > 9998)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date outside the report range.");
+    }
+    return range(period, date == null ? LocalDate.now(SALES_ZONE) : date);
+  }
+
+  public enum ExportType {
+    SUMMARY,
+    ORDERS
+  }
+
+  @GetMapping("/api/v1/businesses/{businessId}/sales-report.csv")
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public void download(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID businessId,
+      @RequestParam Period period,
+      @RequestParam(defaultValue = "SUMMARY") ExportType type,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+      HttpServletResponse response)
+      throws IOException {
+    authorization.requireMembership(jwt, businessId, Set.of(BusinessRole.OWNER));
+    LocalDate selected = date == null ? LocalDate.now(SALES_ZONE) : date;
+    Range bounds = checkedRange(period, selected);
+    response.setContentType("text/csv;charset=UTF-8");
+    response.setHeader("Cache-Control", "no-store");
+    String filename =
+        "kamerbiz-"
+            + type.name().toLowerCase(java.util.Locale.ROOT)
+            + "-"
+            + period.name().toLowerCase(java.util.Locale.ROOT)
+            + (period == Period.ALL ? "" : "-" + bounds.start().toLocalDate())
+            + ".csv";
+    response.setHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");
+    PrintWriter out = response.getWriter();
+    out.print('﻿');
+    if (type == ExportType.ORDERS) {
+      csv(
+          out,
+          "Order reference",
+          "Order date (Africa/Douala)",
+          "Order status",
+          "Payment status",
+          "Fulfilment",
+          "Order total (XAF)",
+          "Refunds (XAF)",
+          "Net verified revenue (XAF)");
+      jdbc.query(
+          connection -> {
+            var stmt =
+                connection.prepareStatement(
+                    """
+                    select reference,created_at,order_status,payment_status,fulfilment_status,total_amount,refunded_amount
+                    from customer_order where business_id=? and created_at>=? and created_at<? order by created_at,id
+                    """);
+            stmt.setObject(1, businessId);
+            stmt.setObject(2, bounds.start());
+            stmt.setObject(3, bounds.end());
+            stmt.setFetchSize(250);
+            return stmt;
+          },
+          (org.springframework.jdbc.core.RowCallbackHandler)
+              rs -> {
+                var total = rs.getBigDecimal(6);
+                var refunds = rs.getBigDecimal(7);
+                csv(
+                    out,
+                    rs.getString(1),
+                    rs.getTimestamp(2).toInstant().atZone(SALES_ZONE).toOffsetDateTime(),
+                    rs.getString(3),
+                    rs.getString(4),
+                    rs.getString(5),
+                    total,
+                    refunds,
+                    "VERIFIED".equals(rs.getString(4)) ? total.subtract(refunds) : BigDecimal.ZERO);
+              });
+    } else {
+      var report = summary(jwt, businessId, period, selected);
+      csv(
+          out,
+          "Business",
+          jdbc.queryForObject(
+              "select name from business_account where id=?", String.class, businessId));
+      csv(out, "Currency", "XAF");
+      csv(out, "Time zone", SALES_ZONE);
+      csv(out, "Period", period);
+      csv(out, "Start (inclusive)", bounds.start());
+      csv(out, "End (exclusive)", bounds.end());
+      csv(out, "Generated at", java.time.Instant.now());
+      csv(out, "Basis", "Order creation date. Later refunds adjust the original order period.");
+      csv(out, "Orders", report.orderCount());
+      csv(out, "Completed orders", report.completedCount());
+      csv(out, "Verified orders", report.verifiedCount());
+      csv(out, "Gross verified revenue", report.grossRevenue());
+      csv(out, "Recorded refunds", report.refundedAmount());
+      csv(out, "Net verified revenue", report.netRevenue());
+      csv(out, "Average verified order after refunds", report.averageOrderValue());
+      csv(out, "Units available (current inventory)", report.inStockUnits());
+      csv(out, "Payment status", "Order count");
+      for (var payment : report.payments()) csv(out, payment.status(), payment.count());
+      csv(out, "Top 10 products by net revenue", "Units", "Net product revenue");
+      for (var product : report.topProducts())
+        csv(out, product.name(), product.units(), product.revenue());
+    }
+    if (out.checkError()) throw new IOException("Sales download interrupted");
+  }
+
+  private static void csv(PrintWriter out, Object... cells) {
+    for (int index = 0; index < cells.length; index++) {
+      if (index > 0) out.print(',');
+      Object cell = cells[index];
+      String value = cell instanceof BigDecimal decimal ? decimal.toPlainString() : cell.toString();
+      if (cell instanceof String
+          && (value.matches("(?s)^\\s*[=+@-].*")
+              || value.startsWith("\t")
+              || value.startsWith("\r")
+              || value.startsWith("\n"))) value = "'" + value;
+      out.print("\"" + value.replace("\"", "\"\"") + "\"");
+    }
+    out.print("\r\n");
   }
 
   public record PendingPayments(long count) {}

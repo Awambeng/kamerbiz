@@ -156,3 +156,10 @@ Open the public store and scroll to the bottom. The compact footer should show t
 3. On the payment confirmation screen, choose **Copy message** and paste it into a draft SMS. Both messages should include the same status link.
 4. As the shop owner, open **Orders**, select the order reference, and use **Open WhatsApp** to resend the summary. Verify the payment in KamerBiz, then refresh the shared link. It should show the verified payment.
 5. For a delivery, check the total includes the delivery fee and the message omits the street address. Switch to French and check the draft labels. An unusable contact number should still allow copying the message.
+
+## Download owner sales reports
+
+1. Sign in as the owner, select your shop and open **Overview**. Under **Sales report**, choose **Day** and the date of a verified test order.
+2. Select **Download summary CSV** and open the file in a spreadsheet. Compare net revenue, refunds and completed orders with the dashboard.
+3. Select **Download orders CSV**. Find the order reference and verify the total. Unverified orders contribute zero verified revenue. Phone numbers and delivery addresses should be absent.
+4. Select **Week** and then **Month**. Check the inclusive start and exclusive end in each summary. Select a day before your first order and check the detailed file contains only column headings.

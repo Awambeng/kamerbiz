@@ -380,6 +380,13 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await vendor.getByLabel("Sales period").selectOption("DAY");
     await vendor.reload();
     await expect(vendor.getByLabel("Sales period")).toHaveValue("DAY");
+    for (const kind of ["summary", "orders"]) {
+      const downloading = vendor.waitForEvent("download");
+      await vendor.getByRole("button", { name: "Download " + kind + " CSV" }).click();
+      const file = await downloading;
+      expect(file.suggestedFilename()).toMatch(new RegExp("^kamerbiz-" + kind + "-day-"));
+      expect(await file.failure()).toBeNull();
+    }
     await expect(vendor.getByText("Net verified revenue").locator("..")).toContainText(
       "1 200 FCFA",
     );

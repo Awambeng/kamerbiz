@@ -4,9 +4,9 @@ The roadmap shows the order of work. Dates will be added after the team understa
 
 ## Current pilot priorities
 
-The pilot already implements business accounts, products, checkout, order handling, payment review, agent commissions and basic period reports. The stages below retain the product's original delivery framework.
+The pilot already implements business accounts, products, checkout, order handling, payment review, agent commissions and period reports with owner CSV downloads. The stages below retain the product's original delivery framework.
 
-The next recommended increments are sales CSV downloads, owner-managed team invitations and permissions, then a simple customer directory with follow-up and returning-buyer measures. These are proposed work. See the [reporting, team access and retention audit](reporting-team-retention-plan.md) for current behavior, permission gaps and acceptance criteria.
+The next recommended increments are owner-managed team invitations and permissions, then a simple customer directory with follow-up and returning-buyer measures. These are proposed work. See the [reporting, team access and retention audit](reporting-team-retention-plan.md) for current behavior, permission gaps and acceptance criteria.
 
 ## Stage 1: Learn from businesses
 

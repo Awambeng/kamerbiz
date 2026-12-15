@@ -70,6 +70,40 @@ class CheckoutReservationIntegrationTest {
             vendor, business.id(), "MTN_MOMO", "Original recipient", "000000000", true);
   }
 
+  @Test
+  void ownerCanDownloadBothReportsForTheSelectedPeriod() throws Exception {
+    var placed = orders.create(business.slug(), request(null));
+    var period = VendorSalesReport.Period.MONTH;
+    var csv = new org.springframework.mock.web.MockHttpServletResponse();
+    report.download(vendor, business.id(), period, VendorSalesReport.ExportType.ORDERS, null, csv);
+    assertThat(csv.getContentAsString()).contains(placed.reference()).doesNotContain("000000000");
+    var empty = new org.springframework.mock.web.MockHttpServletResponse();
+    report.download(
+        vendor,
+        business.id(),
+        period,
+        VendorSalesReport.ExportType.ORDERS,
+        java.time.LocalDate.of(2000, 1, 1),
+        empty);
+    assertThat(empty.getContentAsString()).doesNotContain(placed.reference());
+    jdbc.update("update business_account set name=? where id=?", "=1+1", business.id());
+    var summary = new org.springframework.mock.web.MockHttpServletResponse();
+    report.download(
+        vendor, business.id(), period, VendorSalesReport.ExportType.SUMMARY, null, summary);
+    assertThat(summary.getContentAsString())
+        .contains("'=1+1", "Africa/Douala", "Net verified revenue");
+    jdbc.update("update business_membership set role='MANAGER' where business_id=?", business.id());
+    assertThatThrownBy(() ->
+            report.download(
+                vendor,
+                business.id(),
+                period,
+                VendorSalesReport.ExportType.SUMMARY,
+                null,
+                new org.springframework.mock.web.MockHttpServletResponse()))
+        .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+  }
+
   @AfterEach
   void cleanUp() {
     if (business == null) return;

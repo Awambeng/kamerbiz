@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useApi } from "@/auth/api";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { Language } from "@/lib/language";
 import { formatMoney } from "@/lib/utils";
@@ -51,9 +53,11 @@ const words = {
 };
 export default function SalesSummary({
   businessId,
+  canExport,
   language,
 }: {
   businessId: string;
+  canExport: boolean;
   language: Language;
 }) {
   const t = words[language];
@@ -84,6 +88,35 @@ export default function SalesSummary({
       (date && period !== "ALL" ? "&date=" + date : ""),
     revision,
   );
+  const api = useApi();
+  const [downloading, setDownloading] = useState(false);
+  const [downloadFailed, setDownloadFailed] = useState(false);
+  const fr = language === "fr";
+  async function download(type: "SUMMARY" | "ORDERS") {
+    setDownloading(true);
+    setDownloadFailed(false);
+    try {
+      const params = new URLSearchParams({ period, type });
+      if (period !== "ALL") params.set("date", date || today);
+      const response = await api(
+        "/api/v1/businesses/" + businessId + "/sales-report.csv?" + params,
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw new Error();
+      const href = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = href;
+      anchor.download =
+        response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ??
+        "kamerbiz-sales.csv";
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch {
+      setDownloadFailed(true);
+    } finally {
+      setDownloading(false);
+    }
+  }
   return (
     <section className="space-y-4">
       <h2 className="text-lg font-semibold">{t.title}</h2>
@@ -130,6 +163,33 @@ export default function SalesSummary({
           </label>
         )}
       </div>
+      {canExport && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={downloading}
+            onClick={() => void download("SUMMARY")}
+          >
+            {fr ? "Télécharger le résumé CSV" : "Download summary CSV"}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={downloading}
+            onClick={() => void download("ORDERS")}
+          >
+            {fr ? "Télécharger les commandes CSV" : "Download orders CSV"}
+          </Button>
+        </div>
+      )}
+      {downloadFailed && (
+        <p role="alert">
+          {fr ? "Échec du téléchargement. Réessayez." : "Download failed. Please try again."}
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">{t.basis}</p>
       <Feedback
         language={language}

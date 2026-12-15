@@ -48,7 +48,7 @@ A stock-only return uses a positive returned quantity, zero amount and an extern
 
 ## Sales reporting
 
-The summary accepts `period=DAY|WEEK|MONTH|ALL` and an optional ISO `date`. Periods use Africa/Douala time. Weeks start on Monday. The date selects the containing period. Sales downloads are proposed work in the [reporting and team plan](../05-delivery/reporting-team-retention-plan.md).
+The summary accepts `period=DAY|WEEK|MONTH|ALL` and an optional ISO `date`. Periods use Africa/Douala time. Weeks start on Monday. The date selects the containing period. Owners can download either a summary or a detailed order file.
 
 `GET /api/v1/businesses/{businessId}/sales-summary` returns a consistent snapshot for the selected business. All amounts are XAF. Gross revenue sums vendor-verified orders including delivery. Net revenue subtracts recorded refunds. Average order value divides net revenue by the number of verified orders, including fully refunded orders. Completed counts follow fulfilment and payment counts follow the separate payment status.
 
@@ -71,3 +71,7 @@ The application does not yet expose team invitations, role changes or member rem
 Checkout and the vendor order dialog offer a WhatsApp draft addressed to the checkout phone number, plus a copy action for other channels. The draft includes the shop, order reference, items, quantities, original total and a read-only status link. The sender reviews the recipient and sends the message. KamerBiz does not record delivery. Existing orders also receive a status link.
 
 The shared page reads `GET /api/v1/public/orders/status/{key}`. Anyone holding the link can see the order reference, status, fulfilment progress, payment status and recorded refund total. The independent checkout token continues to authorize payment submissions and unpaid cancellation.
+
+### Sales CSV downloads
+
+Owners can call `GET /api/v1/businesses/{businessId}/sales-report.csv` with `period=DAY|WEEK|MONTH|ALL`, optional ISO `date`, and `type=SUMMARY|ORDERS`. Summary uses the dashboard calculations and top ten products. Orders includes every matching order in creation order, without customer contact details. Both use a repeatable-read snapshot. Revenue is verified sales, including delivery, less recorded refunds allocated to the original order date. Dates follow Africa/Douala and weeks start on Monday.

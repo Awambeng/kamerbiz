@@ -4,20 +4,20 @@ Audited on 15 December 2026 against the pilot branch. This document records impl
 
 ## Current implementation
 
-| Area                | Implemented                                                                                     | Gap                                                                   |
-| ------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Sales reports       | Day, week, month and all-time summaries with an optional historical date, in Africa/Douala time | Sales report download                                                 |
-| Team authorization  | Per-business OWNER, MANAGER and STAFF memberships checked by the API                            | Owner-facing invitations, role changes and removal                    |
-| Customers           | Guest name, phone and delivery information attached to orders                                   | Customer directory, identity reconciliation and marketing preferences |
-| Retention analytics | Sales, product performance, agent attribution, refunds and commissions                          | Returning-customer metrics and follow-up workflows                    |
+| Area                | Implemented                                                                      | Gap                                                                   |
+| ------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Sales reports       | Day, week, month and all-time reports with owner summary and order CSV downloads | Optional manager export grant                                         |
+| Team authorization  | Per-business OWNER, MANAGER and STAFF memberships checked by the API             | Owner-facing invitations, role changes and removal                    |
+| Customers           | Guest name, phone and delivery information attached to orders                    | Customer directory, identity reconciliation and marketing preferences |
+| Retention analytics | Sales, product performance, agent attribution, refunds and commissions           | Returning-customer metrics and follow-up workflows                    |
 
 The generic roadmap describes product stages. The delivery readiness checklist and implementation code record the current pilot state.
 
 ## Sales downloads
 
-Add **Download CSV** beside the sales period and date controls. An owner should be able to choose a day, calendar week or calendar month and download the same report shown on screen. CSV opens in common spreadsheet applications.
+The owner can select **Download summary CSV** or **Download orders CSV** beside the sales period and date controls. An owner should be able to choose a day, calendar week or calendar month and download the same report shown on screen. CSV opens in common spreadsheet applications.
 
-The export should include business name, currency, period start and exclusive end, time zone, generation time, order counts, verified gross revenue, recorded refunds, net verified revenue, average order value and product totals. Label inventory as a current snapshot because historical inventory snapshots are not implemented.
+The summary includes business name, currency, period start and exclusive end, time zone, generation time, order counts, verified gross revenue, recorded refunds, net verified revenue, average order value and product totals. Label inventory as a current snapshot because historical inventory snapshots are not implemented.
 
 Reuse the existing report query and authorization. Export all report results, including matching orders when a detailed export is requested, rather than only the current table page. Keep summary export and order detail export as clearly named options. Exclude phone numbers and delivery addresses from the default financial export.
 
@@ -25,7 +25,7 @@ The current sales basis is the order creation date. A refund recorded later adju
 
 For detailed rows, include order reference, order date, payment and fulfilment state, total, refunds and net. Treat customer-entered text as text when exported so spreadsheet formulas cannot execute. Use consistent decimal formatting, valid CSV escaping, UTF-8 and a predictable filename. For large exports, process bounded batches with a stable snapshot or cutoff and a stable sort. Define a measured threshold before introducing background generation.
 
-Default export access should be owner-only, with a separately granted reporting permission for managers.
+Export access is currently owner-only. A separate manager grant is planned.
 
 Acceptance checks include empty periods, historic periods, Monday-to-Sunday weeks, month/year boundaries, later refunds, exact decimal totals, matching data beyond page one, cross-business denial, permission revocation and CSV escaping.
 
