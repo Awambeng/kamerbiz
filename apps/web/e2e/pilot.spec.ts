@@ -358,7 +358,12 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await vendor.getByLabel("Transfer reference").fill("PAY-" + id);
     await vendor.getByLabel("Payment date").fill(new Date().toISOString().slice(0, 10));
     await vendor.getByRole("button", { name: "Save record" }).click();
-    await expect(vendor.getByText(/· Paid/)).toBeVisible();
+    await expect(
+      vendor
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Paid$/ }),
+    ).toBeVisible();
     await agent.getByRole("button", { name: "Notifications", exact: true }).click();
     const payoutNotice = agent.getByRole("article", { name: "Payout recorded", exact: true });
     await payoutNotice.getByRole("link", { name: "Open record" }).click();
@@ -383,17 +388,31 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await agent.getByRole("link", { name: "Show full ledger" }).click();
     await expect(agent.getByText(/· Reversed/)).toBeVisible();
     await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();
+    await vendor
+      .getByRole("table", { name: "Commissions", exact: true })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
     await vendor.getByRole("button", { name: "Report a discrepancy", exact: true }).click();
     await vendor.getByLabel("Reason for dispute").fill("Reconcile synthetic returned sale payout");
     await vendor.getByRole("button", { name: "Save record", exact: true }).click();
-    await expect(vendor.getByText(/· Disputed/)).toBeVisible();
+    await expect(
+      vendor
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Disputed$/ }),
+    ).toBeVisible();
     await vendor.getByRole("button", { name: "Notifications", exact: true }).click();
     await vendor
       .getByRole("article", { name: "Commission · Disputed", exact: true })
       .getByRole("link", { name: "Open record" })
       .click();
     await expect(vendor).toHaveURL(/workspace\/commissions\?business=.+&focus=.+/);
-    await expect(vendor.getByText(/· Disputed/)).toBeVisible();
+    await expect(
+      vendor
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Disputed$/ }),
+    ).toBeVisible();
     await agent.reload();
     await agent.getByRole("button", { name: "My activity", exact: true }).click();
     await expect(agent.getByText(/· Disputed/)).toBeVisible();

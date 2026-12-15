@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useApi } from "@/auth/api";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Language } from "@/lib/language";
@@ -169,36 +168,41 @@ export default function VendorCommissions({
     <section className="space-y-6">
       <h1 className="text-2xl font-bold sm:text-3xl">{t.title}</h1>
       {manage && !focus && (
-        <Card className="space-y-4 p-5">
-          <h2 className="font-semibold">{t.terms}</h2>
-          <Feedback
-            language={language}
-            loading={!list}
-            status={list?.status}
-            retry={() => setRevision((v) => v + 1)}
-          />
-          <Label>
-            {t.product}
-            <select className={selectClass} value={id} onChange={(e) => setId(e.target.value)}>
-              <option value="">{t.pick}</option>
-              {list?.value
-                ?.filter((p) => !p.archived)
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} · {formatMoney(p.price)}
-                  </option>
-                ))}
-            </select>
-          </Label>
-          {product && (
-            <TermsForm
-              key={id}
-              path={base + "/products/" + id + "/promotion"}
-              product={product}
+        <details
+          open={initialProductId ? true : undefined}
+          className="rounded-xl border border-border bg-card p-4"
+        >
+          <summary className="cursor-pointer font-semibold">{t.terms}</summary>
+          <div className="mt-4 space-y-4">
+            <Feedback
               language={language}
+              loading={!list}
+              status={list?.status}
+              retry={() => setRevision((v) => v + 1)}
             />
-          )}
-        </Card>
+            <Label>
+              {t.product}
+              <select className={selectClass} value={id} onChange={(e) => setId(e.target.value)}>
+                <option value="">{t.pick}</option>
+                {list?.value
+                  ?.filter((p) => !p.archived)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} · {formatMoney(p.price)}
+                    </option>
+                  ))}
+              </select>
+            </Label>
+            {product && (
+              <TermsForm
+                key={id}
+                path={base + "/products/" + id + "/promotion"}
+                product={product}
+                language={language}
+              />
+            )}
+          </div>
+        </details>
       )}
       <Ledger
         focus={focus}
@@ -208,7 +212,14 @@ export default function VendorCommissions({
         onChanged={() => setRevision((v) => v + 1)}
       />
       {!focus && (
-        <PerformanceReport language={language} businessId={businessId} revision={revision} />
+        <details className="rounded-xl border border-border bg-card p-4">
+          <summary className="cursor-pointer font-semibold">
+            {language === "fr" ? "Performance des agents" : "Agent performance"}
+          </summary>
+          <div className="mt-4">
+            <PerformanceReport language={language} businessId={businessId} revision={revision} />
+          </div>
+        </details>
       )}
     </section>
   );

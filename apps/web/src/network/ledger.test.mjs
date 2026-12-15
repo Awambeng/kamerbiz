@@ -52,6 +52,7 @@ async function ledger({
     null,
     contact ? row.id : undefined,
     false,
+    row.id,
   ];
   let index = 0;
   const calls = [];
@@ -60,6 +61,7 @@ async function ledger({
     ({ children, ...props }) =>
       React.createElement(tag, props, children);
   globalThis.__ledgerMocks = {
+    Fragment: React.Fragment,
     useState: () => [state[index++], () => {}],
     useApi: () => async () => {},
     UI: {
@@ -67,6 +69,13 @@ async function ledger({
       Input: component("input"),
       Label: component("label"),
       Card: component("article"),
+      Table: component("table"),
+      TableBody: component("tbody"),
+      TableRow: component("tr"),
+      TableCell: component("td"),
+      TableHeader: component("thead"),
+      TableHead: component("th"),
+      StatusBadge: ({ label }) => React.createElement("span", null, label),
     },
     formatMoney: (value) => value + " FCFA",
     data: {
@@ -83,8 +92,8 @@ async function ledger({
   };
   const source = (await readFile(new URL("./Ledger.tsx", import.meta.url), "utf8"))
     .replace(
-      /import \{ useState, type FormEvent \} from "react";/,
-      "const { useState } = globalThis.__ledgerMocks;",
+      /import \{ Fragment, useState, type FormEvent \} from "react";/,
+      "const { Fragment, useState } = globalThis.__ledgerMocks;",
     )
     .replace(
       /import \{ useApi \} from "@\/auth\/api";/,
