@@ -549,7 +549,7 @@ function BusinessWorkspace() {
   const roleLabel = selected ? t[selected.role.toLowerCase() as "owner" | "manager" | "staff"] : "";
 
   const sidebar = (
-    <div className="on-forest flex h-full flex-col overflow-hidden bg-[linear-gradient(180deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground shadow-[inset_-1px_0_0_rgb(255_255_255/0.06)]">
+    <div className="on-forest flex h-full min-h-0 w-full flex-col overflow-hidden overscroll-y-none bg-[linear-gradient(180deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground shadow-[inset_-1px_0_0_rgb(255_255_255/0.06)]">
       <div className="shrink-0 px-5 pb-3 pt-5">
         <div className="flex items-center justify-between gap-2">
           <a href="/" className="rounded-lg focus-visible:outline-none" aria-label="KamerBiz home">
@@ -613,7 +613,7 @@ function BusinessWorkspace() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-5 pt-4">
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain px-4 pb-5 pt-4">
         {!agentScope && (
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1.5">
@@ -948,7 +948,10 @@ function BusinessWorkspace() {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[280px] lg:block">{sidebar}</aside>
 
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-        <DialogContent showClose={false} className="max-w-[300px] border-0 bg-primary p-0">
+        <DialogContent
+          showClose={false}
+          className="flex h-[min(90dvh,36rem)] max-w-[300px] overflow-hidden border-0 bg-primary p-0"
+        >
           <DialogTitle className="sr-only">{t.menu}</DialogTitle>
           <DialogDescription className="sr-only">{t.businesses}</DialogDescription>
           {sidebar}
