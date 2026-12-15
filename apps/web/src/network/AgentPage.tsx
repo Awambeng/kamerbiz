@@ -410,7 +410,16 @@ export default function AgentPage({
             payout={payout}
             onChanged={() => setRevision((v) => v + 1)}
           />
-          <PerformanceReport language={language} revision={revision} />
+          {!focus && (
+            <details className="rounded-xl border border-border bg-card p-4">
+              <summary className="cursor-pointer font-semibold">
+                {language === "fr" ? "Performance des produits" : "Product performance"}
+              </summary>
+              <div className="mt-4">
+                <PerformanceReport language={language} revision={revision} />
+              </div>
+            </details>
+          )}
         </>
       )}
     </section>

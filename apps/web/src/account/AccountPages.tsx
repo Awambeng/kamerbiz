@@ -234,7 +234,11 @@ export function Notifications({
   const api = useApi();
   const mutation = useMutation();
   const [page, setPage] = useState(0);
-  const list = useResource<Notice[]>("/account/notifications?page=" + page, mutation.revision);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const list = useResource<Notice[]>(
+    "/account/notifications?page=" + page + "&unreadOnly=" + unreadOnly,
+    mutation.revision,
+  );
   const unread = useResource<{ count: number }>("/account/notifications/unread", mutation.revision);
   async function markRead(id?: string) {
     await mutation.run(async () => {
@@ -258,6 +262,35 @@ export function Notifications({
           {t.readAll}
         </Button>
       </div>
+      <div
+        className="flex items-center gap-2"
+        role="group"
+        aria-label={language === "fr" ? "Filtrer les notifications" : "Filter notifications"}
+      >
+        <Button
+          size="sm"
+          variant={!unreadOnly ? "default" : "outline"}
+          aria-pressed={!unreadOnly}
+          onClick={() => {
+            setUnreadOnly(false);
+            setPage(0);
+          }}
+        >
+          {language === "fr" ? "Toutes" : "All"}
+        </Button>
+        <Button
+          size="sm"
+          variant={unreadOnly ? "default" : "outline"}
+          aria-pressed={unreadOnly}
+          onClick={() => {
+            setUnreadOnly(true);
+            setPage(0);
+          }}
+        >
+          {t.unread}
+          {unread?.value?.count ? " (" + unread.value.count + ")" : ""}
+        </Button>
+      </div>
       <Feedback
         language={language}
         loading={!list}
@@ -265,57 +298,67 @@ export function Notifications({
         retry={mutation.refresh}
       />
       {list?.value?.length === 0 && <p>{t.none}</p>}
-      {list?.value?.map((n) => (
-        <Card className="p-4" key={n.id} role="article" aria-label={noticeLabel(n.kind, language)}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-semibold">
-                {noticeLabel(n.kind, language)}{" "}
-                {!n.readAt && (
-                  <span className="ml-2 text-xs font-semibold text-primary">{t.unread}</span>
+      <div className="divide-y divide-border rounded-xl border border-border bg-card">
+        {list?.value?.map((n) => (
+          <article
+            className={
+              "border-l-2 px-4 py-3 " +
+              (!n.readAt ? "border-l-primary bg-primary/[0.04]" : "border-l-transparent")
+            }
+            key={n.id}
+            aria-label={noticeLabel(n.kind, language)}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-semibold">
+                  {noticeLabel(n.kind, language)}{" "}
+                  {!n.readAt && (
+                    <span className="ml-2 text-xs font-semibold text-primary">{t.unread}</span>
+                  )}
+                </p>
+                <p className="break-all text-xs text-muted-foreground">{n.reference}</p>
+                <time dateTime={n.createdAt} className="text-xs text-muted-foreground">
+                  {new Date(n.createdAt).toLocaleString(language + "-CM")}
+                </time>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {n.destination && (
+                  <Button asChild size="sm" variant="secondary">
+                    <a
+                      href={n.destination}
+                      onClick={(event) => {
+                        if (
+                          n.readAt ||
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        )
+                          return;
+                        event.preventDefault();
+                        const destination = event.currentTarget.href;
+                        void markRead(n.id).finally(() => window.location.assign(destination));
+                      }}
+                    >
+                      {t.open}
+                    </a>
+                  </Button>
                 )}
-              </p>
-              <p className="text-sm">
-                {n.reference} · {new Date(n.createdAt).toLocaleString(language + "-CM")}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {n.destination && (
-                <Button asChild size="sm" variant="secondary">
-                  <a
-                    href={n.destination}
-                    onClick={(event) => {
-                      if (
-                        n.readAt ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      )
-                        return;
-                      event.preventDefault();
-                      const destination = event.currentTarget.href;
-                      void markRead(n.id).finally(() => window.location.assign(destination));
-                    }}
+                {!n.readAt && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={mutation.busy}
+                    onClick={() => void markRead(n.id)}
                   >
-                    {t.open}
-                  </a>
-                </Button>
-              )}
-              {!n.readAt && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={mutation.busy}
-                  onClick={() => void markRead(n.id)}
-                >
-                  {t.read}
-                </Button>
-              )}
+                    {t.read}
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-        </Card>
-      ))}
+          </article>
+        ))}
+      </div>
       {list?.value && (
         <Pager page={page} count={list.value.length} setPage={setPage} language={language} />
       )}

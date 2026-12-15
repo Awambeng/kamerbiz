@@ -140,3 +140,11 @@ Open **Agent commissions** and compare the balances by agent with each agent’s
 Select a commission’s underlined order and product reference to open its details. Review the calculation and **Commission history**. For a discrepancy, enter a reason and save it, then check the dispute as the agent. **Record a batch payout** opens the transfer form for that agent’s payable commissions. Verify the recipient, selected entries and total before recording a synthetic transfer.
 
 Open **Payout history** to compare the recorded recipient, transfer reference, date and amount. Expand the transfer reference to inspect the commission allocations. **Promotion settings** and **Agent performance** open separately. A product’s **Set agent commission** action should open its promotion settings with that product selected.
+
+## Shared inbox and sales-agent activity
+
+Sign in as the business and then as a sales agent in separate windows. Open **Notifications**, select **Unread**, and mark one item as read. It should leave the filtered list and reduce the unread count. **All** should show it again. **Mark all as read** should clear the unread list across pages. Compare the two windows to confirm each account receives its own events.
+
+As the agent, open **My activity**. Select a commission’s order and product reference to reveal its calculation, history and payment contact option. Expand **Product performance** separately. Open **Payout history**, then expand a transfer reference to inspect its allocations. Repeat on a phone-width window and confirm every action remains reachable.
+
+Open the public store and scroll to the bottom. The compact footer should show the store name, available phone and WhatsApp contacts, and the KamerBiz attribution. Confirm checkout and the cart remain usable.

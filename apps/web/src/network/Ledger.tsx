@@ -12,7 +12,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Card } from "@/components/ui/card";
 import { formatMoney } from "@/lib/utils";
 import type { Language } from "@/lib/language";
 import { Feedback, json, Pager, read, selectClass, useMutation, useResource } from "./data";
@@ -643,13 +642,19 @@ export default function Ledger({
         <Feedback language={language} status={balances.status} retry={mutation.refresh} />
       )}
       {resource?.value?.length === 0 && <p className="text-sm text-muted-foreground">{t.none}</p>}
-      {businessId && commissions?.value && commissions.value.length > 0 ? (
+      {commissions?.value && commissions.value.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <Table aria-label={t.commissions}>
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">
-                  {language === "fr" ? "Commande / agent" : "Order / agent"}
+                  {businessId
+                    ? language === "fr"
+                      ? "Commande / agent"
+                      : "Order / agent"
+                    : language === "fr"
+                      ? "Commande / entreprise"
+                      : "Order / business"}
                 </TableHead>
                 <TableHead scope="col" className="hidden md:table-cell">
                   {language === "fr" ? "Produit" : "Product"}
@@ -680,7 +685,9 @@ export default function Ledger({
                         {c.orderReference} · {c.productName}
                       </button>
                       <p className="text-xs text-muted-foreground">
-                        {c.agentName || t.agent} · {c.agentId.slice(0, 8)}
+                        {businessId
+                          ? (c.agentName || t.agent) + " · " + c.agentId.slice(0, 8)
+                          : c.businessName}
                       </p>
                       <p className="text-xs md:hidden">
                         {t.statuses[c.status as keyof typeof t.statuses] ?? c.status}
@@ -714,31 +721,15 @@ export default function Ledger({
             </TableBody>
           </Table>
         </div>
-      ) : (
-        !businessId &&
-        commissions?.value?.map((c) => (
-          <Card key={c.id} className="space-y-2 p-4">
-            <div className="flex flex-wrap justify-between gap-2">
-              <h3 className="font-semibold">
-                {c.productName} × {c.quantity}
-              </h3>
-              <strong>{formatMoney(c.amount)}</strong>
-            </div>
-            <p className="text-sm">
-              {c.orderReference} · {c.businessName} ·{" "}
-              {t.statuses[c.status as keyof typeof t.statuses] ?? c.status}
-              {c.settled && c.status !== "PAID" && <span> · {t.alreadyPaid}</span>}
-            </p>
-            {commissionDetails(c)}
-          </Card>
-        ))
       )}
-      {businessId && payouts?.value && payouts.value.length > 0 ? (
+      {payouts?.value && payouts.value.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <Table aria-label={t.payouts}>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">{t.agent}</TableHead>
+                <TableHead scope="col">
+                  {businessId ? t.agent : language === "fr" ? "Entreprise" : "Business"}
+                </TableHead>
                 <TableHead scope="col">{t.reference}</TableHead>
                 <TableHead scope="col" className="hidden md:table-cell">
                   {t.paidOn}
@@ -752,7 +743,7 @@ export default function Ledger({
               {payouts.value.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell className="max-w-36 break-words">
-                    {p.agentName || t.agent}
+                    {businessId ? p.agentName || t.agent : p.businessName}
                     <p className="text-xs text-muted-foreground">
                       {methodLabel(p.method, language)}
                     </p>
@@ -782,33 +773,6 @@ export default function Ledger({
             </TableBody>
           </Table>
         </div>
-      ) : (
-        !businessId && (
-          <>
-            {" "}
-            {payouts?.value?.map((p) => (
-              <Card key={p.id} className="space-y-1 p-4">
-                <div className="flex justify-between gap-2">
-                  <strong>{businessId ? p.agentName || t.agent : p.businessName}</strong>
-                  <strong>{formatMoney(p.amount)}</strong>
-                </div>
-                <p className="text-sm">
-                  {p.paidOn} · {methodLabel(p.method, language)} · {p.reference}
-                </p>
-                <details className="break-words text-xs">
-                  <summary>
-                    {t.allocations} ({p.commissionIds.length})
-                  </summary>
-                  <ul>
-                    {p.commissionIds.map((id) => (
-                      <li key={id}>{id}</li>
-                    ))}
-                  </ul>
-                </details>
-              </Card>
-            ))}
-          </>
-        )
       )}
       {resource?.value && (
         <Pager

@@ -274,7 +274,12 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await guest.getByRole("link", { name: "Track your order" }).click();
     await expect(guest.getByText("KB-", { exact: false }).first()).toBeVisible();
     await agent.getByRole("button", { name: "My activity" }).click();
-    await expect(agent.getByText(/· Pending/)).toBeVisible();
+    await expect(
+      agent
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Pending$/ }),
+    ).toBeVisible();
     await vendor.getByRole("button", { name: "Notifications", exact: true }).click();
     const paymentNotice = vendor.getByRole("article", { name: "Payment submitted", exact: true });
     await paymentNotice.getByRole("link", { name: "Open record" }).click();
@@ -335,11 +340,20 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       "aria-pressed",
       "true",
     );
+    await agent
+      .getByRole("table", { name: "Commissions", exact: true })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
+    await agent.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
     await agent.getByRole("button", { name: "Contact business about payment" }).click();
     await expect(agent.getByRole("link", { name: "Call business" })).toHaveAttribute(
       "href",
       "tel:677000010",
     );
+    await agent.setViewportSize({ width: 1280, height: 900 });
     await vendor.getByRole("button", { name: "Overview", exact: true }).click();
     await vendor.getByLabel("Sales period").selectOption("DAY");
     await vendor.reload();
@@ -365,6 +379,7 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
         .filter({ hasText: /^Paid$/ }),
     ).toBeVisible();
     await agent.getByRole("button", { name: "Notifications", exact: true }).click();
+    await agent.getByRole("button", { name: /^Unread/ }).click();
     const payoutNotice = agent.getByRole("article", { name: "Payout recorded", exact: true });
     await payoutNotice.getByRole("link", { name: "Open record" }).click();
     await expect(agent).toHaveURL(/tab=activity&ledger=payouts&focus=.+/);
@@ -386,7 +401,12 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await expect(vendor.getByText("Refunded amount · 1 200 FCFA")).toBeVisible();
     await vendor.keyboard.press("Escape");
     await agent.getByRole("link", { name: "Show full ledger" }).click();
-    await expect(agent.getByText(/· Reversed/)).toBeVisible();
+    await expect(
+      agent
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Reversed$/ }),
+    ).toBeVisible();
     await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();
     await vendor
       .getByRole("table", { name: "Commissions", exact: true })
@@ -415,7 +435,12 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     ).toBeVisible();
     await agent.reload();
     await agent.getByRole("button", { name: "My activity", exact: true }).click();
-    await expect(agent.getByText(/· Disputed/)).toBeVisible();
+    await expect(
+      agent
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Disputed$/ }),
+    ).toBeVisible();
   } finally {
     await agentContext.close();
     await customerContext.close();

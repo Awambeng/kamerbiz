@@ -23,13 +23,24 @@ public class NotificationController {
 
   @GetMapping
   public List<Map<String, Object>> list(
-      @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "false") boolean unreadOnly) {
+    return listFor(jwt, page, unreadOnly);
+  }
+
+  public List<Map<String, Object>> list(Jwt jwt, int page) {
+    return listFor(jwt, page, false);
+  }
+
+  private List<Map<String, Object>> listFor(Jwt jwt, int page, boolean unreadOnly) {
     return db.queryForList(
         """
         with inbox as (
           select id,user_id,kind,reference,created_at,read_at,
             case when pg_input_is_valid(reference, 'uuid') then reference::uuid end as target_id
-          from account_notification where user_id=? order by created_at desc,id limit 50 offset ?
+          from account_notification where user_id=? and (not ? or read_at is null)
+          order by created_at desc,id limit 50 offset ?
         )
         select n.id,n.kind,n.reference,n.created_at as "createdAt",n.read_at as "readAt",
           case
@@ -52,6 +63,7 @@ public class NotificationController {
         order by n.created_at desc,n.id
         """,
         identities.synchronize(jwt).getId(),
+        unreadOnly,
         AdministrationService.offset(page));
   }
 

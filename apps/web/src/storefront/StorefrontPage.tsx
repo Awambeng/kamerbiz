@@ -105,7 +105,6 @@ const words = {
     payTitle: "Payment",
     payHelp: "You pay the store directly. They check the transfer before preparing your order.",
     visit: "Visit the store",
-    footerHelp: "Order directly from independent Cameroonian businesses.",
     checkout: "Checkout",
     basket: "Basket",
     name: "Your name",
@@ -143,7 +142,6 @@ const words = {
     secure: "Your order goes directly to the store",
     themeToggle: "Switch between light and dark mode",
     language: "Language",
-    footerTagline: "Stronger businesses. A stronger Cameroon.",
   },
   fr: {
     loading: "Ouverture de la boutique...",
@@ -193,7 +191,6 @@ const words = {
     payHelp:
       "Payez la boutique directement après la commande. C'est la boutique qui confirme le paiement.",
     visit: "Coordonnées de la boutique",
-    footerHelp: "Commandez directement auprès d'entreprises camerounaises indépendantes.",
     checkout: "Commander",
     basket: "Panier",
     name: "Votre nom",
@@ -231,7 +228,6 @@ const words = {
     secure: "Votre commande va directement à la boutique",
     themeToggle: "Passer en mode clair ou sombre",
     language: "Langue",
-    footerTagline: "Des entreprises plus fortes. Un Cameroun plus fort.",
   },
 } as const;
 
@@ -1577,76 +1573,29 @@ export default function StorefrontPage() {
         </div>
       </section>
 
-      <footer className="on-forest mt-auto bg-brand-forest-deep text-primary-foreground">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <a href="/" aria-label="KamerBiz home" className="inline-block rounded-lg">
-              <Logo inverted compact />
-            </a>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-primary-foreground/85">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-primary-foreground">
-                <Store className="size-4" aria-hidden="true" />
-                {store.name}
-              </span>
-              {location && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="size-4" aria-hidden="true" />
-                  {location}
-                </span>
-              )}
-              {store.phone && (
-                <a
-                  href={`tel:${store.phone}`}
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-primary-foreground"
-                >
-                  <Phone className="size-4" aria-hidden="true" />
-                  {store.phone}
-                </a>
-              )}
-              {whatsappHref && (
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-primary-foreground"
-                >
-                  <MessageCircle className="size-4" aria-hidden="true" />
-                  {t.whatsapp}
-                </a>
-              )}
-            </div>
-          </div>
-
+      <footer className="mt-auto border-t border-border/60 px-4 py-4 text-xs text-muted-foreground">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {paymentMethods.length > 0 && (
-              <div className="flex items-center gap-2.5">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-foreground/70">
-                  {t.payTitle}
-                </span>
-                <ul className="flex items-center gap-1.5">
-                  {paymentMethods.slice(0, 3).map((item) => (
-                    <li key={item.id} title={paymentLabel(item.type, t.unknownPaymentMethod)}>
-                      <PaymentMark type={item.type} className="h-6 w-9 rounded" />
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <span>{store.name}</span>
+            {store.phone && (
+              <a href={`tel:${store.phone}`} className="underline underline-offset-4">
+                {store.phone}
+              </a>
             )}
-            <a
-              href="/"
-              className="text-xs font-semibold text-primary-foreground/85 transition-colors hover:text-primary-foreground"
-            >
-              {t.sell}
-            </a>
+            {whatsappHref && (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-4"
+              >
+                {t.whatsapp}
+              </a>
+            )}
           </div>
-        </div>
-        <div className="border-t border-white/12">
-          <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-3 text-[11.5px] text-primary-foreground/80 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <span>
-              © {new Date().getFullYear()} KamerBiz · {t.footerHelp}
-            </span>
-            <span className="text-primary-foreground/70">{t.footerTagline}</span>
-          </div>
+          <a href="/" className="rounded underline-offset-4 hover:underline">
+            {lang === "fr" ? "Propulsé par KamerBiz" : "Powered by KamerBiz"}
+          </a>
         </div>
       </footer>
 

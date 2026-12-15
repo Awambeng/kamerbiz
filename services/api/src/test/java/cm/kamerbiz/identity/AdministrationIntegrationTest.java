@@ -93,12 +93,16 @@ class AdministrationIntegrationTest {
         .andExpect(status().isNotFound());
     http.perform(get("/api/v1/account/notifications").with(jwt().jwt(other)))
         .andExpect(jsonPath("$").isEmpty());
+    http.perform(get("/api/v1/account/notifications?unreadOnly=true").with(jwt().jwt(recipient)))
+        .andExpect(jsonPath("$.length()").value(1));
     for (int i = 0; i < 2; i++)
       http.perform(post("/api/v1/account/notifications/{id}/read", id).with(jwt().jwt(recipient)))
           .andExpect(status().isNoContent());
     http.perform(get("/api/v1/account/notifications").with(jwt().jwt(recipient)))
         .andExpect(jsonPath("$[0].readAt").exists())
         .andExpect(jsonPath("$[0].destination").doesNotExist());
+    http.perform(get("/api/v1/account/notifications?unreadOnly=true").with(jwt().jwt(recipient)))
+        .andExpect(jsonPath("$").isEmpty());
   }
 
   @Test
