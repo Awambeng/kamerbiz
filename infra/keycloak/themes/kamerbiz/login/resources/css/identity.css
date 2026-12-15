@@ -6,7 +6,7 @@
   --kb-brand: #24523d;
   --kb-border: #e3e1dc;
   --kb-shadow: rgb(31 29 25 / 9%);
-  --kb-field: #fff;
+  --kb-field: #faf9f7;
   --kb-text: #242321;
   --kb-field-border: #777573;
   --kb-link: #24523d;
@@ -20,7 +20,7 @@
   --kb-brand: #f5f3ef;
   --kb-border: #424447;
   --kb-shadow: rgb(0 0 0 / 28%);
-  --kb-field: #161719;
+  --kb-field: #1b1c1e;
   --kb-text: #f5f3ef;
   --kb-field-border: #817f82;
   --kb-link: #b9ddc5;
@@ -70,12 +70,11 @@
 
 #kc-header-wrapper {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.375rem;
+  gap: 0.625rem;
   margin: 0;
   font:
-    700 1.625rem / 1.15 Georgia,
+    700 1.5rem / 1.15 Georgia,
     serif;
   letter-spacing: 0.02em;
   text-align: center;
@@ -86,16 +85,16 @@
 #kc-header-wrapper::before {
   content: "";
   display: block;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.375rem;
+  height: 2.375rem;
   background: center / contain no-repeat url("../img/kamerbiz.svg");
 }
 
 .pf-v5-c-login__main {
   --pf-v5-c-login__main--BackgroundColor: var(--kb-card);
-  --pf-v5-c-login__main-header--PaddingTop: 1.625rem;
-  --pf-v5-c-login__main-header--PaddingBottom: 1.125rem;
-  --pf-v5-c-login__main-body--PaddingBottom: 1.125rem;
+  --pf-v5-c-login__main-header--PaddingTop: 1.5rem;
+  --pf-v5-c-login__main-header--PaddingBottom: 1rem;
+  --pf-v5-c-login__main-body--PaddingBottom: 1rem;
   --pf-v5-c-login__main-header--PaddingRight: clamp(1.25rem, 5vw, 2.5rem);
   --pf-v5-c-login__main-header--PaddingLeft: var(--pf-v5-c-login__main-header--PaddingRight);
   --pf-v5-c-login__main-body--PaddingRight: var(--pf-v5-c-login__main-header--PaddingRight);
@@ -114,16 +113,17 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
   grid-template-columns: minmax(0, 1fr);
   gap: 0.625rem;
   border-top: 0;
-  justify-items: center;
-  text-align: center;
+  justify-items: start;
+  text-align: start;
 }
 
 #kc-page-title {
   grid-area: auto;
   margin: 0;
-  font:
-    700 clamp(1.45rem, 4vw, 1.9rem) / 1.18 Georgia,
-    serif;
+  font-size: clamp(1.4rem, 4vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
   color: var(--kb-text);
 }
 
@@ -159,7 +159,7 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
 }
 
 .pf-v5-c-login__main .pf-v5-c-form {
-  --pf-v5-c-form--GridGap: 0.875rem;
+  --pf-v5-c-form--GridGap: 0.75rem;
   text-align: start;
 }
 
@@ -202,6 +202,40 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
   border-inline-start: 0;
   border-start-start-radius: 0;
   border-end-start-radius: 0;
+}
+
+/* Give the password and its visibility toggle one field boundary. */
+.pf-v5-c-login__main .pf-v5-c-input-group:has([data-password-toggle]) {
+  border: 1px solid var(--kb-field-border);
+  border-radius: 0.75rem;
+  background: var(--kb-field);
+}
+
+.pf-v5-c-login__main .pf-v5-c-input-group:has([aria-invalid="true"]) {
+  border-color: var(--kb-error);
+}
+
+.pf-v5-c-login__main
+  .pf-v5-c-input-group:has([data-password-toggle])
+  :is(.pf-v5-c-form-control, .pf-v5-c-button.pf-m-control) {
+  min-block-size: 2.75rem;
+  border: 0;
+  background: transparent;
+}
+
+.pf-v5-c-login__main .pf-v5-c-input-group:has([data-password-toggle]):focus-within {
+  outline: 2px solid var(--kb-focus);
+  outline-offset: 2px;
+}
+
+.pf-v5-c-login__main
+  .pf-v5-c-input-group:has([data-password-toggle])
+  .pf-v5-c-form-control:focus-within {
+  outline: none;
+}
+
+.pf-v5-c-login__main .pf-v5-c-input-group [data-password-toggle]:hover {
+  background: var(--kb-border);
 }
 
 .pf-v5-c-login__main :is(a, button, input, select):focus-visible,
@@ -257,7 +291,7 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
 }
 
 [data-page-id="login-register"] .subtitle {
-  margin-block-end: 0.5rem;
+  margin-block-end: 0.375rem;
   font-size: 0.8125rem;
   text-align: start;
 }

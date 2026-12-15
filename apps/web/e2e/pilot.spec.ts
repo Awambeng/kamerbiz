@@ -14,7 +14,7 @@ async function checkAccessibility(page: Page) {
 async function checkIdentityLayout(page: Page, field: string) {
   const brand = page.locator("#kc-header-wrapper");
   await expect(brand).toHaveText("KamerBiz");
-  await expect(brand).toHaveCSS("flex-direction", "column");
+  await expect(brand).toHaveCSS("flex-direction", "row");
   await expect(brand).toHaveCSS("align-items", "center");
   await expect(page.locator(".kb-auth-header #login-select-toggle")).toBeVisible();
   await expect(page.locator("main .pf-m-primary").first()).toHaveCSS(
@@ -40,7 +40,10 @@ async function checkIdentityLayout(page: Page, field: string) {
     expect(signInLink.y).toBeGreaterThanOrEqual(submit.y + submit.height);
     expect(signInLink.y + signInLink.height).toBeLessThan(card.y + card.height);
   }
-  for (const element of [brand, page.locator("main"), page.locator("#kc-page-title")]) {
+  const heading = (await page.locator("#kc-page-title").boundingBox())!;
+  const fieldBox = (await input.boundingBox())!;
+  expect(Math.abs(heading.x - fieldBox.x)).toBeLessThan(3);
+  for (const element of [brand, page.locator("main")]) {
     const box = await element.boundingBox();
     expect(box).not.toBeNull();
     expect(Math.abs(box!.x + box!.width / 2 - width / 2)).toBeLessThan(3);
