@@ -24,6 +24,16 @@ async function checkIdentityLayout(page: Page, field: string) {
   const input = page.locator(`input[name="${field}"]`);
   await expect(input.locator("..")).toHaveCSS("border-start-start-radius", "12px");
   const width = await page.evaluate(() => innerWidth);
+  const card = (await page.locator("main").boundingBox())!;
+  expect(card.width).toBeGreaterThanOrEqual(Math.min(width - 34, 420));
+  const locale = (await page.locator("#login-select-toggle").boundingBox())!;
+  const logo = (await brand.boundingBox())!;
+  expect(locale.y + locale.height).toBeLessThanOrEqual(logo.y + 1);
+  if (field === "firstName") {
+    const password = (await page.locator("#password").boundingBox())!;
+    const confirmation = (await page.locator("#password-confirm").boundingBox())!;
+    expect(confirmation.y).toBeGreaterThan(password.y + password.height);
+  }
   for (const element of [brand, page.locator("main"), page.locator("#kc-page-title")]) {
     const box = await element.boundingBox();
     expect(box).not.toBeNull();
