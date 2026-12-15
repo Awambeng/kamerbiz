@@ -202,6 +202,16 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     expect(await signOut.boundingBox()).toEqual(signOutPosition);
     await closeMenu.click();
     await expect(drawer).toBeHidden();
+    await vendor.setViewportSize({ width: 1280, height: 520 });
+    const desktopNavigation = vendor.locator("aside .overflow-y-auto");
+    await expect(desktopNavigation).toHaveCSS("scrollbar-width", "none");
+    expect(
+      await desktopNavigation.evaluate((element) => element.offsetWidth - element.clientWidth),
+    ).toBe(0);
+    await desktopNavigation.getByRole("button", { name: "Notifications", exact: true }).focus();
+    await expect
+      .poll(() => desktopNavigation.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
     await vendor.setViewportSize({ width: 1280, height: 900 });
     await vendor.getByRole("button", { name: "Business profile", exact: true }).first().click();
     await vendor.getByLabel("Phone number", { exact: true }).fill("677000010");

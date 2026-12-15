@@ -613,7 +613,7 @@ function BusinessWorkspace() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain px-4 pb-5 pt-4">
+      <div className="no-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain px-4 pb-5 pt-4 lg:space-y-4 lg:py-3">
         {!agentScope && (
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1.5">
