@@ -13,7 +13,7 @@ const path = window.location.pathname;
 const Page = React.lazy(
   path.startsWith("/store/")
     ? () => import("./storefront/StorefrontPage")
-    : path.startsWith("/track/")
+    : path.startsWith("/track/") || path.startsWith("/order-status/")
       ? () => import("./storefront/OrderTrackingPage")
       : () => import("./App"),
 );

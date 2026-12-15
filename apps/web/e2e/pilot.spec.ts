@@ -261,6 +261,17 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await guest.getByLabel("Phone number").fill("677000007");
     await guest.getByText("Pickup", { exact: true }).first().click();
     await guest.getByRole("button", { name: "Continue to payment" }).click();
+    const share = guest.getByRole("link", { name: "Open WhatsApp" });
+    await expect(share).toHaveAttribute("href", /^https:\/\/wa\.me\/237677000007\?text=/);
+    const draft = new URL((await share.getAttribute("href"))!).searchParams.get("text")!;
+    expect(draft).toContain("1 × " + name);
+    expect(draft).toContain(business);
+    const sharedUrl = draft.split("\n").at(-1)!;
+    expect(new URL(sharedUrl).pathname).toMatch(/^\/order-status\//);
+    const statusPage = await guest.context().newPage();
+    await statusPage.goto(sharedUrl);
+    await expect(statusPage.getByText("Payment not submitted")).toBeVisible();
+    await expect(statusPage.getByRole("button", { name: "Cancel unpaid checkout" })).toHaveCount(0);
     await guest.getByLabel("Mobile Money transaction reference").fill("SYN-" + id);
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
@@ -271,6 +282,10 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       .setInputFiles({ name: "synthetic-receipt.png", mimeType: "image/png", buffer: png });
     await guest.getByRole("button", { name: "Submit payment for review" }).click();
     await expect(guest.getByRole("heading", { name: "Payment under review" })).toBeVisible();
+    await expect(share).toHaveAttribute(
+      "href",
+      "https://wa.me/237677000007?text=" + encodeURIComponent(draft),
+    );
     await guest.getByRole("link", { name: "Track your order" }).click();
     await expect(guest.getByText("KB-", { exact: false }).first()).toBeVisible();
     await agent.getByRole("button", { name: "My activity" }).click();
@@ -324,6 +339,13 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       .getByRole("table", { name: "Orders" })
       .getByRole("button", { name: /^KB-/ })
       .click();
+    await expect(vendor.getByRole("link", { name: "Open WhatsApp" })).toHaveAttribute(
+      "href",
+      "https://wa.me/237677000007?text=" + encodeURIComponent(draft),
+    );
+    await statusPage.reload();
+    await expect(statusPage.getByText("Payment verified")).toBeVisible();
+    await statusPage.close();
     await vendor.getByLabel("Fulfilment status").selectOption("READY_FOR_PICKUP");
     await expect(vendor.getByLabel("Fulfilment status")).toHaveValue("READY_FOR_PICKUP");
     await vendor.getByLabel("Fulfilment status").selectOption("COMPLETED");

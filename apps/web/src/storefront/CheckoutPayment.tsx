@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/utils";
 export type CheckoutReservation = {
   reference: string;
   trackingUrl: string;
+  statusUrl: string;
   total: number;
   reservationExpiresAt: string;
   serverTime: string;

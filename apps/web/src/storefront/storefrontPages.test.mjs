@@ -124,6 +124,7 @@ async function loadPage(path, stateValues = []) {
       '"./checkoutAmounts.mjs"',
       JSON.stringify(new URL("./checkoutAmounts.mjs", import.meta.url).href),
     )
+    .replace(/import ShareOrder[^;]+;/, "const ShareOrder = () => null;")
     .replace('import OrderHistory from "./OrderHistory";', "const OrderHistory = () => null;")
     .replace('import Refunds from "./Refunds";', "const Refunds = () => null;")
     .replace('import { QueueFilters } from "./QueueControls";', "const QueueFilters = () => null;")

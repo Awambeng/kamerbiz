@@ -17,6 +17,8 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
       nativeQuery = true)
   int serializeCheckoutKey(@Param("tokenHash") String tokenHash);
 
+  Optional<CustomerOrder> findByPublicStatusKey(UUID publicStatusKey);
+
   Optional<CustomerOrder> findByTrackingTokenHash(String trackingTokenHash);
 
   Optional<CustomerOrder> findByIdAndBusinessId(UUID id, UUID businessId);

@@ -28,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { updateWithViewTransition } from "@/lib/view-transition";
+import ShareOrder, { type ShareableOrder } from "../orders/ShareOrder";
 import CheckoutPayment, { type CheckoutReservation } from "./CheckoutPayment";
 
 type Product = {
@@ -295,6 +296,7 @@ export default function StorefrontPage() {
   const [reservation, setReservation] = useState<CheckoutReservation | null>(null);
   const [resumeUrl, setResumeUrl] = useState("");
   const reservationRequest = useRef<{ payload: string; token: string } | null>(null);
+  const [shareOrder, setShareOrder] = useState<ShareableOrder | null>(null);
   const storeEndpoint = `/api/v1/public/stores/${encodeURIComponent(slug)}`;
   const resumeKey = `kamerbiz-checkout:${slug}`;
 
@@ -548,7 +550,15 @@ export default function StorefrontPage() {
       }
       if (!response.ok) throw new Error();
       rememberCheckout(`/track/${reservationRequest.current.token}`);
-      setReservation((await response.json()) as CheckoutReservation);
+      const created = (await response.json()) as CheckoutReservation;
+      setReservation(created);
+      setShareOrder({
+        ...created,
+        items: orderLines.map((product) => ({
+          name: product.name,
+          quantity: lineQuantity(product),
+        })),
+      });
       window.scrollTo({ top: 0, behavior: "instant" });
     } catch {
       setError(t.failed);
@@ -691,6 +701,11 @@ export default function StorefrontPage() {
               {t.continueShopping}
             </Button>
           </div>
+          {shareOrder?.statusUrl && (
+            <div className="mt-4">
+              <ShareOrder order={shareOrder} storeName={store.name} phone={phone} language={lang} />
+            </div>
+          )}
         </section>
       </main>
     );
@@ -724,6 +739,11 @@ export default function StorefrontPage() {
               void refreshCheckout();
             }}
           />
+          {shareOrder?.statusUrl && (
+            <div className="mt-4">
+              <ShareOrder order={shareOrder} storeName={store.name} phone={phone} language={lang} />
+            </div>
+          )}
         </section>
       </main>
     );

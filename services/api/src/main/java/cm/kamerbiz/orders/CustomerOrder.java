@@ -24,6 +24,13 @@ public class CustomerOrder {
   @Column(name = "tracking_token_hash", nullable = false, unique = true, length = 64)
   private String trackingTokenHash;
 
+  @Column(name = "public_status_key", nullable = false, updatable = false)
+  private UUID publicStatusKey = UUID.randomUUID();
+
+  String publicStatusUrl() {
+    return "/order-status/" + publicStatusKey;
+  }
+
   @Column(name = "customer_name", nullable = false, length = 160)
   private String customerName;
 

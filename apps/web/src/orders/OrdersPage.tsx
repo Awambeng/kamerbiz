@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, MapPin, Phone, Truck, X } from "lucide-react";
+import ShareOrder from "../orders/ShareOrder";
 import Refunds from "./Refunds";
 import { useApi } from "../auth/api";
 import { nextFulfilmentStatuses, orderStatusLabel } from "./orderStatus";
@@ -34,6 +35,7 @@ type Item = {
 type Order = {
   id: string;
   reference: string;
+  statusUrl: string;
   customerName: string;
   phone: string;
   fulfilmentMethod: string;
@@ -52,6 +54,7 @@ type Order = {
 type Props = {
   focus?: string | null;
   businessId: string;
+  storeName: string;
   canRefund?: boolean;
   language: "en" | "fr";
 };
@@ -117,7 +120,7 @@ function queueStatus(order: Order) {
   return order.status === "ACCEPTED" ? order.fulfilmentStatus : order.status;
 }
 
-export default function OrdersPage({ businessId, language, canRefund, focus }: Props) {
+export default function OrdersPage({ businessId, storeName, language, canRefund, focus }: Props) {
   const api = useApi();
   const t = words[language];
   const [orders, setOrders] = useState<Order[]>([]);
@@ -389,6 +392,15 @@ export default function OrdersPage({ businessId, language, canRefund, focus }: P
                   <MapPin className="size-3.5" aria-hidden="true" />
                   {order.fulfilmentMethod === "DELIVERY" ? t.delivery : t.pickup}
                 </p>
+                {order.statusUrl && (
+                  <ShareOrder
+                    key={order.id}
+                    order={order}
+                    storeName={storeName}
+                    phone={order.phone}
+                    language={language}
+                  />
+                )}
                 {order.deliveryAddress && (
                   <p className="rounded-lg bg-secondary/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
                     {order.deliveryAddress}

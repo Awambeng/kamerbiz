@@ -1090,6 +1090,7 @@ function BusinessWorkspace() {
               )}
               {activeSection === "orders" && (
                 <OrdersPage
+                  storeName={selected.name}
                   key={selected.id + ":" + (location.focus ?? "")}
                   businessId={selected.id}
                   language={language}

@@ -236,6 +236,21 @@ class CheckoutReservationIntegrationTest {
   }
 
   @Test
+  void sharedStatusSurvivesCheckoutChangesAndCannotAuthorizeCancellation() {
+    var created = orders.create(business.slug(), request("c".repeat(64)));
+    UUID key = UUID.fromString(created.statusUrl().substring("/order-status/".length()));
+    assertThat(orders.sharedStatus(key).reference()).isEqualTo(created.reference());
+    assertThat(orders.list(vendor, business.id()).getFirst().statusUrl())
+        .isEqualTo(created.statusUrl());
+    assertThatThrownBy(() -> orders.cancelReservation(key.toString()))
+        .isInstanceOf(ResponseStatusException.class);
+    assertThatThrownBy(() -> orders.sharedStatus(UUID.randomUUID()))
+        .isInstanceOf(ResponseStatusException.class);
+    orders.cancelReservation(created.trackingUrl().substring("/track/".length()));
+    assertThat(orders.sharedStatus(key).status()).isEqualTo("CANCELLED");
+  }
+
+  @Test
   void expiredCheckoutDisallowsPaymentAndRestoresStock() {
     var created = orders.create(business.slug(), request("b".repeat(64)));
     String token = created.trackingUrl().substring("/track/".length());

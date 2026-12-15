@@ -65,3 +65,9 @@ The workspace overview uses `GET /api/v1/businesses/{businessId}/overview`. It c
 The API checks OWNER, MANAGER and STAFF membership for the requested business. Staff can view commerce records and process orders. Managers can also edit products, business profiles and payment instructions, review payments, record refunds and manage commission records. All three roles can currently view the sales summary.
 
 The application does not yet expose team invitations, role changes or member removal. A business account login should belong to its individual user. Proposed team onboarding and narrower financial permissions are documented in the [reporting, team access and retention audit](../05-delivery/reporting-team-retention-plan.md).
+
+### Sharing an order with the customer
+
+Checkout and the vendor order dialog offer a WhatsApp draft addressed to the checkout phone number, plus a copy action for other channels. The draft includes the shop, order reference, items, quantities, original total and a read-only status link. The sender reviews the recipient and sends the message. KamerBiz does not record delivery. Existing orders also receive a status link.
+
+The shared page reads `GET /api/v1/public/orders/status/{key}`. Anyone holding the link can see the order reference, status, fulfilment progress, payment status and recorded refund total. The independent checkout token continues to authorize payment submissions and unpaid cancellation.

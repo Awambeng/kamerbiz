@@ -148,3 +148,11 @@ Sign in as the business and then as a sales agent in separate windows. Open **No
 As the agent, open **My activity**. Select a commission’s order and product reference to reveal its calculation, history and payment contact option. Expand **Product performance** separately. Open **Payout history**, then expand a transfer reference to inspect its allocations. Repeat on a phone-width window and confirm every action remains reachable.
 
 Open the public store and scroll to the bottom. The compact footer should show the store name, available phone and WhatsApp contacts, and the KamerBiz attribution. Confirm checkout and the cart remain usable.
+
+## Share and recover an order summary
+
+1. Place a pickup order using a phone number you control. On the payment screen, choose **Open WhatsApp**. Check the recipient, shop name, order reference, quantities, total and tracking link in the draft. Send it to yourself if you want to test delivery.
+2. Open the message’s link in a private browser window. Check the order, fulfilment and payment statuses. The customer can view progress without signing in. Use the original checkout tab to submit payment evidence.
+3. On the payment confirmation screen, choose **Copy message** and paste it into a draft SMS. Both messages should include the same status link.
+4. As the shop owner, open **Orders**, select the order reference, and use **Open WhatsApp** to resend the summary. Verify the payment in KamerBiz, then refresh the shared link. It should show the verified payment.
+5. For a delivery, check the total includes the delivery fee and the message omits the street address. Switch to French and check the draft labels. An unusable contact number should still allow copying the message.

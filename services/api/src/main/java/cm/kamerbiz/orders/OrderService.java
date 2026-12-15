@@ -243,6 +243,7 @@ public class OrderService {
     return new OrderCreated(
         order.getReference(),
         "/track/" + token,
+        order.publicStatusUrl(),
         order.getTotalAmount(),
         order.getReservationExpiresAt(),
         Instant.now());
@@ -290,6 +291,18 @@ public class OrderService {
         orders
             .findByTrackingTokenHash(hashToken(token))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    return statusResponse(order);
+  }
+
+  @Transactional(readOnly = true)
+  public TrackingResponse sharedStatus(UUID key) {
+    return statusResponse(
+        orders
+            .findByPublicStatusKey(key)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+  }
+
+  private TrackingResponse statusResponse(CustomerOrder order) {
     return new TrackingResponse(
         order.getReference(),
         order.reservationExpiredAt(Instant.now()) ? "EXPIRED" : order.getOrderStatus(),
@@ -465,6 +478,7 @@ public class OrderService {
         order.getTotalAmount(),
         order.getCreatedAt(),
         orderItems,
+        order.publicStatusUrl(),
         order.getRefundedAmount());
   }
 
@@ -519,6 +533,7 @@ public class OrderService {
   public record OrderCreated(
       String reference,
       String trackingUrl,
+      String statusUrl,
       BigDecimal total,
       Instant reservationExpiresAt,
       Instant serverTime) {}
@@ -549,5 +564,6 @@ public class OrderService {
       BigDecimal total,
       Instant createdAt,
       List<OrderItemResponse> items,
+      String statusUrl,
       BigDecimal refundedAmount) {}
 }

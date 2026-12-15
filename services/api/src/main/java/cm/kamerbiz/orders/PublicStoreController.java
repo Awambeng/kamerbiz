@@ -5,6 +5,7 @@ import cm.kamerbiz.orders.OrderService.OrderCreated;
 import cm.kamerbiz.orders.OrderService.StoreResponse;
 import cm.kamerbiz.orders.OrderService.TrackingResponse;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +37,11 @@ public class PublicStoreController {
       @Valid @RequestBody CreateOrderRequest request,
       @CookieValue(name = "kb_ref", required = false) String browserToken) {
     return service.create(slug, request, browserToken);
+  }
+
+  @GetMapping("/orders/status/{key}")
+  public TrackingResponse status(@PathVariable UUID key) {
+    return service.sharedStatus(key);
   }
 
   @GetMapping("/orders/track/{token}")

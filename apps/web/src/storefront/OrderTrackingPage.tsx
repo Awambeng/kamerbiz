@@ -105,6 +105,7 @@ const money = (amount: number) =>
   new Intl.NumberFormat("fr-CM").format(amount).replace(/[\u202f\u00a0]/g, " ") + " FCFA";
 
 export default function OrderTrackingPage() {
+  const shared = window.location.pathname.startsWith("/order-status/");
   const token = window.location.pathname.split("/").filter(Boolean)[1] ?? "";
   const [data, setData] = useState<Tracking | null>(null);
   const [payment, setPayment] = useState<PaymentStatus | null>(null);
@@ -132,15 +133,19 @@ export default function OrderTrackingPage() {
   }
 
   async function refreshOrder() {
-    const response = await fetch(`/api/v1/public/orders/track/${encodeURIComponent(token)}`, {
-      cache: "no-store",
-    });
+    const response = await fetch(
+      `/api/v1/public/orders/${shared ? "status" : "track"}/${encodeURIComponent(token)}`,
+      {
+        cache: "no-store",
+      },
+    );
     if (!response.ok) throw new Error();
     setData((await response.json()) as Tracking);
   }
 
   useEffect(() => {
-    const refresh = () => Promise.all([refreshOrder(), refreshPayment()]);
+    const refresh = () =>
+      shared ? refreshOrder() : Promise.all([refreshOrder(), refreshPayment()]);
     void refresh()
       .then(() => setFailed(false))
       .catch(() => setFailed(true));
@@ -151,7 +156,7 @@ export default function OrderTrackingPage() {
           .catch(() => {});
     }, 10000);
     return () => window.clearInterval(interval);
-  }, [token]);
+  }, [token, shared]);
 
   const fr = language === "fr";
   const t = words[language];
@@ -202,6 +207,7 @@ export default function OrderTrackingPage() {
     }
   }
 
+  const paymentStatus = shared ? data?.paymentStatus : payment?.status;
   const steps = data
     ? [
         { label: t.order, value: orderStatusLabel(language, data.status), icon: Package },
@@ -213,11 +219,11 @@ export default function OrderTrackingPage() {
         {
           label: t.payment,
           value:
-            payment?.status === "VERIFIED"
+            paymentStatus === "VERIFIED"
               ? t.verified
-              : payment?.status === "SUBMITTED"
+              : paymentStatus === "SUBMITTED"
                 ? t.submitted
-                : payment?.status === "REJECTED"
+                : paymentStatus === "REJECTED"
                   ? t.rejected
                   : t.unpaid,
           icon: CreditCard,
@@ -265,7 +271,7 @@ export default function OrderTrackingPage() {
           <Card className="mx-auto mt-6 max-w-lg p-10 text-center">
             <h1 className="text-xl font-bold tracking-tight">{t.invalid}</h1>
           </Card>
-        ) : data && payment ? (
+        ) : data && (shared || payment) ? (
           <div className="mt-5 space-y-5">
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-secondary/30 px-5 py-4 sm:px-6">
@@ -277,7 +283,7 @@ export default function OrderTrackingPage() {
                     {data.reference}
                   </h1>
                 </div>
-                {payment.attempts > 0 && (
+                {payment && payment.attempts > 0 && (
                   <Badge variant="accent">
                     <ShieldCheck className="size-3" aria-hidden="true" />
                     {t.attempts}: {payment.attempts}
@@ -311,7 +317,7 @@ export default function OrderTrackingPage() {
                     {fr ? "Montant remboursé" : "Refunded amount"} · {money(data.refundedAmount!)}
                   </p>
                 )}
-                {payment.rejectionReason && (
+                {payment?.rejectionReason && (
                   <p
                     role="alert"
                     className="mt-4 rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-xs text-destructive"
@@ -328,142 +334,151 @@ export default function OrderTrackingPage() {
               </CardContent>
             </Card>
 
-            <OrderHistory token={token} language={language} />
-            {["UNPAID", "REJECTED"].includes(payment.status) && data.status === "NEW" && (
-              <Card className="overflow-hidden">
-                <div className="on-forest relative overflow-hidden bg-[linear-gradient(140deg,#2a5b45_0%,#24523d_55%,#1a3f30_100%)] px-5 py-5 text-primary-foreground sm:px-6">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary-foreground/65">
-                        {t.amount}
-                      </p>
-                      <p className="mt-1 font-display text-4xl font-semibold tabular-nums">
-                        {money(payment.amount)}
-                      </p>
-                    </div>
-                    {methods.length > 0 && (
-                      <span className="flex shrink-0 gap-1.5">
-                        {methods.slice(0, 2).map((methodItem) => (
-                          <PaymentMark key={methodItem.id} type={methodItem.type} />
-                        ))}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-3 border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-primary-foreground/70">
-                    {t.instructions}
-                  </p>
-                </div>
-
-                <CardContent className="space-y-4 p-5 sm:p-6">
-                  {methods.length === 0 ? (
-                    <p className="rounded-xl border border-border/70 bg-secondary/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-                      {t.noMethods}
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                        {t.method}
-                      </p>
-                      <div role="group" aria-label={t.method} className="grid gap-2 sm:grid-cols-2">
-                        {methods.map((methodItem) => (
-                          <PaymentMethodCard
-                            key={methodItem.id}
-                            type={methodItem.type}
-                            recipientName={methodItem.recipientName}
-                            paymentNumber={methodItem.paymentNumber}
-                            selected={methodId === methodItem.id}
-                            onSelect={
-                              payment.status === "SUBMITTED"
-                                ? undefined
-                                : () => setMethodId(methodItem.id)
-                            }
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {payment.status !== "SUBMITTED" && methods.length > 0 && (
-                    <form onSubmit={submit} className="space-y-4 border-t border-border/70 pt-4">
-                      <Label>
-                        {t.reference}
-                        <Input
-                          maxLength={120}
-                          value={reference}
-                          onChange={(event) => setReference(event.target.value)}
-                        />
-                      </Label>
-
+            {!shared && <OrderHistory token={token} language={language} />}
+            {!shared &&
+              payment &&
+              ["UNPAID", "REJECTED"].includes(payment.status) &&
+              data.status === "NEW" && (
+                <Card className="overflow-hidden">
+                  <div className="on-forest relative overflow-hidden bg-[linear-gradient(140deg,#2a5b45_0%,#24523d_55%,#1a3f30_100%)] px-5 py-5 text-primary-foreground sm:px-6">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                          {t.evidence}
+                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary-foreground/65">
+                          {t.amount}
                         </p>
-                        <label
-                          className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-dashed px-4 py-5 text-center transition-colors ${
-                            evidence
-                              ? "border-success/40 bg-success/[0.06]"
-                              : "border-input bg-secondary/30 hover:border-primary/35 hover:bg-secondary/50"
-                          }`}
+                        <p className="mt-1 font-display text-4xl font-semibold tabular-nums">
+                          {money(payment.amount)}
+                        </p>
+                      </div>
+                      {methods.length > 0 && (
+                        <span className="flex shrink-0 gap-1.5">
+                          {methods.slice(0, 2).map((methodItem) => (
+                            <PaymentMark key={methodItem.id} type={methodItem.type} />
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-3 border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-primary-foreground/70">
+                      {t.instructions}
+                    </p>
+                  </div>
+
+                  <CardContent className="space-y-4 p-5 sm:p-6">
+                    {methods.length === 0 ? (
+                      <p className="rounded-xl border border-border/70 bg-secondary/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+                        {t.noMethods}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                          {t.method}
+                        </p>
+                        <div
+                          role="group"
+                          aria-label={t.method}
+                          className="grid gap-2 sm:grid-cols-2"
                         >
-                          <span
-                            className={`grid size-9 place-items-center rounded-full ${
+                          {methods.map((methodItem) => (
+                            <PaymentMethodCard
+                              key={methodItem.id}
+                              type={methodItem.type}
+                              recipientName={methodItem.recipientName}
+                              paymentNumber={methodItem.paymentNumber}
+                              selected={methodId === methodItem.id}
+                              onSelect={
+                                payment.status === "SUBMITTED"
+                                  ? undefined
+                                  : () => setMethodId(methodItem.id)
+                              }
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {payment.status !== "SUBMITTED" && methods.length > 0 && (
+                      <form onSubmit={submit} className="space-y-4 border-t border-border/70 pt-4">
+                        <Label>
+                          {t.reference}
+                          <Input
+                            maxLength={120}
+                            value={reference}
+                            onChange={(event) => setReference(event.target.value)}
+                          />
+                        </Label>
+
+                        <div>
+                          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                            {t.evidence}
+                          </p>
+                          <label
+                            className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-dashed px-4 py-5 text-center transition-colors ${
                               evidence
-                                ? "bg-success/12 text-success"
-                                : "bg-card text-muted-foreground ring-1 ring-inset ring-border/70"
+                                ? "border-success/40 bg-success/[0.06]"
+                                : "border-input bg-secondary/30 hover:border-primary/35 hover:bg-secondary/50"
                             }`}
                           >
-                            <Upload className="size-4" aria-hidden="true" />
-                          </span>
-                          <span className="max-w-full truncate text-xs font-semibold">
-                            {evidence?.name ?? t.chooseReceipt}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground">{t.upload}</span>
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            className="sr-only"
-                            onChange={(event) => setEvidence(event.target.files?.[0] ?? null)}
-                          />
-                        </label>
+                            <span
+                              className={`grid size-9 place-items-center rounded-full ${
+                                evidence
+                                  ? "bg-success/12 text-success"
+                                  : "bg-card text-muted-foreground ring-1 ring-inset ring-border/70"
+                              }`}
+                            >
+                              <Upload className="size-4" aria-hidden="true" />
+                            </span>
+                            <span className="max-w-full truncate text-xs font-semibold">
+                              {evidence?.name ?? t.chooseReceipt}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground">{t.upload}</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="sr-only"
+                              onChange={(event) => setEvidence(event.target.files?.[0] ?? null)}
+                            />
+                          </label>
+                        </div>
+
+                        <p className="text-[11px] leading-relaxed text-muted-foreground">
+                          {t.note}
+                        </p>
+                        {error && (
+                          <p role="alert" className="text-xs text-destructive">
+                            {error}
+                          </p>
+                        )}
+                        <Button
+                          className="w-full rounded-full"
+                          disabled={busy || (!evidence && !reference.trim()) || !methodId}
+                        >
+                          {busy ? t.sending : t.submit}
+                          <Check className="size-4" aria-hidden="true" />
+                        </Button>
+                      </form>
+                    )}
+
+                    {payment.status === "UNPAID" && data.reservationExpiresAt && (
+                      <div>
+                        <p className="mb-2 text-xs text-muted-foreground">{t.cancelHelp}</p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => void cancel()}
+                        >
+                          {t.cancel}
+                        </Button>
+                        {error && !methods.length && (
+                          <p role="alert" className="mt-2 text-xs text-destructive">
+                            {error}
+                          </p>
+                        )}
                       </div>
-
-                      <p className="text-[11px] leading-relaxed text-muted-foreground">{t.note}</p>
-                      {error && (
-                        <p role="alert" className="text-xs text-destructive">
-                          {error}
-                        </p>
-                      )}
-                      <Button
-                        className="w-full rounded-full"
-                        disabled={busy || (!evidence && !reference.trim()) || !methodId}
-                      >
-                        {busy ? t.sending : t.submit}
-                        <Check className="size-4" aria-hidden="true" />
-                      </Button>
-                    </form>
-                  )}
-
-                  {payment.status === "UNPAID" && data.reservationExpiresAt && (
-                    <div>
-                      <p className="mb-2 text-xs text-muted-foreground">{t.cancelHelp}</p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void cancel()}
-                      >
-                        {t.cancel}
-                      </Button>
-                      {error && !methods.length && (
-                        <p role="alert" className="mt-2 text-xs text-destructive">
-                          {error}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
+                    )}
+                  </CardContent>
+                </Card>
+              )}
           </div>
         ) : (
           <p className="mt-10 text-center text-sm text-muted-foreground">{t.loading}</p>
