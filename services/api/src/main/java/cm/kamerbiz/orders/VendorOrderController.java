@@ -33,8 +33,10 @@ public class VendorOrderController {
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID businessId,
       @RequestParam(defaultValue = "0") int page,
-      @RequestParam(required = false) UUID focus) {
-    return service.page(jwt, businessId, page, focus);
+      @RequestParam(required = false) UUID focus,
+      @RequestParam(defaultValue = "") String search,
+      @RequestParam(defaultValue = "") String status) {
+    return service.page(jwt, businessId, page, focus, search, status);
   }
 
   @PostMapping("/{orderId}/decision")

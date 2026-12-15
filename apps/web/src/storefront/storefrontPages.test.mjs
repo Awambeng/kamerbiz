@@ -49,6 +49,12 @@ const ui = {
   PaymentMark: () => React.createElement("span"),
   PaymentMethodCard: ({ type, paymentNumber }) =>
     React.createElement("span", null, `${type} `, paymentNumber),
+  Table: passthrough("table"),
+  TableBody: passthrough("tbody"),
+  TableCell: passthrough("td"),
+  TableHead: passthrough("th"),
+  TableHeader: passthrough("thead"),
+  TableRow: passthrough("tr"),
   DialogTitle: passthrough("h2"),
   DialogDescription: passthrough("p"),
 };
@@ -120,6 +126,7 @@ async function loadPage(path, stateValues = []) {
     )
     .replace('import OrderHistory from "./OrderHistory";', "const OrderHistory = () => null;")
     .replace('import Refunds from "./Refunds";', "const Refunds = () => null;")
+    .replace('import { QueueFilters } from "./QueueControls";', "const QueueFilters = () => null;")
     .replace(
       'import { useLanguage } from "../lib/language";',
       'const useLanguage = () => globalThis.__pageMocks.React.useState("en");',
@@ -234,7 +241,17 @@ test("vendor orders page renders order details and French status labels", async 
     createdAt: "2026-11-28T10:00:00Z",
     items: [{ name: "Blue Jeans", unitPrice: 12000, quantity: 2, total: 24000 }],
   };
-  const OrdersPage = await loadPage("../orders/OrdersPage.tsx", [[order], null, false, ""]);
+  const OrdersPage = await loadPage("../orders/OrdersPage.tsx", [
+    [order],
+    null,
+    false,
+    "",
+    0,
+    false,
+    "",
+    "",
+    "order-1",
+  ]);
   const html = renderToStaticMarkup(
     React.createElement(OrdersPage, { businessId: "business-1", language: "fr" }),
   );
@@ -374,7 +391,7 @@ test("vendor payment workspace exposes bilingual payment controls", async () => 
     [],
     false,
     "",
-    {},
+    "",
     "",
     "",
     "",
@@ -459,10 +476,17 @@ test("vendor payment queue shows the customer order reference and review actions
     ],
     false,
     "",
-    {},
     "",
     "",
     "",
+    "",
+    0,
+    false,
+    true,
+    0,
+    "",
+    "",
+    "payment-1",
   ]);
   const html = renderToStaticMarkup(
     React.createElement(PaymentsPage, {

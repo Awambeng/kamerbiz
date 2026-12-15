@@ -296,11 +296,17 @@ public class PaymentService {
 
   @Transactional(readOnly = true)
   public VendorPage<PaymentSubmissionView> page(Jwt jwt, UUID businessId, int page, UUID focus) {
+    return page(jwt, businessId, page, focus, "", "");
+  }
+
+  @Transactional(readOnly = true)
+  public VendorPage<PaymentSubmissionView> page(
+      Jwt jwt, UUID businessId, int page, UUID focus, String search, String status) {
     authorization.requireMembership(jwt, businessId, VIEWERS);
     var request = VendorPage.request(page);
     var result =
         focus == null
-            ? submissions.findAllByBusinessIdOrderBySubmittedAtDescIdAsc(businessId, request)
+            ? submissions.findVendorQueue(businessId, VendorPage.search(search), status, request)
             : submissions.findAllByBusinessIdAndOrderIdOrderByAttemptNumberDesc(
                 businessId, focus, request);
     return new VendorPage<>(vendorPayments(businessId, result.getContent()), result.hasNext());

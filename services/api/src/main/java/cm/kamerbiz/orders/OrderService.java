@@ -312,13 +312,20 @@ public class OrderService {
 
   @Transactional(readOnly = true)
   public VendorPage<VendorOrderResponse> page(Jwt jwt, UUID businessId, int page, UUID focus) {
+    return page(jwt, businessId, page, focus, "", "");
+  }
+
+  @Transactional(readOnly = true)
+  public VendorPage<VendorOrderResponse> page(
+      Jwt jwt, UUID businessId, int page, UUID focus, String search, String status) {
     authorization.requireMembership(jwt, businessId, VIEWERS);
     if (focus != null) {
       return new VendorPage<>(
           vendorOrders(orders.findByIdAndBusinessId(focus, businessId).stream().toList()), false);
     }
     var result =
-        orders.findAllByBusinessIdOrderByCreatedAtDescIdAsc(businessId, VendorPage.request(page));
+        orders.findVendorQueue(
+            businessId, VendorPage.search(search), status, VendorPage.request(page));
     return new VendorPage<>(vendorOrders(result.getContent()), result.hasNext());
   }
 

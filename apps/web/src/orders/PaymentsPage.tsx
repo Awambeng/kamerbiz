@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Eye, ImageIcon, ReceiptText, Save, ShieldCheck, Smartphone, X } from "lucide-react";
 import { useApi } from "../auth/api";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PaymentMark } from "@/components/ui/payment-method";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { QueueFilters } from "./QueueControls";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 type Props = {
@@ -51,10 +60,8 @@ type Submission = {
 
 const words = {
   en: {
-    eyebrow: "Mobile Money",
     title: "Payments",
-    intro:
-      "Add the Mobile Money numbers your customers pay into. Turn a method on to show it at checkout.",
+    intro: "Review customer transfers and track their verification status.",
     settings: "Payment methods",
     mtn: "MTN Mobile Money",
     orange: "Orange Money",
@@ -89,10 +96,8 @@ const words = {
       "Only business owners and managers can change payment instructions or review payments.",
   },
   fr: {
-    eyebrow: "Mobile Money",
     title: "Paiements",
-    intro:
-      "Ajoutez les numéros Mobile Money que vos clients utilisent. Activez un moyen pour l'afficher au paiement.",
+    intro: "Vérifiez les transferts des clients et suivez leur statut.",
     settings: "Moyens de paiement",
     mtn: "MTN Mobile Money",
     orange: "Orange Money",
@@ -140,7 +145,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
-  const [reason, setReason] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
@@ -149,24 +154,37 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
   const [hasNext, setHasNext] = useState(false);
   const [methodsReady, setMethodsReady] = useState(false);
   const [methodAttempt, setMethodAttempt] = useState(0);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const rowTrigger = useRef<HTMLButtonElement | null>(null);
+  const queueHeading = useRef<HTMLHeadingElement>(null);
+  const [rejecting, setRejecting] = useState(false);
+  const item = submissions.find((entry) => entry.id === selectedId);
+  const fr = language === "fr";
+  const statusLabel = (status: string) =>
+    status === "VERIFIED" ? t.verified : status === "REJECTED" ? t.rejected : t.submitted;
 
+  const loadVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     setLoading(true);
     setError("");
     try {
       const paymentResponse = await api(
-        `/api/v1/businesses/${businessId}/payments/page?page=${page}${focus ? "&focus=" + encodeURIComponent(focus) : ""}`,
+        `/api/v1/businesses/${businessId}/payments/page?page=${page}${focus ? "&focus=" + encodeURIComponent(focus) : "&search=" + encodeURIComponent(search) + "&status=" + statusFilter}`,
       );
       if (!paymentResponse.ok) throw new Error();
       const result = (await paymentResponse.json()) as { entries: Submission[]; hasNext: boolean };
+      if (version !== loadVersion.current) return;
       setSubmissions(result.entries);
       setHasNext(result.hasNext);
     } catch {
-      setError(t.failed);
+      if (version === loadVersion.current) setError(t.failed);
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
-  }, [api, businessId, page, focus, t.failed]);
+  }, [api, businessId, page, focus, search, statusFilter, t.failed]);
 
   useEffect(() => {
     let active = true;
@@ -244,7 +262,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
   }
 
   async function review(item: Submission, decision: "VERIFIED" | "REJECTED") {
-    const note = reason[item.id] ?? "";
+    const note = decision === "REJECTED" ? reason.trim() : "";
     if (decision === "REJECTED" && !note.trim()) {
       setError(t.failed);
       return;
@@ -260,6 +278,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
       });
       if (!response.ok) throw new Error();
       onReviewed?.();
+      setSelectedId(null);
       await load();
     } catch {
       setError(t.failed);
@@ -288,7 +307,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
 
   const canReview = role !== "STAFF";
   return (
-    <section className="space-y-8">
+    <section className="space-y-5">
       {focus && (
         <Button asChild variant="outline" size="sm">
           <a href={"/workspace/payments?business=" + businessId}>
@@ -297,8 +316,13 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
         </Button>
       )}
       <header>
-        <p className="eyebrow">{t.eyebrow}</p>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
+        <h1
+          ref={queueHeading}
+          tabIndex={-1}
+          className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl"
+        >
+          {t.title}
+        </h1>
         <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{t.intro}</p>
       </header>
 
@@ -329,117 +353,121 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
         </p>
       )}
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div>
-            <h2 className="text-base font-semibold">{t.settings}</h2>
-            <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
-              {t.settingsHint}
-            </p>
-          </div>
-          <Badge variant="outline" className="shrink-0">
-            <Smartphone className="size-3" aria-hidden="true" />
-            Mobile Money
-          </Badge>
-        </div>
-        {!canReview && (
-          <p className="rounded-xl border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
-            {t.ownerOnly}
-          </p>
-        )}
-        <div className="grid items-start gap-4 md:grid-cols-2">
-          {methods.map((method) => {
-            const isMtn = method.type === "MTN_MOMO";
-            const name = isMtn ? t.mtn : t.orange;
-            const fieldId = isMtn ? "mtn" : "orange";
-            const saving = busy === method.type;
-            return (
-              <Card key={method.type} className="overflow-hidden shadow-card">
-                <div
-                  className={`flex items-center justify-between gap-3 border-b border-border/50 px-4 py-3.5 ${
-                    isMtn
-                      ? "bg-[linear-gradient(100deg,rgba(255,203,5,0.04),rgba(255,203,5,0.34))] dark:bg-[linear-gradient(100deg,rgba(255,203,5,0.06),rgba(255,203,5,0.2))]"
-                      : "bg-[linear-gradient(100deg,rgba(255,121,0,0.03),rgba(255,121,0,0.2))] dark:bg-[linear-gradient(100deg,rgba(255,121,0,0.05),rgba(255,121,0,0.18))]"
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <PaymentMark type={method.type} className="h-10 w-14 rounded-lg" />
-                    <CardTitle className="truncate text-[0.95rem]">{name}</CardTitle>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={method.enabled}
-                    aria-label={`${t.enabled}: ${name}`}
-                    disabled={!canReview || !methodsReady}
-                    onClick={() => updateMethod(method.type, "enabled", !method.enabled)}
-                    className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
-                      method.enabled
-                        ? "bg-primary"
-                        : "bg-input shadow-[inset_0_1px_2px_rgb(23_61_50/0.18)]"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 left-0.5 size-6 rounded-full shadow-[0_1px_2px_rgb(23_61_50/0.3)] transition-transform duration-200 ease-out-expo ${
-                        method.enabled
-                          ? "translate-x-5 bg-primary-foreground"
-                          : "translate-x-0 bg-card"
+      {!focus && (
+        <details className="rounded-xl border border-border bg-card px-4 py-3">
+          <summary className="cursor-pointer text-sm font-semibold">{t.settings}</summary>
+          <div className="mt-4 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+              <div>
+                <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
+                  {t.settingsHint}
+                </p>
+              </div>
+              <Badge variant="outline" className="shrink-0">
+                <Smartphone className="size-3" aria-hidden="true" />
+                Mobile Money
+              </Badge>
+            </div>
+            {!canReview && (
+              <p className="rounded-xl border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
+                {t.ownerOnly}
+              </p>
+            )}
+            <div className="grid items-start gap-4 md:grid-cols-2">
+              {methods.map((method) => {
+                const isMtn = method.type === "MTN_MOMO";
+                const name = isMtn ? t.mtn : t.orange;
+                const fieldId = isMtn ? "mtn" : "orange";
+                const saving = busy === method.type;
+                return (
+                  <Card key={method.type} className="overflow-hidden shadow-card">
+                    <div
+                      className={`flex items-center justify-between gap-3 border-b border-border/50 px-4 py-3.5 ${
+                        isMtn
+                          ? "bg-[linear-gradient(100deg,rgba(255,203,5,0.04),rgba(255,203,5,0.34))] dark:bg-[linear-gradient(100deg,rgba(255,203,5,0.06),rgba(255,203,5,0.2))]"
+                          : "bg-[linear-gradient(100deg,rgba(255,121,0,0.03),rgba(255,121,0,0.2))] dark:bg-[linear-gradient(100deg,rgba(255,121,0,0.05),rgba(255,121,0,0.18))]"
                       }`}
-                    />
-                  </button>
-                </div>
-                <CardContent className="space-y-4 px-4 pb-4 pt-4 sm:px-4">
-                  <label htmlFor={`${fieldId}-recipient`} className="block space-y-1.5">
-                    <span className="text-xs font-semibold text-foreground">{t.recipient}</span>
-                    <Input
-                      id={`${fieldId}-recipient`}
-                      className="h-11 rounded-lg"
-                      disabled={!canReview || !methodsReady}
-                      maxLength={160}
-                      placeholder={t.recipientPlaceholder}
-                      value={method.recipientName}
-                      onChange={(event) =>
-                        updateMethod(method.type, "recipientName", event.target.value)
-                      }
-                    />
-                  </label>
-                  <label htmlFor={`${fieldId}-number`} className="block space-y-1.5">
-                    <span className="text-xs font-semibold text-foreground">{t.number}</span>
-                    <Input
-                      id={`${fieldId}-number`}
-                      className="h-11 rounded-lg font-mono tracking-wide"
-                      disabled={!canReview || !methodsReady}
-                      maxLength={32}
-                      inputMode="tel"
-                      autoComplete="tel"
-                      placeholder={t.numberPlaceholder}
-                      value={method.paymentNumber}
-                      onChange={(event) =>
-                        updateMethod(method.type, "paymentNumber", event.target.value)
-                      }
-                    />
-                  </label>
-                  {canReview && (
-                    <Button
-                      className="w-full rounded-lg"
-                      disabled={
-                        !methodsReady ||
-                        saving ||
-                        !method.recipientName.trim() ||
-                        !method.paymentNumber.trim()
-                      }
-                      onClick={() => void save(method)}
                     >
-                      <Save className="size-4" aria-hidden="true" />
-                      {saving ? t.savingMethod : t.save}
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      </section>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <PaymentMark type={method.type} className="h-10 w-14 rounded-lg" />
+                        <CardTitle className="truncate text-[0.95rem]">{name}</CardTitle>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={method.enabled}
+                        aria-label={`${t.enabled}: ${name}`}
+                        disabled={!canReview || !methodsReady}
+                        onClick={() => updateMethod(method.type, "enabled", !method.enabled)}
+                        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+                          method.enabled
+                            ? "bg-primary"
+                            : "bg-input shadow-[inset_0_1px_2px_rgb(23_61_50/0.18)]"
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 left-0.5 size-6 rounded-full shadow-[0_1px_2px_rgb(23_61_50/0.3)] transition-transform duration-200 ease-out-expo ${
+                            method.enabled
+                              ? "translate-x-5 bg-primary-foreground"
+                              : "translate-x-0 bg-card"
+                          }`}
+                        />
+                      </button>
+                    </div>
+                    <CardContent className="space-y-4 px-4 pb-4 pt-4 sm:px-4">
+                      <label htmlFor={`${fieldId}-recipient`} className="block space-y-1.5">
+                        <span className="text-xs font-semibold text-foreground">{t.recipient}</span>
+                        <Input
+                          id={`${fieldId}-recipient`}
+                          className="h-11 rounded-lg"
+                          disabled={!canReview || !methodsReady}
+                          maxLength={160}
+                          placeholder={t.recipientPlaceholder}
+                          value={method.recipientName}
+                          onChange={(event) =>
+                            updateMethod(method.type, "recipientName", event.target.value)
+                          }
+                        />
+                      </label>
+                      <label htmlFor={`${fieldId}-number`} className="block space-y-1.5">
+                        <span className="text-xs font-semibold text-foreground">{t.number}</span>
+                        <Input
+                          id={`${fieldId}-number`}
+                          className="h-11 rounded-lg font-mono tracking-wide"
+                          disabled={!canReview || !methodsReady}
+                          maxLength={32}
+                          inputMode="tel"
+                          autoComplete="tel"
+                          placeholder={t.numberPlaceholder}
+                          value={method.paymentNumber}
+                          onChange={(event) =>
+                            updateMethod(method.type, "paymentNumber", event.target.value)
+                          }
+                        />
+                      </label>
+                      {canReview && (
+                        <Button
+                          className="w-full rounded-lg"
+                          disabled={
+                            !methodsReady ||
+                            saving ||
+                            !method.recipientName.trim() ||
+                            !method.paymentNumber.trim()
+                          }
+                          onClick={() => void save(method)}
+                        >
+                          <Save className="size-4" aria-hidden="true" />
+                          {saving ? t.savingMethod : t.save}
+                        </Button>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        </details>
+      )}
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -447,11 +475,27 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
             <ReceiptText className="size-4 text-muted-foreground" aria-hidden="true" />
             {t.queue}
           </h2>
-          <p className="flex max-w-lg items-start gap-2 rounded-xl bg-accent/10 px-3 py-2 text-[11px] leading-relaxed text-accent-ink">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            {t.note}
-          </p>
         </div>
+        {!focus && (
+          <QueueFilters
+            language={language}
+            label={fr ? "Rechercher un paiement" : "Find a payment"}
+            hint={fr ? "Référence de commande ou de transaction" : "Order or transaction reference"}
+            statuses={["SUBMITTED", "VERIFIED", "REJECTED"].map((value) => ({
+              value,
+              label: statusLabel(value),
+            }))}
+            status={statusFilter}
+            onStatus={(value) => {
+              setPage(0);
+              setStatusFilter(value);
+            }}
+            onSearch={(value) => {
+              setPage(0);
+              setSearch(value);
+            }}
+          />
+        )}
 
         {loading ? (
           <div className="space-y-3">
@@ -463,121 +507,81 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
         ) : submissions.length === 0 ? (
           <EmptyState
             icon={<ReceiptText className="size-5" aria-hidden="true" />}
-            title={t.empty}
+            title={
+              search || statusFilter
+                ? fr
+                  ? "Aucun paiement ne correspond aux filtres."
+                  : "No payments match these filters."
+                : t.empty
+            }
           />
         ) : (
-          <div className="space-y-3">
-            {submissions.map((item) => (
-              <Card key={item.id} className="transition-shadow duration-300 hover:shadow-lifted">
-                <CardContent className="space-y-3 p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="font-mono text-xs font-semibold tracking-wide">
-                        {item.orderReference}
-                      </p>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-                        <PaymentMark type={item.method} className="h-6 w-8" />
-                        {item.method === "MTN_MOMO" ? t.mtn : t.orange} · {item.recipientName} ·{" "}
-                        <span className="font-mono font-semibold text-foreground">
-                          {item.paymentNumber}
-                        </span>
-                      </p>
-                    </div>
-                    <StatusBadge
-                      value={item.status}
-                      label={
-                        item.status === "VERIFIED"
-                          ? t.verified
-                          : item.status === "REJECTED"
-                            ? t.rejected
-                            : t.submitted
-                      }
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
-                    <span className="text-muted-foreground">
-                      {t.amount}: <strong className="text-foreground">{money(item.amount)}</strong>
-                    </span>
-                    <span className="text-muted-foreground">
-                      {t.attempt}: <strong className="text-foreground">{item.attempt}</strong>
-                    </span>
-                    {item.transactionReference && (
-                      <span className="text-muted-foreground">
-                        {t.reference}:{" "}
-                        <strong className="text-foreground">{item.transactionReference}</strong>
-                      </span>
-                    )}
-                  </div>
-
-                  {item.duplicateEvidence && (
-                    <p className="rounded-xl bg-accent/10 p-3 text-sm">
-                      {language === "fr"
-                        ? "Une autre commande utilise le même justificatif ou la même référence. Vérifiez le transfert auprès de votre opérateur."
-                        : "Another order uses the same receipt or transfer reference. Check the transfer with your provider."}
-                    </p>
-                  )}
-                  {item.rejectionReason && (
-                    <p role="alert" className="text-xs text-destructive">
-                      {item.rejectionReason}
-                    </p>
-                  )}
-
-                  {item.hasEvidence && (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy === item.id}
-                        onClick={() => void showEvidence(item)}
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <Table aria-label={t.queue} className="[&_td]:py-2.5">
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">{fr ? "Commande" : "Order"}</TableHead>
+                  <TableHead scope="col" className="hidden lg:table-cell">
+                    {t.reference}
+                  </TableHead>
+                  <TableHead scope="col" className="hidden md:table-cell">
+                    {fr ? "Statut" : "Status"}
+                  </TableHead>
+                  <TableHead scope="col" className="text-right">
+                    {t.amount}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {submissions.map((entry) => (
+                  <TableRow key={entry.id}>
+                    <TableCell>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          rowTrigger.current = event.currentTarget;
+                          setRejecting(false);
+                          setReason("");
+                          setSelectedId(entry.id);
+                        }}
+                        className="break-all text-left font-mono text-xs font-semibold text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-current"
                       >
-                        <Eye className="size-3.5" aria-hidden="true" />
-                        {t.evidence}
-                      </Button>
-                    </div>
-                  )}
-
-                  {canReview && item.status === "SUBMITTED" && (
-                    <div className="space-y-3 border-t border-border/70 pt-3">
-                      <Label>
-                        {t.reason}
-                        <Textarea
-                          rows={2}
-                          value={reason[item.id] ?? ""}
-                          onChange={(event) =>
-                            setReason((current) => ({
-                              ...current,
-                              [item.id]: event.target.value,
-                            }))
-                          }
-                          maxLength={500}
-                        />
-                      </Label>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          disabled={busy === item.id}
-                          onClick={() => void review(item, "VERIFIED")}
-                        >
-                          <Check className="size-3.5" aria-hidden="true" />
-                          {t.verify}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:bg-destructive/8 hover:text-destructive"
-                          disabled={busy === item.id || !(reason[item.id] ?? "").trim()}
-                          onClick={() => void review(item, "REJECTED")}
-                        >
-                          <X className="size-3.5" aria-hidden="true" />
-                          {t.reject}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
+                        {entry.orderReference}
+                        <span className="sr-only">
+                          {" "}
+                          · {t.attempt} {entry.attempt}
+                        </span>
+                      </button>
+                      <p className="text-xs text-muted-foreground">
+                        {entry.method === "MTN_MOMO" ? t.mtn : t.orange} · {t.attempt}{" "}
+                        {entry.attempt}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {entry.submittedAt &&
+                          new Date(entry.submittedAt).toLocaleDateString(fr ? "fr-FR" : "en-GB")}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground md:hidden">
+                        {statusLabel(entry.status)}
+                      </p>
+                    </TableCell>
+                    <TableCell className="hidden max-w-40 break-all lg:table-cell">
+                      {entry.transactionReference || "—"}
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      <StatusBadge value={entry.status} label={statusLabel(entry.status)} />
+                      {entry.duplicateEvidence && (
+                        <p className="mt-1 text-xs text-accent-ink">
+                          {fr ? "Doublon possible" : "Possible duplicate"}
+                        </p>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {money(entry.amount)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         )}
         {(page > 0 || hasNext) && (
@@ -602,6 +606,117 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
           </nav>
         )}
       </section>
+
+      <Dialog open={Boolean(item)} onOpenChange={(open) => !open && !busy && setSelectedId(null)}>
+        {item && (
+          <DialogContent
+            className="max-w-xl"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              (rowTrigger.current?.isConnected
+                ? rowTrigger.current
+                : queueHeading.current
+              )?.focus();
+            }}
+          >
+            <DialogHeader className="pr-8">
+              <DialogTitle>{item.orderReference}</DialogTitle>
+              <DialogDescription>
+                {item.method === "MTN_MOMO" ? t.mtn : t.orange} · {item.recipientName} ·{" "}
+                {item.paymentNumber}
+              </DialogDescription>
+              <StatusBadge value={item.status} label={statusLabel(item.status)} />
+            </DialogHeader>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            {canReview && item.status === "SUBMITTED" && (
+              <p className="flex max-w-lg items-start gap-2 rounded-xl bg-accent/10 px-3 py-2 text-[11px] leading-relaxed text-accent-ink">
+                <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                {t.note}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
+              <span className="text-muted-foreground">
+                {t.amount}: <strong className="text-foreground">{money(item.amount)}</strong>
+              </span>
+              <span className="text-muted-foreground">
+                {t.attempt}: <strong className="text-foreground">{item.attempt}</strong>
+              </span>
+              {item.transactionReference && (
+                <span className="text-muted-foreground">
+                  {t.reference}:{" "}
+                  <strong className="text-foreground">{item.transactionReference}</strong>
+                </span>
+              )}
+            </div>
+
+            {item.duplicateEvidence && (
+              <p className="rounded-xl bg-accent/10 p-3 text-sm">
+                {language === "fr"
+                  ? "Une autre commande utilise le même justificatif ou la même référence. Vérifiez le transfert auprès de votre opérateur."
+                  : "Another order uses the same receipt or transfer reference. Check the transfer with your provider."}
+              </p>
+            )}
+            {item.rejectionReason && (
+              <p className="text-xs text-destructive">{item.rejectionReason}</p>
+            )}
+
+            {item.hasEvidence && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy === item.id}
+                  onClick={() => void showEvidence(item)}
+                >
+                  <Eye className="size-3.5" aria-hidden="true" />
+                  {t.evidence}
+                </Button>
+              </div>
+            )}
+
+            {canReview && item.status === "SUBMITTED" && (
+              <div className="space-y-3 border-t border-border/70 pt-3">
+                {rejecting && (
+                  <Label>
+                    {t.reason}
+                    <Textarea
+                      rows={2}
+                      value={reason}
+                      onChange={(event) => setReason(event.target.value)}
+                      maxLength={500}
+                      autoFocus
+                    />
+                  </Label>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    disabled={busy === item.id}
+                    onClick={() => void review(item, "VERIFIED")}
+                  >
+                    <Check className="size-3.5" aria-hidden="true" />
+                    {t.verify}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:bg-destructive/8 hover:text-destructive"
+                    disabled={busy === item.id || (rejecting && !reason.trim())}
+                    onClick={() => (rejecting ? void review(item, "REJECTED") : setRejecting(true))}
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                    {rejecting ? (fr ? "Confirmer le refus" : "Confirm rejection") : t.reject}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        )}
+      </Dialog>
 
       <Dialog open={Boolean(evidenceUrl)} onOpenChange={(open) => !open && setEvidenceUrl("")}>
         <DialogContent className="max-w-2xl">

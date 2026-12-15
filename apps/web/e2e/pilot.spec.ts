@@ -95,6 +95,7 @@ async function configurePayments(vendor: Page, business: string) {
   );
   await vendor.getByRole("button", { name: "Payments", exact: true }).click();
   expect((await settings).ok()).toBe(true);
+  await vendor.getByText("Payment methods", { exact: true }).click();
   await vendor.locator("#mtn-recipient").fill(business);
   await vendor.locator("#mtn-number").fill("677000009");
   await vendor.getByRole("switch", { name: /MTN Mobile Money/ }).click();
@@ -283,10 +284,21 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       "aria-description",
       "1",
     );
+    await vendor
+      .getByRole("table", { name: "Payment proofs" })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
     await vendor.getByRole("button", { name: "View receipt" }).click();
-    await expect(vendor.getByRole("dialog").locator("img")).toBeVisible();
+    await expect(vendor.getByRole("dialog", { name: "View receipt" }).locator("img")).toBeVisible();
     await vendor.keyboard.press("Escape");
     await vendor.getByRole("button", { name: "Confirm payment" }).click();
+    await vendor.getByRole("link", { name: "Show full list" }).click();
+    await vendor.getByLabel("Find a payment").fill("syn-" + id);
+    await vendor.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(vendor.getByRole("table", { name: "Payment proofs" })).toContainText("SYN-" + id);
+    await vendor.getByRole("combobox", { name: "Status", exact: true }).selectOption("REJECTED");
+    await expect(vendor.getByText("No payments match these filters.")).toBeVisible();
+
     await expect(vendor.getByRole("button", { name: "Payments", exact: true })).not.toHaveAttribute(
       "aria-description",
       "1",
@@ -303,10 +315,15 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await orderNotice.getByRole("link", { name: "Open record" }).click();
     await expect(vendor).toHaveURL(/workspace\/orders\?business=.+&focus=.+/);
     await vendor.reload();
+    await vendor
+      .getByRole("table", { name: "Orders" })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
     await vendor.getByLabel("Fulfilment status").selectOption("READY_FOR_PICKUP");
     await expect(vendor.getByLabel("Fulfilment status")).toHaveValue("READY_FOR_PICKUP");
     await vendor.getByLabel("Fulfilment status").selectOption("COMPLETED");
-    await expect(vendor.getByText("Completed", { exact: true }).first()).toBeVisible();
+    await expect(vendor.getByRole("dialog").getByText("Completed", { exact: true })).toBeVisible();
+    await vendor.keyboard.press("Escape");
     await guest.reload();
     await guest.getByRole("button", { name: "FR", exact: true }).click();
     await expect(guest.getByText("Terminée", { exact: true }).first()).toBeVisible();
@@ -348,6 +365,13 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await expect(agent).toHaveURL(/tab=activity&ledger=payouts&focus=.+/);
     await expect(agent.getByText(new RegExp("PAY-" + id))).toBeVisible();
     await vendor.getByRole("button", { name: "Orders", exact: true }).click();
+    await vendor.getByLabel("Find an order").fill("677000007");
+    await vendor.getByRole("button", { name: "Search", exact: true }).click();
+    await vendor.getByRole("combobox", { name: "Status", exact: true }).selectOption("COMPLETED");
+    await vendor
+      .getByRole("table", { name: "Orders" })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
     await vendor.getByRole("button", { name: "Refunds and returns" }).click();
     await vendor.getByLabel("Amount refunded (FCFA)").fill("1200");
     await vendor.getByLabel("Units returned to inventory").fill("1");
@@ -355,6 +379,7 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await vendor.getByLabel("Reason", { exact: true }).fill("Synthetic customer return");
     await vendor.getByRole("button", { name: "Record refund or return" }).click();
     await expect(vendor.getByText("Refunded amount · 1 200 FCFA")).toBeVisible();
+    await vendor.keyboard.press("Escape");
     await agent.getByRole("link", { name: "Show full ledger" }).click();
     await expect(agent.getByText(/· Reversed/)).toBeVisible();
     await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();

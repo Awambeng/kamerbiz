@@ -186,6 +186,31 @@ class CommerceWorkloadIT {
     assertThat(payments.page(vendor, business.id(), 1).entries()).hasSize(count - 25);
     assertThat(orders.page(vendor, business.id(), 0).hasNext()).isTrue();
     assertThat(orders.page(vendor, business.id(), 1).hasNext()).isFalse();
+    var olderOrder = orders.page(vendor, business.id(), 1).entries().getFirst();
+    var olderPayment = payments.page(vendor, business.id(), 1).entries().getFirst();
+    assertThat(
+            orders
+                .page(
+                    vendor,
+                    business.id(),
+                    0,
+                    null,
+                    olderOrder.reference().toLowerCase(Locale.ROOT),
+                    "COMPLETED")
+                .entries())
+        .extracting(OrderService.VendorOrderResponse::id)
+        .containsExactly(olderOrder.id());
+    assertThat(
+            payments
+                .page(vendor, business.id(), 0, null, olderPayment.orderReference(), "VERIFIED")
+                .entries())
+        .extracting(PaymentService.PaymentSubmissionView::id)
+        .containsExactly(olderPayment.id());
+    assertThat(
+            payments
+                .page(vendor, business.id(), 0, null, olderPayment.orderReference(), "REJECTED")
+                .entries())
+        .isEmpty();
     assertThat(commissions.metrics(agent).payable())
         .isEqualByComparingTo(BigDecimal.valueOf(250L * count));
     System.out.printf(
