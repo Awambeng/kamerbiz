@@ -120,7 +120,7 @@ export default function SalesSummary({
   return (
     <section className="space-y-4">
       <h2 className="text-lg font-semibold">{t.title}</h2>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3 rounded-xl border bg-card p-4">
         <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
           {t.period}
           <select
@@ -190,7 +190,7 @@ export default function SalesSummary({
           {fr ? "Échec du téléchargement. Réessayez." : "Download failed. Please try again."}
         </p>
       )}
-      <p className="text-sm text-muted-foreground">{t.basis}</p>
+      <p className="text-xs text-muted-foreground">{t.basis}</p>
       <Feedback
         language={language}
         loading={!report}

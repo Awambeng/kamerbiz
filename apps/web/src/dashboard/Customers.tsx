@@ -1,3 +1,11 @@
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
 import { useState, type FormEvent } from "react";
 import { useApi } from "@/auth/api";
 import { Button } from "@/components/ui/button";
@@ -170,43 +178,48 @@ function CustomerDetails({
                 </p>
               )}
               {person.phone && (
-                <form
-                  className="space-y-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void update("/whatsapp-preference", json("PUT", { allowed, source }), () =>
-                      setSource(""),
-                    );
-                  }}
-                >
-                  <label className="block text-sm">
-                    {fr ? "Choix du client" : "Customer’s choice"}{" "}
-                    <select
-                      className="rounded border p-1"
-                      value={String(allowed)}
-                      onChange={(e) => setAllowed(e.target.value === "true")}
-                    >
-                      <option value="false">{fr ? "Refus / retrait" : "Opt out"}</option>
-                      <option value="true" disabled={person.shared_phone}>
-                        {fr ? "Accord explicite" : "Explicit opt-in"}
-                      </option>
-                    </select>
-                  </label>
-                  <label className="block text-sm">
-                    {fr
-                      ? "Comment ce choix a-t-il été confirmé ?"
-                      : "How was this preference confirmed?"}
-                    <Input
-                      required
-                      maxLength={200}
-                      value={source}
-                      onChange={(e) => setSource(e.target.value)}
-                    />
-                  </label>
-                  <Button size="sm" disabled={mutation.busy || !source.trim()}>
-                    {fr ? "Enregistrer le choix" : "Save preference"}
-                  </Button>
-                </form>
+                <details className="rounded-lg border p-3">
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {fr ? "Modifier le choix" : "Update preference"}
+                  </summary>
+                  <form
+                    className="space-y-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void update("/whatsapp-preference", json("PUT", { allowed, source }), () =>
+                        setSource(""),
+                      );
+                    }}
+                  >
+                    <label className="block text-sm">
+                      {fr ? "Choix du client" : "Customer’s choice"}{" "}
+                      <select
+                        className="rounded-lg border border-input bg-card px-3 py-2"
+                        value={String(allowed)}
+                        onChange={(e) => setAllowed(e.target.value === "true")}
+                      >
+                        <option value="false">{fr ? "Refus / retrait" : "Opt out"}</option>
+                        <option value="true" disabled={person.shared_phone}>
+                          {fr ? "Accord explicite" : "Explicit opt-in"}
+                        </option>
+                      </select>
+                    </label>
+                    <label className="block text-sm">
+                      {fr
+                        ? "Comment ce choix a-t-il été confirmé ?"
+                        : "How was this preference confirmed?"}
+                      <Input
+                        required
+                        maxLength={200}
+                        value={source}
+                        onChange={(e) => setSource(e.target.value)}
+                      />
+                    </label>
+                    <Button size="sm" disabled={mutation.busy || !source.trim()}>
+                      {fr ? "Enregistrer le choix" : "Save preference"}
+                    </Button>
+                  </form>
+                </details>
               )}
             </section>
             {person.due && (
@@ -358,12 +371,12 @@ export default function Customers({
   }
   return (
     <section className="space-y-5">
-      <h1 className="text-2xl font-bold">{fr ? "Clients" : "Customers"}</h1>
+      <h1 className="text-2xl font-bold tracking-tight">{fr ? "Clients" : "Customers"}</h1>
       <div className="space-y-3 rounded-xl border bg-card p-4">
         <label className="text-sm">
           {fr ? "Mois des achats" : "Purchase month"}{" "}
           <input
-            className="rounded border p-1"
+            className="rounded-lg border border-input bg-card px-3 py-2"
             type="month"
             value={month}
             onChange={(e) => {
@@ -379,59 +392,82 @@ export default function Customers({
         />
         {stats && (
           <>
-            <p>
-              {fr ? "Clients revenus" : "Returning buyers"} ·{" "}
-              <strong>
-                {stats.returning} / {stats.buyers}
-                {stats.buyers > 0
-                  ? " (" + Math.round((stats.returning * 100) / stats.buyers) + "%)"
-                  : ""}
-              </strong>
-            </p>
-            <p className="text-sm">
-              {fr
-                ? "Clients du mois ayant déjà effectué un achat. Les achats terminés et vérifiés comptent, hors remboursements intégraux."
-                : "Buyers this month who had an earlier purchase, including earlier in the month. Purchases must be completed, verified and have a positive balance after refunds."}
-            </p>
-            <p className="text-sm">
-              {fr ? "Deuxièmes achats" : "Second purchases"} · {stats.second_purchases}
-            </p>
-            <p className="text-sm">
-              {fr ? "Ventes après relance" : "Sales following a contact"} ·{" "}
-              {formatMoney(stats.follow_up_revenue)} ·{" "}
-              {fr
-                ? "Commandes passées dans les 30 jours suivant un contact enregistré."
-                : "Orders placed within 30 days after a recorded contact."}
-            </p>
+            <dl className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  {fr ? "Clients revenus" : "Returning buyers"}
+                </dt>
+                <dd className="mt-2 text-2xl font-semibold tabular-nums">
+                  {stats.returning}
+                  <span className="ml-2 text-sm font-normal text-muted-foreground">
+                    / {stats.buyers}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  {fr ? "Deuxièmes achats" : "Second purchases"}
+                </dt>
+                <dd className="mt-2 text-2xl font-semibold tabular-nums">
+                  {stats.second_purchases}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  {fr ? "Ventes après relance" : "Sales following a contact"}
+                </dt>
+                <dd className="mt-2 text-2xl font-semibold tabular-nums">
+                  {formatMoney(stats.follow_up_revenue)}
+                </dd>
+              </div>
+            </dl>
+            <details className="border-t pt-3 text-xs text-muted-foreground">
+              <summary className="cursor-pointer">
+                {fr ? "Comprendre ces chiffres" : "How these figures are calculated"}
+              </summary>
+              <p className="mt-2">
+                {fr
+                  ? "Achats terminés et vérifiés, hors remboursements intégraux. Un client revenu a déjà effectué un achat. Les ventes après relance concernent les commandes passées dans les 30 jours suivant un contact enregistré."
+                  : "Counts use completed, verified purchases after refunds. A returning buyer has an earlier purchase. Sales following a contact include orders placed within 30 days after a recorded contact."}
+              </p>
+            </details>
           </>
         )}
       </div>
+      <details className="rounded-xl border bg-card p-4">
+        <summary className="cursor-pointer text-sm font-medium">
+          {fr ? "Paramètres de relance" : "Follow-up settings"}
+        </summary>
+        <form
+          className="mt-3 flex flex-wrap items-end gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void mutation.run(async () => {
+              await read(api, base + "/follow-up-days", json("PUT", { days: Number(days) }));
+              setDays("");
+            });
+          }}
+        >
+          <label className="text-sm">
+            {fr ? "Intervalle de relance (jours)" : "Follow-up interval (days)"}
+            <Input
+              type="number"
+              min={1}
+              max={365}
+              required
+              value={days || stats?.follow_up_days || ""}
+              onChange={(e) => setDays(e.target.value)}
+            />
+          </label>
+          <Button disabled={mutation.busy || !days} variant="outline">
+            {fr ? "Enregistrer" : "Save interval"}
+          </Button>
+        </form>
+      </details>
       <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void mutation.run(async () => {
-            await read(api, base + "/follow-up-days", json("PUT", { days: Number(days) }));
-            setDays("");
-          });
-        }}
+        onSubmit={filter}
+        className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4"
       >
-        <label className="text-sm">
-          {fr ? "Intervalle de relance (jours)" : "Follow-up interval (days)"}
-          <Input
-            type="number"
-            min={1}
-            max={365}
-            required
-            value={days || stats?.follow_up_days || ""}
-            onChange={(e) => setDays(e.target.value)}
-          />
-        </label>
-        <Button disabled={mutation.busy || !days} variant="outline">
-          {fr ? "Enregistrer" : "Save interval"}
-        </Button>
-      </form>
-      <form onSubmit={filter} className="flex flex-wrap items-end gap-2">
         <label>
           {fr ? "Nom ou téléphone" : "Name or phone"}
           <Input value={text} onChange={(e) => setText(e.target.value)} />
@@ -440,7 +476,7 @@ export default function Customers({
         <label>
           {fr ? "Groupe" : "Group"}{" "}
           <select
-            className="rounded border p-2"
+            className="block h-11 rounded-xl border border-input bg-card px-3"
             value={segment}
             onChange={(e) => {
               setSegment(e.target.value);
@@ -468,24 +504,42 @@ export default function Customers({
       />
       {rows?.value && (
         <>
-          <ul className="divide-y rounded-xl border bg-card">
-            {rows.value.entries.map((row) => (
-              <li key={row.id}>
-                <button
-                  className="flex w-full flex-wrap items-center justify-between gap-2 p-3 text-left hover:bg-secondary"
-                  onClick={() => setSelected(row.id)}
-                >
-                  <span>
-                    {row.name}
-                    <small className="block text-muted-foreground">{row.phone || "—"}</small>
-                  </span>
-                  <span>
-                    {row.purchases} {fr ? "achats" : "purchases"} · {formatMoney(row.spend)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {rows.value.entries.length > 0 && (
+            <div className="overflow-hidden rounded-2xl border bg-card">
+              <Table aria-label={fr ? "Clients" : "Customers"}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{fr ? "Client" : "Customer"}</TableHead>
+                    <TableHead className="text-right">{fr ? "Achats" : "Purchases"}</TableHead>
+                    <TableHead className="text-right">{fr ? "Total net" : "Net spend"}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.value.entries.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell>
+                        <button
+                          className="rounded text-left font-medium text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2"
+                          onClick={() => setSelected(row.id)}
+                        >
+                          <span>{row.name}</span>
+                          <span className="sr-only">
+                            {" "}
+                            · {row.purchases} {fr ? "achats" : "purchases"}
+                          </span>
+                        </button>
+                        <small className="block text-muted-foreground">{row.phone || "—"}</small>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{row.purchases}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {formatMoney(row.spend)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
           {!rows.value.entries.length && (
             <p>{fr ? "Aucun client pour ce filtre." : "No customers match this filter."}</p>
           )}

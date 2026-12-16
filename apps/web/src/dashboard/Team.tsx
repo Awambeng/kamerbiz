@@ -3,6 +3,7 @@ import { useApi } from "@/auth/api";
 import { useAuth } from "@/auth/KeycloakProvider";
 import { useLanguage, type Language } from "@/lib/language";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Feedback, json, read, useResource } from "@/network/data";
 
@@ -28,11 +29,11 @@ function AccessFields({
   onChange: (v: Access) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 text-sm">
-      <label>
+    <div className="grid gap-3 text-sm sm:grid-cols-2">
+      <label className="space-y-1.5 sm:col-span-2">
         {fr ? "Rôle" : "Role"}{" "}
         <select
-          className="rounded border p-2"
+          className="block h-11 w-full rounded-xl border border-input bg-card px-3"
           value={value.role}
           onChange={(e) => onChange({ ...initial, role: e.target.value as Access["role"] })}
         >
@@ -68,6 +69,7 @@ export default function Team({ businessId, language }: { businessId: string; lan
   const fr = language === "fr",
     base = "/businesses/" + businessId + "/team";
   const api = useApi();
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [rev, setRev] = useState(0);
   const result = useResource<{ members: Member[]; pending: Pending[] }>(base, rev);
   const [email, setEmail] = useState(""),
@@ -96,6 +98,7 @@ export default function Team({ businessId, language }: { businessId: string; lan
         base + "/invitations",
         json("POST", { email: recipient, access: permissions }),
       );
+      setInviteOpen(true);
       setLink(new URL(data.path, window.location.origin).href);
       setEmail("");
     });
@@ -109,39 +112,59 @@ export default function Team({ businessId, language }: { businessId: string; lan
   }
   return (
     <section className="space-y-5">
-      <h1 className="text-2xl font-bold">{fr ? "Équipe" : "Team"}</h1>
-      <form
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          invite(email, access);
-        }}
-        className="space-y-3 rounded-xl border bg-card p-5"
-      >
-        <h2 className="font-semibold">{fr ? "Inviter un collègue" : "Invite a teammate"}</h2>
-        <label className="block text-sm">
-          {fr ? "Adresse e-mail" : "Email address"}
-          <Input
-            type="email"
-            required
-            maxLength={320}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <AccessFields fr={fr} value={access} onChange={setAccess} />
-        <p className="text-sm text-muted-foreground">
-          {fr
-            ? "Le personnel traite les commandes. Les responsables peuvent aussi gérer le catalogue, modifier la boutique et vérifier les paiements."
-            : "Staff process orders. Managers can also manage products, edit the shop profile and verify payments."}
-        </p>
-        <Button disabled={busy}>{fr ? "Créer l’invitation" : "Create invitation"}</Button>
-        {link && (
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">{fr ? "Équipe" : "Team"}</h1>
+        <Button
+          variant="accent"
+          onClick={() => {
+            setInviteOpen(!inviteOpen);
+            setLink("");
+          }}
+        >
+          {fr ? "Inviter un collègue" : "Invite a teammate"}
+        </Button>
+      </header>
+      {inviteOpen && (
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            invite(email, access);
+          }}
+          className="max-w-xl space-y-4 rounded-2xl border bg-card p-5 sm:p-6"
+        >
+          <h2 className="font-semibold">{fr ? "Inviter un collègue" : "Invite a teammate"}</h2>
           <label className="block text-sm">
-            {fr ? "Lien à partager (7 jours)" : "Share this invitation link (7 days)"}
-            <Input readOnly value={link} onFocus={(e) => e.target.select()} />
+            {fr ? "Adresse e-mail" : "Email address"}
+            <Input
+              type="email"
+              required
+              maxLength={320}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </label>
-        )}
-      </form>
+          <AccessFields fr={fr} value={access} onChange={setAccess} />
+          <p className="text-sm text-muted-foreground">
+            {fr
+              ? access.role === "STAFF"
+                ? "Le personnel consulte et traite les commandes."
+                : "Les responsables gèrent aussi les produits, la boutique et la vérification des paiements."
+              : access.role === "STAFF"
+                ? "Staff can view and process orders."
+                : "Managers can also manage products, edit the shop and verify payments."}
+          </p>
+          <Button disabled={busy}>{fr ? "Créer l’invitation" : "Create invitation"}</Button>
+          {link && (
+            <label className="block text-sm">
+              {fr ? "Lien à partager (7 jours)" : "Share this invitation link (7 days)"}
+              <Input readOnly value={link} onFocus={(e) => e.target.select()} />
+            </label>
+          )}
+          <Button type="button" variant="ghost" onClick={() => setInviteOpen(false)}>
+            {fr ? "Fermer" : "Close"}
+          </Button>
+        </form>
+      )}
       {failure && (
         <p role="alert">
           {fr
@@ -158,62 +181,91 @@ export default function Team({ businessId, language }: { businessId: string; lan
       {result?.value && (
         <>
           <h2 className="font-semibold">{fr ? "Membres" : "Members"}</h2>
-          {result.value.members.map((m) => (
-            <div key={m.id} className="space-y-2 rounded-xl border p-4">
-              <p>
-                {m.name || m.email} · {m.role}
-              </p>
-              {m.name && <p className="text-sm">{m.email}</p>}
-              {m.role !== "OWNER" &&
-                (edit === m.id ? (
-                  <>
-                    <AccessFields fr={fr} value={draft} onChange={setDraft} />
-                    <Button
-                      disabled={busy}
-                      onClick={() =>
-                        void change(async () => {
-                          await read(api, base + "/members/" + m.id, json("PATCH", draft));
-                          setEdit("");
-                        })
-                      }
-                    >
-                      {fr ? "Enregistrer" : "Save access"}
-                    </Button>
-                  </>
-                ) : (
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setEdit(m.id);
-                        setDraft({
-                          role: m.role as Access["role"],
-                          refundGrant: m.refundGrant,
-                          exportGrant: m.exportGrant,
-                        });
-                      }}
-                    >
-                      {fr ? "Modifier" : "Edit access"}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => remove("/members/" + m.id)}
-                    >
-                      {fr ? "Retirer" : "Remove"}
-                    </Button>
-                  </div>
-                ))}
-            </div>
-          ))}
-          <h2 className="font-semibold">{fr ? "Invitations en attente" : "Pending invitations"}</h2>
+          <div className="divide-y overflow-hidden rounded-2xl border bg-card">
+            {result.value.members.map((m) => (
+              <div
+                key={m.id}
+                className="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-5"
+              >
+                <div className="min-w-0">
+                  <p className="break-all font-medium">{m.name || m.email}</p>
+                  {m.name && <p className="break-all text-sm text-muted-foreground">{m.email}</p>}
+                  <Badge variant="outline" className="mt-2">
+                    {m.role === "OWNER"
+                      ? fr
+                        ? "Propriétaire"
+                        : "Owner"
+                      : m.role === "MANAGER"
+                        ? fr
+                          ? "Responsable"
+                          : "Manager"
+                        : fr
+                          ? "Personnel"
+                          : "Staff"}
+                  </Badge>
+                </div>
+                {m.role !== "OWNER" &&
+                  (edit === m.id ? (
+                    <div className="w-full space-y-3 rounded-xl bg-secondary/40 p-3">
+                      <AccessFields fr={fr} value={draft} onChange={setDraft} />
+                      <Button
+                        disabled={busy}
+                        onClick={() =>
+                          void change(async () => {
+                            await read(api, base + "/members/" + m.id, json("PATCH", draft));
+                            setEdit("");
+                          })
+                        }
+                      >
+                        {fr ? "Enregistrer" : "Save access"}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setEdit("")}>
+                        {fr ? "Annuler" : "Cancel"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setEdit(m.id);
+                          setDraft({
+                            role: m.role as Access["role"],
+                            refundGrant: m.refundGrant,
+                            exportGrant: m.exportGrant,
+                          });
+                        }}
+                      >
+                        {fr ? "Modifier" : "Edit access"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => remove("/members/" + m.id)}
+                      >
+                        {fr ? "Retirer" : "Remove"}
+                      </Button>
+                    </div>
+                  ))}
+              </div>
+            ))}
+          </div>
+          {result.value.pending.length > 0 && (
+            <h2 className="font-semibold">
+              {fr ? "Invitations en attente" : "Pending invitations"}
+            </h2>
+          )}
           {result.value.pending.map((p) => (
             <div
               key={p.id}
-              className="flex flex-wrap items-center justify-between gap-2 border-b py-2"
+              className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4"
             >
-              <span>
-                {p.email} · {p.role} · {new Date(p.expiresAt).toLocaleDateString(language)}
+              <span className="min-w-0 flex-1 break-all text-sm">
+                {p.email}
+                <small className="block text-muted-foreground">
+                  {fr ? "Expire le " : "Expires "}
+                  {new Date(p.expiresAt).toLocaleDateString(language)}
+                </small>
               </span>
               <Button
                 variant="outline"

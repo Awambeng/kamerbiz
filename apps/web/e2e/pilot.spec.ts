@@ -614,6 +614,7 @@ test("owner invites a manager, grants reporting and removes access", async ({
     await register(owner, "/", "TeamOwner", id);
     await setupStore(owner, "Shop team " + id, "Team product " + id);
     await owner.getByRole("button", { name: "Team", exact: true }).click();
+    await owner.getByRole("button", { name: "Invite a teammate", exact: true }).click();
     await owner.getByLabel("Email address").fill(process.env.E2E_ADMIN_EMAIL!);
     await owner.getByRole("combobox", { name: "Role", exact: true }).selectOption("MANAGER");
     await owner.getByRole("button", { name: "Create invitation" }).click();
