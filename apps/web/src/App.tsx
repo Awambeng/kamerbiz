@@ -333,7 +333,6 @@ function readWorkspaceLocation() {
     product: url.searchParams.get("product"),
     focus: url.searchParams.get("focus"),
     payout: url.searchParams.get("ledger") === "payouts",
-    explicitVendor: workspace === "workspace",
   };
 }
 
@@ -350,7 +349,7 @@ function BusinessWorkspace() {
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [newBusinessName, setNewBusinessName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [loadingBusinesses, setLoadingBusinesses] = useState(false);
+  const [loadingBusinesses, setLoadingBusinesses] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [location, setLocation] = useState(readWorkspaceLocation);
@@ -359,10 +358,7 @@ function BusinessWorkspace() {
   );
   const agentScope =
     location.agent ||
-    Boolean(
-      account?.value?.agent &&
-      (!location.explicitVendor || (!loadingBusinesses && businesses.length === 0)),
-    );
+    Boolean(account?.value?.agent && !loadingBusinesses && businesses.length === 0);
   const activeSection =
     agentScope && location.section !== "notifications" ? "agent" : location.section;
   const [countRevision, setCountRevision] = useState(0);

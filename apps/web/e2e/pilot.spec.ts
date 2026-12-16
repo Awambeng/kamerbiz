@@ -243,6 +243,10 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await agent.getByLabel("Payout phone number").fill("677000008");
     await agent.getByLabel("Name registered on the Mobile Money account").fill("QA Recipient");
     await agent.getByRole("button", { name: "Become a sales agent" }).click();
+    await agent.goto("/");
+    await expect(
+      agent.getByRole("button", { name: "Sales agent workspace", exact: true }),
+    ).toBeVisible();
     await agent.getByLabel("Search products or vendors").fill(name);
     await agent.getByRole("button", { name: "Filter", exact: true }).click();
     await expect(agent.getByRole("heading", { name })).toBeVisible();
@@ -613,6 +617,15 @@ test("owner invites a manager, grants reporting and removes access", async ({
     const manager = await context.newPage();
     await register(owner, "/", "TeamOwner", id);
     await setupStore(owner, "Shop team " + id, "Team product " + id);
+    // Older accounts can retain an agent flag alongside their shop membership.
+    await owner.route("**/api/v1/account", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ json: { ...(await response.json()), agent: true } });
+    });
+    await owner.goto("/");
+    await expect(owner.getByRole("button", { name: "Customers", exact: true })).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Team", exact: true })).toBeVisible();
+    await owner.unroute("**/api/v1/account");
     await owner.getByRole("button", { name: "WhatsApp", exact: true }).click();
     await expect(owner.getByRole("heading", { name: "Setup required" })).toBeVisible();
     await expect(owner.getByText("Scheduled and sent messages will appear here.")).toBeVisible();
