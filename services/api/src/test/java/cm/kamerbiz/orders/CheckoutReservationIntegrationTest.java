@@ -76,7 +76,9 @@ class CheckoutReservationIntegrationTest {
     var period = VendorSalesReport.Period.MONTH;
     var csv = new org.springframework.mock.web.MockHttpServletResponse();
     report.download(vendor, business.id(), period, VendorSalesReport.ExportType.ORDERS, null, csv);
-    assertThat(csv.getContentAsString()).contains(placed.reference()).doesNotContain("000000000");
+    assertThat(csv.getContentAsString())
+        .contains(placed.reference(), "New", "Unpaid")
+        .doesNotContain("000000000", "Fulfilment", "NOT_ARRANGED");
     var empty = new org.springframework.mock.web.MockHttpServletResponse();
     report.download(
         vendor,
@@ -91,7 +93,9 @@ class CheckoutReservationIntegrationTest {
     report.download(
         vendor, business.id(), period, VendorSalesReport.ExportType.SUMMARY, null, summary);
     assertThat(summary.getContentAsString())
-        .contains("'=1+1", "Africa/Douala", "Net verified revenue");
+        .contains("'=1+1", "Dates", "Net sales (XAF)")
+        .doesNotContain(
+            "Generated at", "exclusive", "9999", "inventory", "Top 10", "Time zone", "Basis");
     jdbc.update("update business_membership set role='MANAGER' where business_id=?", business.id());
     assertThatThrownBy(() ->
             report.download(

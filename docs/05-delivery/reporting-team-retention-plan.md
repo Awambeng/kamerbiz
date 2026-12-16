@@ -2,7 +2,7 @@
 
 ## Sales reports
 
-Owners and managers with the export grant can download **Summary CSV** and **Orders CSV** in Overview for a day, week, month or all time. All shop roles can see the dashboard summary. Dates use Africa/Douala and weeks start on Monday. The summary reports verified sales, refunds, net revenue, completed order counts, current stock and the top ten products. The detail file includes all matching orders. A later refund adjusts the original order period. See the [commerce API guide](../04-technical/vendor-commerce.md).
+Owners and managers with the export grant can download **Summary CSV** and **Orders CSV** in Overview for a day, week, month or all time. All shop roles can see the dashboard summary. Dates use Africa/Douala and weeks start on Monday. The summary reports the shop, date range, order counts, verified sales, refunds and net sales in XAF. The detail file includes all matching orders. A later refund adjusts the original order period. See the [commerce API guide](../04-technical/vendor-commerce.md).
 
 ## Team access
 

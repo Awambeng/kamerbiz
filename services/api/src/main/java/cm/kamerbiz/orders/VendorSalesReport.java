@@ -203,10 +203,9 @@ public class VendorSalesReport {
       csv(
           out,
           "Order reference",
-          "Order date (Africa/Douala)",
+          "Order date (Cameroon time)",
           "Order status",
           "Payment status",
-          "Fulfilment",
           "Order total (XAF)",
           "Refunds (XAF)",
           "Net verified revenue (XAF)");
@@ -231,10 +230,12 @@ public class VendorSalesReport {
                 csv(
                     out,
                     rs.getString(1),
-                    rs.getTimestamp(2).toInstant().atZone(SALES_ZONE).toOffsetDateTime(),
-                    rs.getString(3),
-                    rs.getString(4),
-                    rs.getString(5),
+                    rs.getTimestamp(2)
+                        .toInstant()
+                        .atZone(SALES_ZONE)
+                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
+                    displayStatus(rs.getString(3)),
+                    displayStatus(rs.getString(4)),
                     total,
                     refunds,
                     "VERIFIED".equals(rs.getString(4)) ? total.subtract(refunds) : BigDecimal.ZERO);
@@ -246,28 +247,25 @@ public class VendorSalesReport {
           "Business",
           jdbc.queryForObject(
               "select name from business_account where id=?", String.class, businessId));
-      csv(out, "Currency", "XAF");
-      csv(out, "Time zone", SALES_ZONE);
-      csv(out, "Period", period);
-      csv(out, "Start (inclusive)", bounds.start());
-      csv(out, "End (exclusive)", bounds.end());
-      csv(out, "Generated at", java.time.Instant.now());
-      csv(out, "Basis", "Order creation date. Later refunds adjust the original order period.");
+      csv(
+          out,
+          "Dates",
+          period == Period.ALL
+              ? "All time"
+              : bounds.start().toLocalDate() + " to " + bounds.end().toLocalDate().minusDays(1));
       csv(out, "Orders", report.orderCount());
+      csv(out, "Paid orders", report.verifiedCount());
       csv(out, "Completed orders", report.completedCount());
-      csv(out, "Verified orders", report.verifiedCount());
-      csv(out, "Gross verified revenue", report.grossRevenue());
-      csv(out, "Recorded refunds", report.refundedAmount());
-      csv(out, "Net verified revenue", report.netRevenue());
-      csv(out, "Average verified order after refunds", report.averageOrderValue());
-      csv(out, "Units available (current inventory)", report.inStockUnits());
-      csv(out, "Payment status", "Order count");
-      for (var payment : report.payments()) csv(out, payment.status(), payment.count());
-      csv(out, "Top 10 products by net revenue", "Units", "Net product revenue");
-      for (var product : report.topProducts())
-        csv(out, product.name(), product.units(), product.revenue());
+      csv(out, "Sales (XAF)", report.grossRevenue());
+      csv(out, "Refunds (XAF)", report.refundedAmount());
+      csv(out, "Net sales (XAF)", report.netRevenue());
     }
     if (out.checkError()) throw new IOException("Sales download interrupted");
+  }
+
+  private static String displayStatus(String status) {
+    String value = status.replace('_', ' ').toLowerCase(java.util.Locale.ROOT);
+    return Character.toUpperCase(value.charAt(0)) + value.substring(1);
   }
 
   private static void csv(PrintWriter out, Object... cells) {

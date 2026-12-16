@@ -162,7 +162,7 @@ Open the public store and scroll to the bottom. The compact footer should show t
 1. Sign in as the owner, select your shop and open **Overview**. Under **Sales report**, choose **Day** and the date of a verified test order.
 2. Select **Download summary CSV** and open the file in a spreadsheet. Compare net revenue, refunds and completed orders with the dashboard.
 3. Select **Download orders CSV**. Find the order reference and verify the total. Unverified orders contribute zero verified revenue. Phone numbers and delivery addresses should be absent.
-4. Select **Week** and then **Month**. Check the inclusive start and exclusive end in each summary. Select a day before your first order and check the detailed file contains only column headings.
+4. Select **Week** and then **Month**. Check the first and last included dates in each summary. Select a day before your first order and check the detailed file contains only column headings.
 
 ## Share a shop with a manager
 
