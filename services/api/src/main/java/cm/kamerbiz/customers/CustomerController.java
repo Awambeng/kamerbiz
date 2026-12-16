@@ -171,6 +171,7 @@ public class CustomerController {
       @PathVariable UUID business,
       @Valid @RequestBody Cadence value) {
     owner(jwt, business);
+    lock(business);
     db.update("update business_account set follow_up_days=? where id=?", value.days, business);
   }
 

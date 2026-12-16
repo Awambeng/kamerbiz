@@ -5,6 +5,14 @@ cd "$(dirname "$0")/../.."
 recovery_database="regression_recovery_$(date +%s)_${RANDOM}"
 archive="/tmp/${recovery_database}.dump"
 recovery_started=$(date +%s)
+# Add an inert synthetic message so restore verifies populated WhatsApp tables.
+infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d kamerbiz <<'SQL'
+INSERT INTO whatsapp_order_consent(order_id)
+    SELECT id FROM customer_order ORDER BY created_at,id LIMIT 1 ON CONFLICT DO NOTHING;
+INSERT INTO whatsapp_message(business_id,order_id,phone,kind,dedup_key,status)
+    SELECT business_id,id,'237677000000','ORDER','restore:'||id,'CANCELLED'
+    FROM customer_order ORDER BY created_at,id LIMIT 1 ON CONFLICT DO NOTHING;
+SQL
 infra/test/stack.sh exec -T -e PGUSER=kamerbiz postgres bash -s -- kamerbiz "$archive" < infra/production/backup.sh
 infra/test/stack.sh exec -T -e PGUSER=kamerbiz postgres bash -s -- "$archive" "$recovery_database" < infra/production/restore.sh
 
@@ -19,6 +27,8 @@ UNION ALL SELECT 'team_events',count(*),0,0 FROM team_access_event
 UNION ALL SELECT 'contact_preferences',count(*),count(*) FILTER (WHERE allowed),0 FROM customer_contact_preference
 UNION ALL SELECT 'follow_ups',count(*),count(*) FILTER (WHERE action='CONTACTED'),0 FROM customer_follow_up
 UNION ALL SELECT 'customer_totals',count(*),coalesce(sum(purchases),0),coalesce(sum(spend),0) FROM crm_customer
+UNION ALL SELECT 'whatsapp_messages',count(*),count(*) FILTER (WHERE status='DELIVERED'),count(*) FILTER (WHERE contact_recorded) FROM whatsapp_message
+UNION ALL SELECT 'whatsapp_consent',count(*),0,0 FROM whatsapp_order_consent
 UNION ALL SELECT 'migrations',count(*),count(*) FILTER (WHERE success),0 FROM flyway_schema_history
 ORDER BY 1"
 original_summary=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d kamerbiz -Atc "$summary")

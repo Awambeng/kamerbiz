@@ -613,6 +613,63 @@ test("owner invites a manager, grants reporting and removes access", async ({
     const manager = await context.newPage();
     await register(owner, "/", "TeamOwner", id);
     await setupStore(owner, "Shop team " + id, "Team product " + id);
+    await owner.getByRole("button", { name: "WhatsApp", exact: true }).click();
+    await expect(owner.getByRole("heading", { name: "Setup required" })).toBeVisible();
+    await expect(owner.getByText("Scheduled and sent messages will appear here.")).toBeVisible();
+    let waConnected = true,
+      waOrders = false,
+      waFollow = false;
+    await owner.route("**/api/v1/businesses/*/whatsapp", async (route) => {
+      if (route.request().method() === "PATCH") {
+        const body = route.request().postDataJSON();
+        waOrders = body.orders;
+        waFollow = body.followUps;
+        await route.fulfill({ status: 204 });
+        return;
+      }
+      if (route.request().method() === "DELETE") {
+        waConnected = false;
+        await route.fulfill({ status: 204 });
+        return;
+      }
+      await route.fulfill({
+        json: {
+          available: true,
+          connection: waConnected
+            ? {
+                display_phone: "+237677000123",
+                orders_enabled: waOrders,
+                follow_enabled: waFollow,
+                order_template: "orders",
+                follow_template: "follow",
+                language: "en",
+                order_preview: "Your order with {{1}}: {{2}}. {{3}}. {{4}}. {{5}}",
+                follow_preview: "Hi {{1}}, from {{2}}. Reply STOP to unsubscribe.",
+              }
+            : null,
+        },
+      });
+    });
+    await owner.getByRole("button", { name: "Refresh", exact: true }).last().click();
+    const orderSwitch = owner.getByRole("checkbox", { name: /Order confirmation/ });
+    const followSwitch = owner.getByRole("checkbox", { name: /Customer follow-up/ });
+    await orderSwitch.click();
+    await expect(orderSwitch).toBeChecked();
+    await followSwitch.click();
+    await expect(followSwitch).toBeChecked();
+    await owner.getByText("Message previews", { exact: true }).click();
+    await expect(
+      owner.getByText("Your order with Shop team " + id + ":", { exact: false }),
+    ).toBeVisible();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    owner.once("dialog", (dialog) => dialog.accept());
+    await owner.getByRole("button", { name: "Disconnect", exact: true }).click();
+    await expect(owner.getByRole("button", { name: "Set up connection" })).toBeVisible();
+    await owner.unroute("**/api/v1/businesses/*/whatsapp");
     await owner.getByRole("button", { name: "Team", exact: true }).click();
     await owner.getByRole("button", { name: "Invite a teammate", exact: true }).click();
     await owner.getByLabel("Email address").fill(process.env.E2E_ADMIN_EMAIL!);

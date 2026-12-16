@@ -24,7 +24,7 @@ The owner’s **Customers** page includes historical orders and new checkouts. W
 
 First purchase and returning segments count completed, verified purchases with a positive balance after refunds. Customer details show purchase count, net spend, product history, last purchase and WhatsApp preference. To record consent or an opt-out, the owner enters how the customer confirmed it. Order messages and guest checkout do not enroll a customer in marketing.
 
-The follow-up interval defaults to 30 days and can be set to 1–365 days per shop. An opted-in customer becomes due when their last qualifying purchase and last contact or dismissal are at least that old. The owner reviews the WhatsApp draft and can record sending it or dismiss the suggestion. Opening the draft alone records no contact. The same number shares a cooldown within each shop.
+The follow-up interval defaults to 30 days and can be set to 1–365 days per shop. An opted-in customer becomes due when their last qualifying purchase and last contact or dismissal are at least that old. The owner reviews the WhatsApp draft and can record sending it or dismiss the suggestion. Optional automatic sending is configured on the WhatsApp page after the operator completes [Meta setup](whatsapp-setup.md). Opening the draft alone records no contact. The same number shares a cooldown within each shop.
 
 ## Monthly outcomes
 
@@ -38,4 +38,4 @@ Support shop owners with a first-sale checklist, a useful weekly summary and a s
 
 ## Later pilot decisions
 
-Use owner feedback before building automatic messaging, loyalty rewards, offers or product-specific replenishment and back-in-stock campaigns. The current release supports individual owner-reviewed check-ins. Use the [manual scenarios](manual-pilot-testing.md) to evaluate it with a shop.
+Use owner feedback before building loyalty rewards, offers or product-specific replenishment and back-in-stock campaigns. Automatic check-ins and order summaries have an optional Cloud API integration requiring external setup. Manual drafts remain available alongside opt-in automation. Use the [manual scenarios](manual-pilot-testing.md) to evaluate it with a shop.

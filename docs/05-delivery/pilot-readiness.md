@@ -65,3 +65,11 @@ The isolated local Docker stack now supports PostgreSQL, Keycloak and object sto
 All 112 backend tests, 44 frontend tests and five Playwright journeys passed. The team journey used separate owner and manager browser sessions to verify invitation acceptance, grant changes and removal. The commerce journey exercised customer history and both CSV downloads. Database integration tests covered contact correction, consent, shared numbers, refunds, follow-up eligibility and monthly metrics.
 
 The synthetic workload completed 32 orders with four workers in 2.312 seconds. The isolated restore matched the source database on the checked commerce, team, preference, follow-up, customer and migration aggregates. This run exercised local infrastructure. Real invitation email delivery, recipient-side WhatsApp delivery, production deployment and production-volume CRM performance remain unverified.
+
+## WhatsApp integration checkpoint
+
+The optional Cloud API integration adds encrypted shop credentials, approved template checks, explicit order-summary requests, scheduled consent-based follow-ups, owner controls and signed delivery/opt-out callbacks. The operator must complete [WhatsApp setup](whatsapp-setup.md) before live sending is available.
+
+Local regression passed 119 backend tests, 44 frontend tests and all five browser journeys. Provider tests cover encryption, payloads, deduplication, consent rechecks, pause/resume, unknown send outcomes, callback signatures, status ordering and inbound opt-out. Browser checks use a simulated connection for automation controls and previews. The 32-order workload completed in 2.862 seconds with four workers. A separate synthetic restore rehearsal includes populated WhatsApp consent and cancelled-message records.
+
+Live Meta account connection, template approval, number compatibility, billing, actual delivery and opt-out replies remain unverified pending external setup.

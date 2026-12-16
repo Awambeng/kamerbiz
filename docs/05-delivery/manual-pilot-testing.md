@@ -209,3 +209,27 @@ Use a test shop with an owner, an invited manager and an invited staff account. 
 | TM20 · Phone and French         | Repeat invitation creation, member editing and customer search at a narrow phone width. Switch to French and repeat.                                                                       | Fields and actions are usable, labels are translated and forms can be closed without saving.                                                                                               |
 
 Cases requiring an elapsed expiry or real email delivery should be recorded as pending until their prerequisites are available.
+
+## WhatsApp automation test cases
+
+Complete the [operator setup](whatsapp-setup.md) for live cases. Use a phone you control.
+
+| Case | Steps                                                                                                                             | Expected result                                                                                                       |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| WA01 | Open WhatsApp with server configuration absent.                                                                                   | Setup required appears.                                                                                               |
+| WA02 | Connect an invalid token, phone/account pair or unapproved template.                                                              | Verification fails and no connection is saved.                                                                        |
+| WA03 | Connect valid credentials and approved templates.                                                                                 | The number appears. Both automations start off.                                                                       |
+| WA04 | Enable Order confirmation. Place a storefront order and select Send my order summary twice on the payment screen.                 | One message is scheduled with reference, items, total and read-only tracking link.                                    |
+| WA05 | Place another order without requesting WhatsApp.                                                                                  | No automatic summary is sent.                                                                                         |
+| WA06 | Pause Order confirmation before dispatch.                                                                                         | The queued job is Cancelled.                                                                                          |
+| WA07 | Choose a one-day follow-up interval. Record consent for a customer whose last purchase is older than a day and enable follow-ups. | One follow-up is scheduled during sending hours. Recent purchases, shared numbers and missing consent are ineligible. |
+| WA08 | Withdraw consent or record a manual contact before a pending follow-up dispatches.                                                | The job is cancelled at the eligibility check.                                                                        |
+| WA09 | Receive and read the live test message. Refresh history.                                                                          | State advances to Delivered and, if supplied by Meta, Read. Automatic contact is recorded once.                       |
+| WA10 | Reply STOP and inspect the customer's preference.                                                                                 | Marketing consent is off and pending follow-ups are cancelled.                                                        |
+| WA11 | Simulate a definitive provider rejection, restore the provider and select Retry.                                                  | The message queues again, subject to eligibility checks.                                                              |
+| WA12 | Simulate an uncertain send timeout.                                                                                               | Check delivery appears, without automatic resend. A signed callback can reconcile it.                                 |
+| WA13 | Disconnect while messages are queued.                                                                                             | The connection disappears, the token is removed and queued jobs are cancelled.                                        |
+| WA14 | As Staff or Manager, visit the saved WhatsApp page and API history.                                                               | Management and history access are denied.                                                                             |
+| WA15 | Repeat the controls at phone width and in French.                                                                                 | Controls remain usable and labels are translated.                                                                     |
+
+Live cases remain pending until Meta setup and the HTTPS callback are available. Simulated-provider results do not establish actual delivery.

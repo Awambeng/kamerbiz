@@ -6,7 +6,7 @@ The roadmap shows the order of work. Dates will be added after the team understa
 
 The pilot already implements business accounts, products, checkout, order handling, payment review, agent commissions and period reports with owner CSV downloads. The stages below retain the product's original delivery framework.
 
-The pilot includes sales downloads, team invitations with per-shop permissions, and a customer directory with individual follow-ups and monthly returning-buyer measures. The next step is owner testing. See the [feature and permission guide](reporting-team-retention-plan.md).
+The pilot includes sales downloads, team invitations with per-shop permissions, and a customer directory with individual follow-ups and monthly returning-buyer measures. Optional WhatsApp automation requires [operator setup](whatsapp-setup.md) and live provider acceptance. The next step is owner testing. See the [feature and permission guide](reporting-team-retention-plan.md).
 
 ## Stage 1: Learn from businesses
 

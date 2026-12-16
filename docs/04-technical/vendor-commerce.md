@@ -77,3 +77,7 @@ The shared page reads `GET /api/v1/public/orders/status/{key}`. Anyone holding t
 ### Sales CSV downloads
 
 Owners and managers with the export grant can call `GET /api/v1/businesses/{businessId}/sales-report.csv` with `period=DAY|WEEK|MONTH|ALL`, optional ISO `date`, and `type=SUMMARY|ORDERS`. Summary includes the business, inclusive date range, order counts, verified sales, refunds and net sales in XAF. Orders includes every matching order in creation order, without customer contact details. Both use a repeatable-read snapshot. Revenue is verified sales, including delivery, less recorded refunds allocated to the original order date. Dates follow Africa/Douala and weeks start on Monday.
+
+### Optional WhatsApp automation
+
+Owner routes under /api/v1/businesses/{businessId}/whatsapp provide GET settings, PUT verified connection credentials, PATCH automation switches and DELETE disconnect. GET /messages provides history in pages of 25. POST /messages/{id}/retry retries definitive request failures. Customer GET/POST /api/v1/public/orders/track/{token}/whatsapp checks availability and records consent for one summary. Meta uses GET/POST /api/v1/public/whatsapp/webhook for challenge verification and signed delivery/opt-out events. See the [setup and delivery semantics](../05-delivery/whatsapp-setup.md).

@@ -1,3 +1,4 @@
+import WhatsApp from "./dashboard/WhatsApp";
 import Customers from "./dashboard/Customers";
 import Team, { JoinTeam } from "./dashboard/Team";
 import { lazy, useCallback, useEffect, useState, type FormEvent } from "react";
@@ -88,6 +89,7 @@ type Profile = {
 };
 
 type Section =
+  | "whatsapp"
   | "customers"
   | "team"
   | "overview"
@@ -300,6 +302,7 @@ export default function App() {
 }
 
 const vendorSections: Section[] = [
+  "whatsapp",
   "customers",
   "team",
   "overview",
@@ -530,6 +533,9 @@ function BusinessWorkspace() {
 
   const businessNav: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
     { id: "overview", label: t.overview, icon: LayoutDashboard },
+    ...(selected?.role === "OWNER"
+      ? [{ id: "whatsapp" as const, label: "WhatsApp", icon: Bell }]
+      : []),
     ...(selected?.role === "OWNER"
       ? [
           {
@@ -1120,6 +1126,14 @@ function BusinessWorkspace() {
                   language={language}
                   focus={location.focus}
                   canRefund={selected.canRefund}
+                />
+              )}
+              {activeSection === "whatsapp" && selected.role === "OWNER" && (
+                <WhatsApp
+                  key={selected.id}
+                  businessId={selected.id}
+                  shop={selected.name}
+                  language={language}
                 />
               )}
               {activeSection === "customers" && selected.role === "OWNER" && (
