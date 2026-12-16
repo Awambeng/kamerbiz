@@ -181,7 +181,10 @@ public class VendorSalesReport {
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
       HttpServletResponse response)
       throws IOException {
-    authorization.requireMembership(jwt, businessId, Set.of(BusinessRole.OWNER));
+    if (!authorization
+        .requireMembership(jwt, businessId, Set.of(BusinessRole.OWNER, BusinessRole.MANAGER))
+        .canExport())
+      throw new org.springframework.security.access.AccessDeniedException("Sales export denied.");
     LocalDate selected = date == null ? LocalDate.now(SALES_ZONE) : date;
     Range bounds = checkedRange(period, selected);
     response.setContentType("text/csv;charset=UTF-8");

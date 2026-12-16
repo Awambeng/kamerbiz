@@ -151,7 +151,7 @@ public class CommissionService {
 
   public List<Commission> vendorCommissions(
       Jwt jwt, UUID business, int page, UUID agent, UUID focus) {
-    memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
     return db.sql(
             COMMISSIONS
                 + " WHERE c.business_id=:business AND c.agent_id=coalesce(cast(:agent as uuid),c.agent_id) AND c.id=coalesce(cast(:focus as uuid),c.id)"
@@ -165,7 +165,7 @@ public class CommissionService {
   }
 
   public List<AgentBalance> vendorBalances(Jwt jwt, UUID business, int page) {
-    memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
     return db.sql(
             """
             SELECT c.agent_id, coalesce(u.display_name,'') AS agent_name,
@@ -186,7 +186,7 @@ public class CommissionService {
   }
 
   public List<Commission> payableBatch(Jwt jwt, UUID business, UUID agent) {
-    memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
     return db.sql(
             COMMISSIONS
                 + """
@@ -211,7 +211,7 @@ public class CommissionService {
   }
 
   public List<Payout> vendorPayouts(Jwt jwt, UUID business, int page) {
-    memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
     return db.sql(PAYOUTS + " WHERE p.business_id=?" + PAYOUT_PAGE)
         .params(business, AgentNetworkService.offset(page))
         .query(CommissionService::payout)
@@ -304,7 +304,7 @@ public class CommissionService {
   }
 
   public List<Performance> vendorPerformance(Jwt jwt, UUID business, int page) {
-    memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
     return db.sql(
             """
             WITH traffic AS (
@@ -334,7 +334,7 @@ public class CommissionService {
   }
 
   public List<Event> vendorHistory(Jwt jwt, UUID business, UUID id, int page) {
-    memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
     return history(
         db.sql("SELECT id FROM agent_commission WHERE business_id=? AND id=?").params(business, id),
         page);
@@ -355,7 +355,7 @@ public class CommissionService {
   public Payout recordPayout(Jwt jwt, UUID business, PayoutRequest request) {
     UUID actor =
         memberships
-            .requireMembership(jwt, business, AgentNetworkService.MANAGERS)
+            .requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS)
             .getUser()
             .getId();
     if (request.paidOn().isAfter(LocalDate.now(ZoneId.of("Africa/Douala")))
@@ -458,7 +458,7 @@ public class CommissionService {
   public void vendorDispute(Jwt jwt, UUID business, UUID id, String reason) {
     UUID actor =
         memberships
-            .requireMembership(jwt, business, AgentNetworkService.MANAGERS)
+            .requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS)
             .getUser()
             .getId();
     openDispute(

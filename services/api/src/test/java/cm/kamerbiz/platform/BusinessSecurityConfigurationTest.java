@@ -61,7 +61,9 @@ class BusinessSecurityConfigurationTest {
             null,
             "Cameroon",
             java.math.BigDecimal.ZERO,
-            BusinessRole.OWNER);
+            BusinessRole.OWNER,
+            true,
+            true);
     when(businessService.update(any(), any(), any(UpdateBusinessRequest.class)))
         .thenReturn(response);
 

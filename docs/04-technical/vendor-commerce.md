@@ -29,7 +29,7 @@ The holder of the private tracking link can retrieve the same event types at `GE
 
 ## Refund recording API
 
-Owners and managers can read and record refunds at `/api/v1/businesses/{businessId}/orders/{orderId}/refunds`. GET returns ledger entries in reverse chronological order. POST accepts one allocation per request. The following example records a synthetic merchandise refund for one returned unit.
+Owners and managers can read the refund ledger. Owners and managers with the refund grant can record refunds at `/api/v1/businesses/{businessId}/orders/{orderId}/refunds`. GET returns ledger entries in reverse chronological order. POST accepts one allocation per request. The following example records a synthetic merchandise refund for one returned unit.
 
 ```json
 {
@@ -62,9 +62,11 @@ The workspace overview uses `GET /api/v1/businesses/{businessId}/overview`. It c
 
 ## Team access
 
-The API checks OWNER, MANAGER and STAFF membership for the requested business. Staff can view commerce records and process orders. Managers can also edit products, business profiles and payment instructions, review payments, record refunds and manage commission records. All three roles can currently view the sales summary.
+The API checks the active user's shop membership on every request. Owners manage team access, commissions, payment recipients and customers. Managers handle daily operations and payment verification, with optional refund and report-export grants. Staff handle orders. See the [current permission matrix](../05-delivery/reporting-team-retention-plan.md).
 
-The application does not yet expose team invitations, role changes or member removal. A business account login should belong to its individual user. Proposed team onboarding and narrower financial permissions are documented in the [reporting, team access and retention audit](../05-delivery/reporting-team-retention-plan.md).
+Under `/api/v1/businesses/{business}/team`, GET lists members and pending invitations. POST to `/invitations` creates or replaces an invitation. DELETE to `/invitations/{id}` revokes it. PATCH or DELETE to `/members/{id}` changes or removes a non-owner. The authenticated recipient posts the token to `/api/v1/team/accept`.
+
+Under `/api/v1/businesses/{business}/customers`, GET supports search, segment and zero-based pages of 25. GET `/{customer}` returns paged order history. PUT `/{customer}/orders/{order}/contact` corrects directory matching. PUT `/{customer}/whatsapp-preference` records the latest choice and source. PUT `/follow-up-days` sets the shop interval. POST `/{customer}/follow-ups?action=CONTACTED|DISMISSED` records an eligible action. GET `/insights?month=YYYY-MM` returns monthly counts and associated revenue. All customer endpoints require the shop owner.
 
 ### Sharing an order with the customer
 
@@ -74,4 +76,4 @@ The shared page reads `GET /api/v1/public/orders/status/{key}`. Anyone holding t
 
 ### Sales CSV downloads
 
-Owners can call `GET /api/v1/businesses/{businessId}/sales-report.csv` with `period=DAY|WEEK|MONTH|ALL`, optional ISO `date`, and `type=SUMMARY|ORDERS`. Summary uses the dashboard calculations and top ten products. Orders includes every matching order in creation order, without customer contact details. Both use a repeatable-read snapshot. Revenue is verified sales, including delivery, less recorded refunds allocated to the original order date. Dates follow Africa/Douala and weeks start on Monday.
+Owners and managers with the export grant can call `GET /api/v1/businesses/{businessId}/sales-report.csv` with `period=DAY|WEEK|MONTH|ALL`, optional ISO `date`, and `type=SUMMARY|ORDERS`. Summary uses the dashboard calculations and top ten products. Orders includes every matching order in creation order, without customer contact details. Both use a repeatable-read snapshot. Revenue is verified sales, including delivery, less recorded refunds allocated to the original order date. Dates follow Africa/Douala and weeks start on Monday.

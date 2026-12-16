@@ -22,7 +22,7 @@ Inspect the disputed commission and its order, refunds and payout allocations. R
 
 ## HTTP contract
 
-All paths below are relative to `/api/v1`. Authenticated routes require a bearer access token. Vendor finance routes allow owners and managers. Agent list queries are scoped to the current agent. List pagination starts at `page=0` with 50 rows per page.
+All paths below are relative to `/api/v1`. Authenticated routes require a bearer access token. Vendor finance routes require the shop owner. Agent list queries are scoped to the current agent. List pagination starts at `page=0` with 50 rows per page.
 
 | Method and path                                         | Request or response                                                                                                      |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |

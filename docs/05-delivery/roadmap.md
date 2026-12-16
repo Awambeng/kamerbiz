@@ -6,7 +6,7 @@ The roadmap shows the order of work. Dates will be added after the team understa
 
 The pilot already implements business accounts, products, checkout, order handling, payment review, agent commissions and period reports with owner CSV downloads. The stages below retain the product's original delivery framework.
 
-The next recommended increments are owner-managed team invitations and permissions, then a simple customer directory with follow-up and returning-buyer measures. These are proposed work. See the [reporting, team access and retention audit](reporting-team-retention-plan.md) for current behavior, permission gaps and acceptance criteria.
+The pilot includes sales downloads, team invitations with per-shop permissions, and a customer directory with individual follow-ups and monthly returning-buyer measures. The next step is owner testing. See the [feature and permission guide](reporting-team-retention-plan.md).
 
 ## Stage 1: Learn from businesses
 

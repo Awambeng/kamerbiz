@@ -48,7 +48,7 @@ public class NotificationController {
               case when starts_with(n.kind,'PAYMENT_') then 'payments' else 'orders' end ||
               '?business=' || o.business_id || '&focus=' || o.id
             when c.agent_id=n.user_id then '/agent?tab=activity&focus=' || c.id
-            when c.id is not null and cm.role in ('OWNER','MANAGER') then
+            when c.id is not null and cm.role='OWNER' then
               '/workspace/commissions?business=' || c.business_id || '&focus=' || c.id
             when p.id is not null then '/agent?tab=activity&ledger=payouts&focus=' || p.id
           end as destination

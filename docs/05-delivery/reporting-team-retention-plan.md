@@ -1,102 +1,41 @@
 # Reporting, team access and customer retention
 
-Audited on 15 December 2026 against the pilot branch. This document records implemented behavior and proposed work. The proposed features below require implementation and acceptance testing.
+## Sales reports
 
-## Current implementation
+Owners and managers with the export grant can download **Summary CSV** and **Orders CSV** in Overview for a day, week, month or all time. All shop roles can see the dashboard summary. Dates use Africa/Douala and weeks start on Monday. The summary reports verified sales, refunds, net revenue, completed order counts, current stock and the top ten products. The detail file includes all matching orders. A later refund adjusts the original order period. See the [commerce API guide](../04-technical/vendor-commerce.md).
 
-| Area                | Implemented                                                                      | Gap                                                                   |
-| ------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Sales reports       | Day, week, month and all-time reports with owner summary and order CSV downloads | Optional manager export grant                                         |
-| Team authorization  | Per-business OWNER, MANAGER and STAFF memberships checked by the API             | Owner-facing invitations, role changes and removal                    |
-| Customers           | Guest name, phone and delivery information attached to orders                    | Customer directory, identity reconciliation and marketing preferences |
-| Retention analytics | Sales, product performance, agent attribution, refunds and commissions           | Returning-customer metrics and follow-up workflows                    |
+## Team access
 
-The generic roadmap describes product stages. The delivery readiness checklist and implementation code record the current pilot state.
+| Action                                                     | Owner | Manager        | Staff |
+| ---------------------------------------------------------- | ----- | -------------- | ----- |
+| View commerce records and handle orders                    | Yes   | Yes            | Yes   |
+| Change products, stock, business profile and delivery fee  | Yes   | Yes            | No    |
+| Verify or reject payment evidence                          | Yes   | Yes            | No    |
+| Configure payment recipients, commission terms and payouts | Yes   | No             | No    |
+| Record refunds                                             | Yes   | Separate grant | No    |
+| Export sales files                                         | Yes   | Separate grant | No    |
+| Team administration, customer preferences and follow-ups   | Yes   | No             | No    |
 
-## Sales downloads
+The pilot applies these defaults to existing and new memberships. Each teammate uses an individual login. Owners invite a verified email identity, choose Manager or Staff and set optional manager grants. A new invitation for the same email replaces the pending one. The owner can share the generated link directly. When application notification email is enabled, the API also attempts delivery through its configured sender. Invitations expire after seven days. Accepting requires the invited verified email and a non-agent account. Membership updates and removal take effect on subsequent API requests. The Team page protects owner accounts from demotion and removal. Access events record the actor and target.
 
-The owner can select **Download summary CSV** or **Download orders CSV** beside the sales period and date controls. An owner should be able to choose a day, calendar week or calendar month and download the same report shown on screen. CSV opens in common spreadsheet applications.
+## Customers and follow-ups
 
-The summary includes business name, currency, period start and exclusive end, time zone, generation time, order counts, verified gross revenue, recorded refunds, net verified revenue, average order value and product totals. Label inventory as a current snapshot because historical inventory snapshots are not implemented.
+The owner’s **Customers** page includes historical orders and new checkouts. Within each shop, matching uses a normalized phone and name. Unrecognized numbers stay separate by order. A shared number with different names blocks marketing follow-ups. **Correct order contact** updates the selected order’s directory grouping while preserving checkout evidence.
 
-Reuse the existing report query and authorization. Export all report results, including matching orders when a detailed export is requested, rather than only the current table page. Keep summary export and order detail export as clearly named options. Exclude phone numbers and delivery addresses from the default financial export.
+First purchase and returning segments count completed, verified purchases with a positive balance after refunds. Customer details show purchase count, net spend, product history, last purchase and WhatsApp preference. To record consent or an opt-out, the owner enters how the customer confirmed it. Order messages and guest checkout do not enroll a customer in marketing.
 
-The current sales basis is the order creation date. A refund recorded later adjusts that original order's period. A regenerated historic report can therefore change. Show this basis in the export and interface. A future cash movement report would instead use actual verification and refund event dates and requires its own definition.
+The follow-up interval defaults to 30 days and can be set to 1–365 days per shop. An opted-in customer becomes due when their last qualifying purchase and last contact or dismissal are at least that old. The owner reviews the WhatsApp draft and can record sending it or dismiss the suggestion. Opening the draft alone records no contact. The same number shares a cooldown within each shop.
 
-For detailed rows, include order reference, order date, payment and fulfilment state, total, refunds and net. Treat customer-entered text as text when exported so spreadsheet formulas cannot execute. Use consistent decimal formatting, valid CSV escaping, UTF-8 and a predictable filename. For large exports, process bounded batches with a stable snapshot or cutoff and a stable sort. Define a measured threshold before introducing background generation.
+## Monthly outcomes
 
-Export access is currently owner-only. A separate manager grant is planned.
+Choose a purchase month to see the number of distinct buyers with a qualifying purchase and the number with an earlier qualifying purchase. Two purchases within the selected month also qualify as a return. A second purchase counts exactly once per matched customer. Fully refunded purchases are excluded. Changes to refunds or identity corrections can update historical figures.
 
-Acceptance checks include empty periods, historic periods, Monday-to-Sunday weeks, month/year boundaries, later refunds, exact decimal totals, matching data beyond page one, cross-business denial, permission revocation and CSV escaping.
-
-## Sharing a business dashboard
-
-The implemented permissions are broader than a proposed restricted shop-manager role.
-
-| Action                                                            | Owner today | Manager today | Staff today |
-| ----------------------------------------------------------------- | ----------- | ------------- | ----------- |
-| View orders, products, payment history and evidence               | Yes         | Yes           | Yes         |
-| Accept/reject orders and update fulfilment                        | Yes         | Yes           | Yes         |
-| Change products and stock                                         | Yes         | Yes           | No          |
-| Edit business profile, delivery fee and payment instructions      | Yes         | Yes           | No          |
-| Verify/reject payments and record refunds                         | Yes         | Yes           | No          |
-| Configure promotion terms, view agent balances and record payouts | Yes         | Yes           | No          |
-| View sales summary                                                | Yes         | Yes           | Yes         |
-| Invite or remove members through the application                  | Unavailable | Unavailable   | Unavailable |
-
-Each team member should use their own login. Business roles belong in KamerBiz business memberships. Platform administrator access is separate.
-
-Add an owner-facing **Team** page with these workflows.
-
-1. Invite a verified email address as Manager or Staff. Show the permitted actions before creating the invitation.
-2. Create an expiring, single-use invitation token, store its hash and allow the owner to revoke it. Show a pending invitation immediately. Email delivery should use the configured sender. A copyable link is a useful pilot fallback.
-3. Accept only while authenticated as the invited email address with verified email ownership. For an existing account, sign in. A new team member should join the business without being forced to create another business or become an agent.
-4. Let the owner change a role or remove a member. Recheck membership on subsequent API requests, including existing sessions, downloads and notification destinations.
-5. Record who invited, accepted, changed or removed access. Keep business records when membership is removed. Prevent concurrent changes from removing the final owner or allowing self-escalation.
-
-For the first team-management release, add simple permission choices for financial actions. Recommend owner-only control of payment recipient numbers, agent commission terms, payout recording, report exports and team administration. Give managers daily order/product duties and payment verification, with optional permission to record refunds. Staff should handle orders and fulfilment. Apply changes to existing memberships explicitly and disclose the revised defaults to owners.
-
-All permissions must be enforced in the API and reflected in the interface. Separate browser sessions and direct API requests must be tested for every role, including a revoked member. This follows the OWASP authorization guidance to validate access on each request. [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
-
-## A simple customer workspace
-
-Start with a **Customers** page scoped to the business. Derive order history from the existing guest checkout so the directory can also cover earlier orders.
-
-Normalize phone formats consistently and use names as supporting information. A guest phone number is a matching hint, not verified ownership. Support corrections and keep shared or ambiguous numbers from silently combining unrelated people. Never merge customers across businesses.
-
-Show name, contact details, last completed order, completed order count, net completed-order spend and previous products. Preserve refund and cancellation effects. Track explicit marketing preferences separately from operational order messages, with channel, source, timestamp and opt-out state. An existing order should not automatically enroll the customer in marketing.
-
-Use clear lists such as **First purchase**, **Returning customers** and **Due for a follow-up**. A follow-up suggestion should explain why it appears and let the owner dismiss it. Use a configurable interval suited to the product and business. Do not label a customer lost based on a universal interval.
-
-## Actions an owner can complete without marketing expertise
-
-Offer one suggested action at a time.
-
-| Example                                                 | Simple action                                         | Evidence of outcome                                      |
-| ------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------- |
-| First completed purchase                                | Review a short thank-you draft                        | Follow-up recorded and subsequent completed order        |
-| Replenishable product bought earlier                    | Review a replenishment reminder with the product link | Customer returns through the link and completes an order |
-| Repeated product request while unavailable              | Record interest and offer a back-in-stock follow-up   | Restock, approved follow-up and resulting purchase       |
-| A repeat buyer has been absent beyond a chosen interval | Review a personal check-in                            | Follow-up recorded and later order                       |
-
-Start with owner-approved message drafts and individual contact actions. A click that opens WhatsApp proves that a draft was opened. It does not prove delivery or that the customer read it. Automated sending requires a separately implemented provider integration and delivery status handling. Respect marketing preferences, opt-outs, deduplication and contact frequency limits.
-
-Show useful outcomes in plain language, such as returning buyers, second purchases and completed-order revenue associated with a follow-up. State the date range and denominator for every rate. A subsequent purchase after a message is an observed association. Causal improvement requires a comparison, such as an eligible holdout group.
-
-For an initial monthly returning-buyer measure, count buyers with a qualifying completed purchase in the month who also have a qualifying earlier purchase, divided by all buyers with a qualifying purchase in the month. Define the treatment of fully refunded orders before release. Show small sample sizes and identity matching limits.
-
-Shopify's reporting reference also distinguishes returning customer rate from cohort retention. KamerBiz should expose the plain-language measure and its definition. [Shopify analytics fields](https://help.shopify.com/en/manual/reports-and-analytics/shopify-reports/report-types/analytics-fields)
+Revenue following a contact sums qualifying orders completed in the selected month that were placed within 30 days after an owner-recorded contact. A matching order counts once. This figure measures association. Marketing delivery, read receipts and causal uplift are unverified.
 
 ## Retaining businesses that use KamerBiz
 
 Support shop owners with a first-sale checklist, a useful weekly summary and a small list of tasks such as payments awaiting review or products needing restock. Measure activation through a configured store, published products and the first completed order. Measure sustained value through active selling weeks and repeated use of order handling and reporting. Confirm with pilot interviews whether reminders save time.
 
-## Recommended delivery sequence
+## Later pilot decisions
 
-1. Sales CSV export with documented period and refund behavior.
-2. Team invitations, owner controls and an explicit permission matrix.
-3. Customer directory, historical identity matching and marketing preferences.
-4. Plain-language returning-buyer measures and owner-approved follow-up drafts.
-5. Optional offers or simple loyalty benefits after pilot feedback shows demand and the tracking supports them.
-
-Each feature should update user instructions, API documentation and acceptance cases in the same change. Existing automated test results cover the current implementation. They do not establish acceptance of these proposed features.
+Use owner feedback before building automatic messaging, loyalty rewards, offers or product-specific replenishment and back-in-stock campaigns. The current release supports individual owner-reviewed check-ins. Use the [manual scenarios](manual-pilot-testing.md) to evaluate it with a shop.

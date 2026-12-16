@@ -34,7 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional
 public class AgentNetworkService {
-  static final Set<BusinessRole> MANAGERS = Set.of(BusinessRole.OWNER, BusinessRole.MANAGER);
+  static final Set<BusinessRole> COMMISSION_OWNERS = Set.of(BusinessRole.OWNER);
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final String ELIGIBLE =
       """
@@ -162,7 +162,7 @@ public class AgentNetworkService {
   }
 
   public Terms promotion(Jwt jwt, UUID business, UUID product) {
-    memberships.requireMembership(jwt, business, MANAGERS);
+    memberships.requireMembership(jwt, business, COMMISSION_OWNERS);
     return db.sql(
             """
             SELECT coalesce(pr.enabled,false) AS enabled,coalesce(pr.kind,'FIXED') AS kind,
@@ -177,7 +177,7 @@ public class AgentNetworkService {
   }
 
   public Terms configure(Jwt jwt, UUID business, UUID product, Terms terms) {
-    UUID actor = memberships.requireMembership(jwt, business, MANAGERS).getUser().getId();
+    UUID actor = memberships.requireMembership(jwt, business, COMMISSION_OWNERS).getUser().getId();
     BigDecimal price =
         db.sql("SELECT price FROM product WHERE id=? AND business_id=? FOR UPDATE")
             .params(product, business)

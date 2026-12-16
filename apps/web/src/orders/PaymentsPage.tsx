@@ -93,7 +93,7 @@ const words = {
     attempt: "Attempt",
     note: "Confirm the transfer in your own Mobile Money account first. A receipt on its own is not proof of payment.",
     ownerOnly:
-      "Only business owners and managers can change payment instructions or review payments.",
+      "Only the shop owner can change payment instructions. Owners and managers can review payments.",
   },
   fr: {
     title: "Paiements",
@@ -129,7 +129,7 @@ const words = {
     attempt: "Tentative",
     note: "Vérifiez d'abord le transfert dans votre propre compte Mobile Money. Un reçu seul ne prouve pas le paiement.",
     ownerOnly:
-      "Seuls les propriétaires et gestionnaires peuvent modifier les instructions ou vérifier les paiements.",
+      "Seul le propriétaire peut modifier les instructions de paiement. Le propriétaire et les responsables peuvent vérifier les paiements.",
   },
 } as const;
 const money = (value: number) =>
@@ -305,6 +305,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
     }
   }
 
+  const canConfigure = role === "OWNER";
   const canReview = role !== "STAFF";
   return (
     <section className="space-y-5">
@@ -368,7 +369,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
                 Mobile Money
               </Badge>
             </div>
-            {!canReview && (
+            {!canConfigure && (
               <p className="rounded-xl border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
                 {t.ownerOnly}
               </p>
@@ -397,7 +398,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
                         role="switch"
                         aria-checked={method.enabled}
                         aria-label={`${t.enabled}: ${name}`}
-                        disabled={!canReview || !methodsReady}
+                        disabled={!canConfigure || !methodsReady}
                         onClick={() => updateMethod(method.type, "enabled", !method.enabled)}
                         className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
                           method.enabled
@@ -420,7 +421,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
                         <Input
                           id={`${fieldId}-recipient`}
                           className="h-11 rounded-lg"
-                          disabled={!canReview || !methodsReady}
+                          disabled={!canConfigure || !methodsReady}
                           maxLength={160}
                           placeholder={t.recipientPlaceholder}
                           value={method.recipientName}
@@ -434,7 +435,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
                         <Input
                           id={`${fieldId}-number`}
                           className="h-11 rounded-lg font-mono tracking-wide"
-                          disabled={!canReview || !methodsReady}
+                          disabled={!canConfigure || !methodsReady}
                           maxLength={32}
                           inputMode="tel"
                           autoComplete="tel"
@@ -445,7 +446,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
                           }
                         />
                       </label>
-                      {canReview && (
+                      {canConfigure && (
                         <Button
                           className="w-full rounded-lg"
                           disabled={

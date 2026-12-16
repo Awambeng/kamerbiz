@@ -1,3 +1,5 @@
+import Customers from "./dashboard/Customers";
+import Team, { JoinTeam } from "./dashboard/Team";
 import { lazy, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Bell,
@@ -65,6 +67,8 @@ type Business = {
   region: string | null;
   country: string;
   deliveryFee: number;
+  canExport: boolean;
+  canRefund: boolean;
   role: "OWNER" | "MANAGER" | "STAFF";
 };
 
@@ -84,6 +88,8 @@ type Profile = {
 };
 
 type Section =
+  | "customers"
+  | "team"
   | "overview"
   | "profile"
   | "products"
@@ -288,12 +294,14 @@ async function responseData<T>(response: Response, messages: ErrorMessages): Pro
 export default function App() {
   return (
     <KeycloakProvider>
-      <BusinessWorkspace />
+      {window.location.pathname === "/join-team" ? <JoinTeam /> : <BusinessWorkspace />}
     </KeycloakProvider>
   );
 }
 
 const vendorSections: Section[] = [
+  "customers",
+  "team",
   "overview",
   "products",
   "orders",
@@ -522,10 +530,22 @@ function BusinessWorkspace() {
 
   const businessNav: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
     { id: "overview", label: t.overview, icon: LayoutDashboard },
+    ...(selected?.role === "OWNER"
+      ? [
+          {
+            id: "customers" as const,
+            label: language === "fr" ? "Clients" : "Customers",
+            icon: Users,
+          },
+        ]
+      : []),
     { id: "products", label: t.products, icon: Package },
     { id: "orders", label: t.orders, icon: Truck },
     { id: "payments", label: t.payments, icon: Wallet },
-    ...(selected && selected.role !== "STAFF"
+    ...(selected?.role === "OWNER"
+      ? [{ id: "team" as const, label: language === "fr" ? "Équipe" : "Team", icon: Users }]
+      : []),
+    ...(selected?.role === "OWNER"
       ? [{ id: "commissions" as const, label: t.commissions, icon: Wallet }]
       : []),
     { id: "profile", label: t.profile, icon: Settings2 },
@@ -1076,7 +1096,7 @@ function BusinessWorkspace() {
                     onNavigate={navigate}
                   />
                   <SalesSummary
-                    canExport={selected.role === "OWNER"}
+                    canExport={selected.canExport}
                     businessId={selected.id}
                     language={language}
                   />
@@ -1099,10 +1119,21 @@ function BusinessWorkspace() {
                   businessId={selected.id}
                   language={language}
                   focus={location.focus}
-                  canRefund={selected.role !== "STAFF"}
+                  canRefund={selected.canRefund}
                 />
               )}
-              {activeSection === "commissions" && selected.role !== "STAFF" && (
+              {activeSection === "customers" && selected.role === "OWNER" && (
+                <Customers
+                  key={selected.id}
+                  businessId={selected.id}
+                  shop={selected.name}
+                  language={language}
+                />
+              )}
+              {activeSection === "team" && selected.role === "OWNER" && (
+                <Team key={selected.id} businessId={selected.id} language={language} />
+              )}
+              {activeSection === "commissions" && selected.role === "OWNER" && (
                 <VendorCommissions
                   key={selected.id + ":" + (location.product ?? "") + ":" + (location.focus ?? "")}
                   businessId={selected.id}
@@ -1118,7 +1149,11 @@ function BusinessWorkspace() {
                   businessId={selected.id}
                   role={selected.role}
                   language={language}
-                  onCommission={(product) => navigate("commissions", selected.id, product)}
+                  onCommission={
+                    selected.role === "OWNER"
+                      ? (product) => navigate("commissions", selected.id, product)
+                      : undefined
+                  }
                 />
               )}
               {activeSection === "profile" && (

@@ -90,7 +90,7 @@ public class PaymentService {
       String recipientName,
       String paymentNumber,
       boolean enabled) {
-    authorization.requireMembership(jwt, businessId, EDITORS);
+    authorization.requireMembership(jwt, businessId, Set.of(BusinessRole.OWNER));
     String normalized = type == null ? "" : type.trim().toUpperCase(java.util.Locale.ROOT);
     if (!Set.of("MTN_MOMO", "ORANGE_MONEY").contains(normalized)
         || recipientName == null

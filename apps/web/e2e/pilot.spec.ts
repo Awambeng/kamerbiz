@@ -377,6 +377,12 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     );
     await agent.setViewportSize({ width: 1280, height: 900 });
     await vendor.getByRole("button", { name: "Overview", exact: true }).click();
+    await vendor.getByRole("button", { name: "Customers", exact: true }).click();
+    await vendor.getByRole("button", { name: /Guest Pilot.*purchase/ }).click();
+    await expect(vendor.getByRole("dialog").getByText("No active consent")).toBeVisible();
+    await expect(vendor.getByRole("dialog").getByText("1 × " + name)).toBeVisible();
+    await vendor.keyboard.press("Escape");
+    await vendor.getByRole("button", { name: "Overview", exact: true }).click();
     await vendor.getByLabel("Sales period").selectOption("DAY");
     await vendor.reload();
     await expect(vendor.getByLabel("Sales period")).toHaveValue("DAY");
@@ -594,4 +600,47 @@ test("guest reservation retries, simultaneous stock reservations and cancellatio
   ).toBe(true);
   const restored = await (await request.get(base)).json();
   expect(restored.products.find((p: { id: string }) => p.id === product.id).stockQuantity).toBe(4);
+});
+
+test("owner invites a manager, grants reporting and removes access", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  const id = runId(),
+    context = await browser.newContext({ baseURL });
+  try {
+    const manager = await context.newPage();
+    await register(owner, "/", "TeamOwner", id);
+    await setupStore(owner, "Shop team " + id, "Team product " + id);
+    await owner.getByRole("button", { name: "Team", exact: true }).click();
+    await owner.getByLabel("Email address").fill(process.env.E2E_ADMIN_EMAIL!);
+    await owner.getByRole("combobox", { name: "Role", exact: true }).selectOption("MANAGER");
+    await owner.getByRole("button", { name: "Create invitation" }).click();
+    await manager.goto(await owner.getByLabel("Share this invitation link (7 days)").inputValue());
+    await manager.getByRole("button", { name: "Sign in", exact: true }).click();
+    await manager.locator("input[name=username]").fill(process.env.E2E_ADMIN_EMAIL!);
+    await manager.locator("input[name=password]").fill(process.env.E2E_ADMIN_PASSWORD!);
+    await manager.getByRole("button", { name: /sign in/i }).click();
+    await manager.getByRole("button", { name: "Accept invitation" }).click();
+    await expect(manager.getByRole("heading", { name: "Sales report" })).toBeVisible();
+    await expect(manager.getByRole("button", { name: "Download orders CSV" })).toHaveCount(0);
+    await expect(
+      manager.getByRole("button", { name: "Agent commissions", exact: true }),
+    ).toHaveCount(0);
+    await owner.reload();
+    await owner.getByRole("button", { name: "Edit access" }).click();
+    await owner.getByLabel("Export sales").check();
+    await owner.getByRole("button", { name: "Save access" }).click();
+    await expect(owner.getByRole("button", { name: "Edit access" })).toBeVisible();
+    await manager.reload();
+    await expect(manager.getByRole("button", { name: "Download orders CSV" })).toBeVisible();
+    owner.once("dialog", (d) => d.accept());
+    await owner.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(owner.getByRole("button", { name: "Remove", exact: true })).toHaveCount(0);
+    await manager.reload();
+    await expect(manager.getByRole("heading", { name: "Sales report" })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
 });

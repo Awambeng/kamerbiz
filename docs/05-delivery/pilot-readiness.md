@@ -1,6 +1,6 @@
 # Controlled pilot implementation checklist
 
-**14 December 2026 checkpoint: incomplete; pilot approval withheld.** Continue from `feat/26-pilot-readiness`. The [regression report](regression-2026-12-14.md) records current results, requirement status and the exact remaining work. Earlier implementation and workload measurements are historical evidence, not a passing regression for the current dependency versions.
+**Production pilot approval remains pending.** The [14 December regression report](regression-2026-12-14.md) records the earlier baseline. The pilot branch now also includes sales downloads, shop teams and a customer workspace. The [manual testing guide](manual-pilot-testing.md) covers the owner and teammate workflows. The remaining production-environment checks are listed below.
 
 Work item [#26](https://github.com/Awambeng/kamerbiz/issues/26). Baseline checkout commit `0726569` adds reservations beyond master. Existing review decisions in issues #10, #15, #17, #19 and #22 govern identity, products, orders, payments and vendor reporting.
 
@@ -58,4 +58,10 @@ The React tests passed 29/29 and the production bundle built. GitHub history sho
 - [x] Update draft PR #27 with the final checkpoint and explicit remaining gates.
 - [ ] Obtain required review; do not merge or deploy without authorization.
 
-The local Docker socket remains inaccessible to this execution session. Successful real-service regression runs in GitHub Actions; local dependency errors are documented as historical diagnostics in the report.
+The isolated local Docker stack now supports PostgreSQL, Keycloak and object storage regression runs. Earlier Docker access errors are historical diagnostics.
+
+## 16 December 2026 local regression
+
+All 112 backend tests, 44 frontend tests and five Playwright journeys passed. The team journey used separate owner and manager browser sessions to verify invitation acceptance, grant changes and removal. The commerce journey exercised customer history and both CSV downloads. Database integration tests covered contact correction, consent, shared numbers, refunds, follow-up eligibility and monthly metrics.
+
+The synthetic workload completed 32 orders with four workers in 2.312 seconds. The isolated restore matched the source database on the checked commerce, team, preference, follow-up, customer and migration aggregates. This run exercised local infrastructure. Real invitation email delivery, recipient-side WhatsApp delivery, production deployment and production-volume CRM performance remain unverified.

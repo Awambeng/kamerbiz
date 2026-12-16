@@ -13,6 +13,12 @@ UNION ALL SELECT 'items',count(*),coalesce(sum(line_total),0),coalesce(sum(quant
 UNION ALL SELECT 'commissions',count(*),coalesce(sum(original_amount),0),coalesce(sum(amount),0) FROM agent_commission
 UNION ALL SELECT 'payouts',count(*),coalesce(sum(amount),0),0 FROM agent_payout
 UNION ALL SELECT 'allocations',count(*),coalesce(sum(amount),0),0 FROM payout_item
+UNION ALL SELECT 'members',count(*),count(*) FILTER (WHERE refund_grant),count(*) FILTER (WHERE export_grant) FROM business_membership
+UNION ALL SELECT 'invites',count(*),count(closed_at),0 FROM team_invitation
+UNION ALL SELECT 'team_events',count(*),0,0 FROM team_access_event
+UNION ALL SELECT 'contact_preferences',count(*),count(*) FILTER (WHERE allowed),0 FROM customer_contact_preference
+UNION ALL SELECT 'follow_ups',count(*),count(*) FILTER (WHERE action='CONTACTED'),0 FROM customer_follow_up
+UNION ALL SELECT 'customer_totals',count(*),coalesce(sum(purchases),0),coalesce(sum(spend),0) FROM crm_customer
 UNION ALL SELECT 'migrations',count(*),count(*) FILTER (WHERE success),0 FROM flyway_schema_history
 ORDER BY 1"
 original_summary=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d kamerbiz -Atc "$summary")
