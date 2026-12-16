@@ -297,6 +297,7 @@ export default function StorefrontPage() {
   const [resumeUrl, setResumeUrl] = useState("");
   const reservationRequest = useRef<{ payload: string; token: string } | null>(null);
   const [shareOrder, setShareOrder] = useState<ShareableOrder | null>(null);
+  const [failedImages, setFailedImages] = useState(new Set<string>());
   const storeEndpoint = `/api/v1/public/stores/${encodeURIComponent(slug)}`;
   const resumeKey = `kamerbiz-checkout:${slug}`;
 
@@ -911,9 +912,14 @@ export default function StorefrontPage() {
                     {orderLines.map((product) => (
                       <li key={product.id} className="flex items-start gap-3">
                         <div className="size-14 shrink-0 overflow-hidden rounded-xl bg-secondary">
-                          {product.imageUrl ? (
+                          {product.imageUrl && !failedImages.has(product.imageUrl) ? (
                             <img
                               src={product.imageUrl}
+                              onError={() =>
+                                setFailedImages((current) =>
+                                  new Set(current).add(product.imageUrl!),
+                                )
+                              }
                               alt=""
                               loading="lazy"
                               decoding="async"
@@ -1084,9 +1090,12 @@ export default function StorefrontPage() {
           <div className="mt-5 grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
             <div className="lg:sticky lg:top-24 lg:self-start">
               <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 bg-secondary/60">
-                {activeProduct.imageUrl ? (
+                {activeProduct.imageUrl && !failedImages.has(activeProduct.imageUrl) ? (
                   <img
                     src={activeProduct.imageUrl}
+                    onError={() =>
+                      setFailedImages((current) => new Set(current).add(activeProduct.imageUrl!))
+                    }
                     alt={activeProduct.name}
                     decoding="async"
                     className="size-full object-contain"
@@ -1254,9 +1263,12 @@ export default function StorefrontPage() {
                       aria-label={product.name}
                       className="block aspect-[4/3] overflow-hidden bg-secondary"
                     >
-                      {product.imageUrl ? (
+                      {product.imageUrl && !failedImages.has(product.imageUrl) ? (
                         <img
                           src={product.imageUrl}
+                          onError={() =>
+                            setFailedImages((current) => new Set(current).add(product.imageUrl!))
+                          }
                           alt={product.name}
                           loading="lazy"
                           decoding="async"
@@ -1288,47 +1300,26 @@ export default function StorefrontPage() {
     );
   }
 
-  const bannerProducts = products.filter((product) => product.imageUrl).slice(0, 3);
-
   return (
     <main className={`surface-paper flex min-h-screen flex-col ${cartCount ? "pb-20" : ""}`}>
       {header}
 
       <section aria-labelledby="store-name" className="border-b border-border/70 bg-card">
-        <div
-          aria-hidden="true"
-          className={`relative grid grid-flow-col auto-cols-fr gap-px overflow-hidden bg-[linear-gradient(110deg,#1a3f30,#24523d_62%,#3b6a50)] ${
-            bannerProducts.length ? "h-36 sm:h-48 lg:h-56" : "h-20 sm:h-24"
-          }`}
-        >
-          {bannerProducts.map((product, index) => (
-            <img
-              key={product.id}
-              src={product.imageUrl ?? undefined}
-              alt=""
-              decoding="async"
-              fetchPriority={index === 0 ? "high" : "auto"}
-              className="size-full min-h-0 min-w-0 object-cover object-[center_35%]"
-            />
-          ))}
-          <div className="absolute inset-0 bg-gradient-to-t from-brand-forest-deep/55 via-transparent to-transparent" />
-        </div>
-
-        <div className="relative mx-auto w-full max-w-7xl px-4 pb-5 sm:px-6 sm:pb-6">
-          <div className="-mt-8 grid size-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-full border-4 border-card bg-secondary sm:absolute sm:-top-9 sm:left-6 sm:mt-0 sm:size-24">
+        <div className="mx-auto flex w-full max-w-7xl items-start gap-4 px-4 py-5 sm:items-center sm:px-6 sm:py-7">
+          <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border bg-secondary sm:size-16">
             {store.logoUrl ? (
               <img src={store.logoUrl} alt="" className="size-full object-cover" />
             ) : (
-              <span className="font-display text-3xl font-semibold text-brand-forest">
+              <span className="font-display text-3xl text-brand-forest">
                 {store.name.slice(0, 1)}
               </span>
             )}
           </div>
-          <div className="grid gap-4 pt-2.5 sm:pl-28 sm:pt-4 lg:grid-cols-[minmax(10rem,0.85fr)_minmax(12rem,1fr)_auto] lg:items-center lg:gap-6">
+          <div className="grid min-w-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div className="min-w-0">
               <h1
                 id="store-name"
-                className="display-title text-[2.5rem] leading-none break-words text-brand-forest sm:text-5xl"
+                className="text-2xl font-semibold leading-tight tracking-tight break-words text-brand-forest sm:text-3xl"
               >
                 {store.name}
               </h1>
@@ -1338,20 +1329,14 @@ export default function StorefrontPage() {
                   {location}
                 </p>
               )}
+              {store.description && (
+                <p className="max-w-lg text-sm leading-relaxed break-words text-muted-foreground">
+                  {store.description}
+                </p>
+              )}
             </div>
-            <p className="max-w-lg text-sm leading-relaxed break-words text-muted-foreground">
-              {store.description || t.secure}
-            </p>
-            {(products.length > 0 || whatsappHref || store.phone) && (
+            {(whatsappHref || store.phone) && (
               <div className="flex flex-wrap items-center gap-2">
-                {products.length > 0 && (
-                  <Button asChild variant="accent" className="rounded-full px-4">
-                    <a href="#products">
-                      {t.browse}
-                      <ArrowRight aria-hidden="true" />
-                    </a>
-                  </Button>
-                )}
                 {whatsappHref && (
                   <Button asChild variant="outline" className="rounded-full px-4">
                     <a href={whatsappHref} target="_blank" rel="noreferrer">
@@ -1414,22 +1399,6 @@ export default function StorefrontPage() {
                     />
                   ))}
                 </nav>
-              </Card>
-
-              <Card className="overflow-hidden border-border/70 bg-secondary/60 shadow-none">
-                <CardContent className="p-4">
-                  <h2 className="text-sm font-semibold">{t.howTitle}</h2>
-                  <ol className="mt-3 space-y-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                    {[t.howOne, t.howTwo, t.howThree].map((step, index) => (
-                      <li key={step} className="flex gap-2.5">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-card text-[10px] font-bold text-primary ring-1 ring-border/70">
-                          {index + 1}
-                        </span>
-                        {step}
-                      </li>
-                    ))}
-                  </ol>
-                </CardContent>
               </Card>
             </div>
           </aside>
@@ -1516,9 +1485,12 @@ export default function StorefrontPage() {
                         aria-label={product.name}
                         className="relative block aspect-[5/4] overflow-hidden bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                       >
-                        {product.imageUrl ? (
+                        {product.imageUrl && !failedImages.has(product.imageUrl) ? (
                           <img
                             src={product.imageUrl}
+                            onError={() =>
+                              setFailedImages((current) => new Set(current).add(product.imageUrl!))
+                            }
                             alt={product.name}
                             loading="lazy"
                             decoding="async"
@@ -1544,7 +1516,7 @@ export default function StorefrontPage() {
                         <a
                           href={`/store/${store.slug}/p/${product.id}`}
                           onClick={(event) => openProduct(product.id, event)}
-                          className="line-clamp-2 block text-sm font-semibold leading-snug break-words hover:underline"
+                          className="line-clamp-2 block min-h-10 text-sm font-semibold leading-5 break-words hover:underline"
                         >
                           {product.name}
                         </a>
@@ -1561,7 +1533,7 @@ export default function StorefrontPage() {
                         </Button>
                         <Button
                           variant="outline"
-                          className="mt-auto h-auto min-h-11 w-full gap-1.5 rounded-lg px-2 py-2 text-xs whitespace-normal"
+                          className="h-auto min-h-11 w-full gap-1.5 rounded-lg px-2 py-2 text-xs whitespace-normal"
                           disabled={inCart >= Math.min(product.stockQuantity, 100)}
                           onClick={() => addToCart(product)}
                           aria-label={`${t.addLong}: ${product.name}`}

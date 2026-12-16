@@ -160,9 +160,6 @@ export default function OrderTrackingPage() {
 
   const fr = language === "fr";
   const t = words[language];
-  const footer = fr
-    ? "KamerBiz · Des entreprises plus fortes. Un Cameroun plus fort."
-    : "KamerBiz · Stronger businesses. A stronger Cameroon.";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -484,10 +481,6 @@ export default function OrderTrackingPage() {
           <p className="mt-10 text-center text-sm text-muted-foreground">{t.loading}</p>
         )}
       </div>
-
-      <footer className="border-t border-border/70 py-6">
-        <p className="text-center text-[11px] text-muted-foreground">{footer}</p>
-      </footer>
     </main>
   );
 }

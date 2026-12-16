@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useApi } from "@/auth/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/utils";
@@ -145,7 +146,15 @@ function Offers({ language }: { language: Language }) {
   }
   return (
     <section className="space-y-4">
-      <form className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_auto]" onSubmit={search}>
+      <form
+        className="grid items-end gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[2fr_1fr_auto]"
+        onSubmit={search}
+        onReset={() => {
+          setQuery({ q: "", category: "" });
+          setPage(0);
+          setLink(null);
+        }}
+      >
         <Label>
           {t.search}
           <Input name="q" type="search" maxLength={120} />
@@ -154,7 +163,14 @@ function Offers({ language }: { language: Language }) {
           {t.category}
           <Input name="category" maxLength={100} />
         </Label>
-        <Button>{t.filter}</Button>
+        <div className="flex gap-2">
+          <Button>{t.filter}</Button>
+          {(query.q || query.category) && (
+            <Button type="reset" variant="ghost">
+              {language === "fr" ? "Effacer" : "Clear filters"}
+            </Button>
+          )}
+        </div>
       </form>
       <Feedback
         language={language}
@@ -162,7 +178,17 @@ function Offers({ language }: { language: Language }) {
         status={offers?.status ?? mutation.status}
         retry={mutation.refresh}
       />
-      {offers?.value?.length === 0 && <p className="text-muted-foreground">{t.none}</p>}
+      {offers?.value?.length === 0 && (
+        <EmptyState
+          title={
+            query.q || query.category
+              ? t.none
+              : language === "fr"
+                ? "Aucun produit à promouvoir pour le moment."
+                : "No products are available to promote yet."
+          }
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {offers?.value?.map((o) => (
           <Card className="flex flex-col gap-3 p-4" key={o.productId}>

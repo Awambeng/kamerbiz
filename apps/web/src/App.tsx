@@ -4,6 +4,7 @@ import Team, { JoinTeam } from "./dashboard/Team";
 import { lazy, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Bell,
+  MessageCircle,
   ShieldCheck,
   Users,
   ArrowUpRight,
@@ -529,8 +530,11 @@ function BusinessWorkspace() {
 
   const businessNav: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
     { id: "overview", label: t.overview, icon: LayoutDashboard },
+    { id: "products", label: t.products, icon: Package },
+    { id: "orders", label: t.orders, icon: Truck },
+    { id: "payments", label: t.payments, icon: Wallet },
     ...(selected?.role === "OWNER"
-      ? [{ id: "whatsapp" as const, label: "WhatsApp", icon: Bell }]
+      ? [{ id: "whatsapp" as const, label: "WhatsApp", icon: MessageCircle }]
       : []),
     ...(selected?.role === "OWNER"
       ? [
@@ -541,9 +545,6 @@ function BusinessWorkspace() {
           },
         ]
       : []),
-    { id: "products", label: t.products, icon: Package },
-    { id: "orders", label: t.orders, icon: Truck },
-    { id: "payments", label: t.payments, icon: Wallet },
     ...(selected?.role === "OWNER"
       ? [{ id: "team" as const, label: language === "fr" ? "Équipe" : "Team", icon: Users }]
       : []),
@@ -763,33 +764,40 @@ function BusinessWorkspace() {
             )}
           </span>
         </div>
-        <button
-          type="button"
-          disabled={busy}
-          className="block rounded px-2 text-left text-xs underline"
-          onClick={async () => {
-            if (!window.confirm(t.confirmDeletion)) return;
-            setBusy(true);
-            try {
-              const response = await apiFetch("/api/v1/account/deletion-request", {
-                method: "POST",
-              });
-              if (!response.ok) throw new Error();
-              auth.signOut();
-            } catch {
-              setError(t.error);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {t.deletion}
-        </button>
-        {auth.accountUrl && (
-          <a className="block rounded px-2 text-xs underline" href={auth.accountUrl}>
-            {t.account}
-          </a>
-        )}
+        <details className="rounded-lg text-xs">
+          <summary className="cursor-pointer rounded px-2 py-2 text-primary-foreground/75 hover:bg-white/8">
+            {language === "fr" ? "Paramètres du compte" : "Account settings"}
+          </summary>
+          <div className="space-y-3 py-2">
+            <button
+              type="button"
+              disabled={busy}
+              className="block rounded px-2 text-left text-xs underline"
+              onClick={async () => {
+                if (!window.confirm(t.confirmDeletion)) return;
+                setBusy(true);
+                try {
+                  const response = await apiFetch("/api/v1/account/deletion-request", {
+                    method: "POST",
+                  });
+                  if (!response.ok) throw new Error();
+                  auth.signOut();
+                } catch {
+                  setError(t.error);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {t.deletion}
+            </button>
+            {auth.accountUrl && (
+              <a className="block rounded px-2 text-xs underline" href={auth.accountUrl}>
+                {t.account}
+              </a>
+            )}
+          </div>
+        </details>
         <Button
           variant="ghost"
           size="sm"
