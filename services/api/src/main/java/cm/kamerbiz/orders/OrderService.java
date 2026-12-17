@@ -91,7 +91,8 @@ public class OrderService {
                     product.getCategory(),
                     product.getPrice(),
                     product.getStockQuantity(),
-                    product.getImageUrl()))
+                    product.getImageUrl(),
+                    product.getImageUrls()))
             .toList();
     return new StoreResponse(
         business.getName(),
@@ -516,7 +517,8 @@ public class OrderService {
       String category,
       BigDecimal price,
       int stockQuantity,
-      String imageUrl) {}
+      String imageUrl,
+      List<String> imageUrls) {}
 
   public record StoreResponse(
       String name,

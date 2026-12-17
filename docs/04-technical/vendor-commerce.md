@@ -81,3 +81,9 @@ Owners and managers with the export grant can call `GET /api/v1/businesses/{busi
 ### Optional WhatsApp automation
 
 Owner routes under /api/v1/businesses/{businessId}/whatsapp provide GET settings, PUT verified connection credentials, PATCH automation switches and DELETE disconnect. GET /messages provides history in pages of 25. POST /messages/{id}/retry retries definitive request failures. Customer GET/POST /api/v1/public/orders/track/{token}/whatsapp checks availability and records consent for one summary. Meta uses GET/POST /api/v1/public/whatsapp/webhook for challenge verification and signed delivery/opt-out events. See the [setup and delivery semantics](../05-delivery/whatsapp-setup.md).
+
+### Product photo galleries
+
+Products retain their existing imageUrl cover and expose ordered imageUrls. Existing single-photo products appear as a one-photo gallery. Additional photos are stored in product_photo. Owner and manager photo changes use the existing validated upload and bulk-upload endpoints, followed by PUT /api/v1/businesses/{businessId}/product-images/{productId}/gallery with imageUrls and expectedImageUrls. The first URL is the cover. An empty array removes all photos. The limit is ten images per product, with no duplicates. Newly attached URLs must belong to the shop. Stale gallery edits return 409.
+
+Product mutations lock the product. Unchanged gallery entries survive normal product edits and the existing cover-assignment flow. Upload deletion and durable cleanup check both covers and gallery references before deleting an object. The public store response includes the ordered gallery. Product details provide thumbnail, arrow, keyboard and native horizontal swipe navigation.

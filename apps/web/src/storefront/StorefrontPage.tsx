@@ -1,3 +1,4 @@
+import ProductGallery from "./ProductGallery";
 import { decimalAmount, displayAmount, minorUnits } from "./checkoutAmounts.mjs";
 import { useLanguage } from "../lib/language";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
@@ -39,6 +40,7 @@ type Product = {
   price: number;
   stockQuantity: number;
   imageUrl: string | null;
+  imageUrls?: string[];
 };
 
 type PaymentMethod = { id: string; type: string };
@@ -1089,30 +1091,15 @@ export default function StorefrontPage() {
 
           <div className="mt-5 grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
             <div className="lg:sticky lg:top-24 lg:self-start">
-              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 bg-secondary/60">
-                {activeProduct.imageUrl && !failedImages.has(activeProduct.imageUrl) ? (
-                  <img
-                    src={activeProduct.imageUrl}
-                    onError={() =>
-                      setFailedImages((current) => new Set(current).add(activeProduct.imageUrl!))
-                    }
-                    alt={activeProduct.name}
-                    decoding="async"
-                    className="size-full object-contain"
-                  />
-                ) : (
-                  <div className="grid size-full place-items-baseline bg-[linear-gradient(160deg,#f3eee2,#ebe4d5)] p-10 dark:bg-secondary dark:bg-none">
-                    <span className="self-center font-display text-[22vw] leading-none text-primary/15 lg:text-[10rem]">
-                      {activeProduct.name.slice(0, 1)}
-                    </span>
-                  </div>
-                )}
-                <span
-                  className={`absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.1em] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] ${stock.tone}`}
-                >
-                  {stock.label}
-                </span>
-              </div>
+              <ProductGallery
+                key={activeProduct.id}
+                images={
+                  activeProduct.imageUrls ??
+                  (activeProduct.imageUrl ? [activeProduct.imageUrl] : [])
+                }
+                name={activeProduct.name}
+                language={lang}
+              />
             </div>
 
             <div className="flex flex-col">
@@ -1120,6 +1107,7 @@ export default function StorefrontPage() {
                 {activeProduct.category && (
                   <Badge variant="outline">{activeProduct.category}</Badge>
                 )}
+                <Badge variant="outline">{stock.label}</Badge>
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <Store className="size-3" aria-hidden="true" />
                   {store.name}
@@ -1305,57 +1293,60 @@ export default function StorefrontPage() {
       {header}
 
       <section aria-labelledby="store-name" className="border-b border-border/70 bg-card">
-        <div className="mx-auto flex w-full max-w-7xl items-start gap-4 px-4 py-5 sm:items-center sm:px-6 sm:py-7">
-          <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border bg-secondary sm:size-16">
-            {store.logoUrl ? (
-              <img src={store.logoUrl} alt="" className="size-full object-cover" />
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-4 py-6 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-x-6 sm:px-6 sm:py-8">
+          <div className="grid size-18 place-items-center overflow-hidden rounded-2xl border border-border/70 bg-white p-3 sm:size-24">
+            {store.logoUrl && !failedImages.has(store.logoUrl) ? (
+              <img
+                src={store.logoUrl}
+                alt={store.name}
+                onError={() => setFailedImages((current) => new Set(current).add(store.logoUrl!))}
+                className="size-full object-contain"
+              />
             ) : (
-              <span className="font-display text-3xl text-brand-forest">
+              <span className="font-display text-4xl font-semibold text-brand-forest">
                 {store.name.slice(0, 1)}
               </span>
             )}
           </div>
-          <div className="grid min-w-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-            <div className="min-w-0">
-              <h1
-                id="store-name"
-                className="text-2xl font-semibold leading-tight tracking-tight break-words text-brand-forest sm:text-3xl"
-              >
-                {store.name}
-              </h1>
-              {location && (
-                <p className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-muted-foreground">
-                  <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  {location}
-                </p>
-              )}
-              {store.description && (
-                <p className="max-w-lg text-sm leading-relaxed break-words text-muted-foreground">
-                  {store.description}
-                </p>
-              )}
-            </div>
-            {(whatsappHref || store.phone) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {whatsappHref && (
-                  <Button asChild variant="outline" className="rounded-full px-4">
-                    <a href={whatsappHref} target="_blank" rel="noreferrer">
-                      <MessageCircle aria-hidden="true" />
-                      {t.whatsapp}
-                    </a>
-                  </Button>
-                )}
-                {!whatsappHref && store.phone && (
-                  <Button asChild variant="outline" className="rounded-full px-4">
-                    <a href={`tel:${store.phone}`}>
-                      <Phone aria-hidden="true" />
-                      {t.call}
-                    </a>
-                  </Button>
-                )}
-              </div>
+          <div className="min-w-0">
+            <h1
+              id="store-name"
+              className="display-title text-3xl leading-tight break-words text-brand-forest sm:text-4xl"
+            >
+              {store.name}
+            </h1>
+            {location && (
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <MapPin className="size-4 shrink-0" aria-hidden="true" />
+                {location}
+              </p>
             )}
           </div>
+          {store.description && (
+            <p className="col-span-2 max-w-2xl text-sm leading-relaxed break-words text-muted-foreground sm:col-start-2">
+              {store.description}
+            </p>
+          )}
+          {(whatsappHref || store.phone) && (
+            <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1 sm:col-start-3 sm:row-start-1">
+              {whatsappHref && (
+                <Button asChild variant="outline" className="rounded-full">
+                  <a href={whatsappHref} target="_blank" rel="noreferrer">
+                    <MessageCircle aria-hidden="true" />
+                    {t.whatsapp}
+                  </a>
+                </Button>
+              )}
+              {store.phone && (
+                <Button asChild variant="outline" className="rounded-full">
+                  <a href={"tel:" + store.phone}>
+                    <Phone aria-hidden="true" />
+                    {t.call}
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -1500,6 +1491,11 @@ export default function StorefrontPage() {
                           <div className="grid size-full place-items-center font-display text-5xl text-brand-forest/35">
                             {product.name.slice(0, 1)}
                           </div>
+                        )}
+                        {(product.imageUrls?.length ?? 0) > 1 && (
+                          <span className="absolute bottom-2 left-2 rounded-full bg-card/95 px-2 py-1 text-xs">
+                            {product.imageUrls!.length} photos
+                          </span>
                         )}
                         <span
                           className={`absolute right-2 top-2 rounded-full px-2 py-1 text-[11px] font-semibold ${stock.tone}`}

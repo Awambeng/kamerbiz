@@ -186,6 +186,23 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       guest = await customerContext.newPage();
     await register(vendor, "/", "Vendor", id);
     await setupStore(vendor, business, name);
+    const galleryPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
+      "base64",
+    );
+    await vendor.getByRole("button", { name: "Photos", exact: true }).click();
+    const photos = vendor.getByRole("dialog", { name: "Product photos" });
+    await photos.getByLabel("Add photos").setInputFiles([
+      { name: "front.png", mimeType: "image/png", buffer: galleryPng },
+      { name: "back.png", mimeType: "image/png", buffer: galleryPng },
+    ]);
+    await expect(photos.getByRole("img")).toHaveCount(2);
+    await photos.getByRole("button", { name: "Make cover", exact: true }).click();
+    await photos.getByRole("button", { name: "Save photos", exact: true }).click();
+    await expect(photos).toBeHidden();
+    await vendor.reload();
+    await expect(vendor.getByRole("button", { name: "Photos (2)", exact: true })).toBeVisible();
+
     await vendor.setViewportSize({ width: 390, height: 520 });
     await vendor.getByRole("button", { name: "Open menu", exact: true }).click();
     const drawer = vendor.getByRole("dialog", { name: "Open menu" });
@@ -260,6 +277,18 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await guest.goto(url);
     await expect(guest.getByRole("heading", { name, exact: true })).toBeVisible();
     await checkAccessibility(guest);
+    const gallery = guest.getByRole("region", { name: "Product photos", exact: true });
+    await expect(
+      gallery.getByRole("button", { name: "View photo 1", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await gallery.getByRole("button", { name: "Next photo" }).click();
+    await expect(
+      gallery.getByRole("button", { name: "View photo 2", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await gallery.getByRole("button", { name: "View photo 1", exact: true }).click();
+    await expect(
+      gallery.getByRole("button", { name: "View photo 1", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
     await guest.getByRole("button", { name: "Buy now" }).click();
     await guest.getByLabel("Your name").fill("Guest Pilot");
     await guest.getByLabel("Phone number").fill("677000007");

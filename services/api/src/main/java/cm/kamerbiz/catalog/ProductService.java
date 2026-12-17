@@ -338,6 +338,30 @@ public class ProductService {
   }
 
   @Transactional
+  public ProductResponse setGallery(
+      Jwt jwt, UUID businessId, UUID productId, List<String> urls, List<String> expected) {
+    authorization.requireMembership(jwt, businessId, EDITORS);
+    Product product = findProduct(businessId, productId);
+    var previous = product.getImageUrls();
+    if (!previous.equals(expected))
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Photos changed. Reopen the product photos.");
+    if (urls == null
+        || urls.size() > 10
+        || urls.stream().anyMatch(url -> url == null || url.isBlank() || url.length() > 1000)
+        || urls.stream().distinct().count() != urls.size())
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Select up to 10 different photos.");
+    for (var url : urls) if (!previous.contains(url)) images.validateOwnedUrl(jwt, businessId, url);
+    product.setImageUrls(urls);
+    products.saveAndFlush(product);
+    previous.stream()
+        .filter(url -> !urls.contains(url))
+        .forEach(url -> imageCleanups.enqueue(UUID.randomUUID(), businessId, url));
+    return ProductResponse.from(product);
+  }
+
+  @Transactional
   public ProductResponse setArchived(Jwt jwt, UUID businessId, UUID productId, boolean archived) {
     authorization.requireMembership(jwt, businessId, EDITORS);
     Product product = findProduct(businessId, productId);
@@ -479,6 +503,7 @@ public class ProductService {
       int stockQuantity,
       String imageUrl,
       String imageFilename,
+      List<String> imageUrls,
       boolean archived,
       Instant createdAt,
       Instant updatedAt) {
@@ -493,6 +518,7 @@ public class ProductService {
           product.getStockQuantity(),
           product.getImageUrl(),
           product.getImageFilename(),
+          product.getImageUrls(),
           product.isArchived(),
           product.getCreatedAt(),
           product.getUpdatedAt());

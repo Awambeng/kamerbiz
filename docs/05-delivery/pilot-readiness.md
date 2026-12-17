@@ -73,3 +73,9 @@ The optional Cloud API integration adds encrypted shop credentials, approved tem
 Local regression passed 119 backend tests, 44 frontend tests and all five browser journeys. Provider tests cover encryption, payloads, deduplication, consent rechecks, pause/resume, unknown send outcomes, callback signatures, status ordering and inbound opt-out. Browser checks use a simulated connection for automation controls and previews. The 32-order workload completed in 2.862 seconds with four workers. A separate synthetic restore rehearsal includes populated WhatsApp consent and cancelled-message records.
 
 Live Meta account connection, template approval, number compatibility, billing, actual delivery and opt-out replies remain unverified pending external setup.
+
+## Product galleries and shop identity checkpoint
+
+The shop header groups the logo, name, location and description, with logo previews scaled to fit their frames. Products support up to ten ordered photos through the Photos dialog. The first photo remains the cover used by existing catalogue and referral views. The storefront adds thumbnail, arrow, keyboard and native swipe navigation.
+
+The gallery regression passed 121 backend tests, 44 frontend tests and five browser journeys. The browser journey uploaded two photos, changed the cover, reloaded the catalogue and navigated the shopper gallery. Database checks covered persistence, stale edits, ownership, duplicate/oversized lists and cleanup references. The 32-order workload completed in 2.662 seconds with four workers. Restore checks matched the populated gallery table and existing financial history.
