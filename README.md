@@ -31,6 +31,8 @@ KamerBiz is building simple, accessible tools to help Cameroonian small business
 
 Prerequisites: Git, Node.js 22+, npm, Java 21, Maven 3.9+, and Docker Compose.
 
+Set JAVA_HOME to the JDK installation root and confirm that `mvn -v` reports Java 21 before starting the API. On Ubuntu with the standard Java 21 package, use `export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`. After correcting a shell startup file, open a new terminal or export the corrected value in the current terminal.
+
 1. Copy local configuration: `cp .env.example .env`.
 2. Start PostgreSQL, Keycloak, and local object storage: `docker compose up -d postgres keycloak minio minio-init`.
 3. Start the API: `cd services/api && mvn spring-boot:run`.
