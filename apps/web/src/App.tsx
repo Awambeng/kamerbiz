@@ -51,6 +51,7 @@ const Notifications = lazy(() =>
 );
 const ProductPage = lazy(() => import("./catalog/ProductPage"));
 import SalesSummary from "./dashboard/SalesSummary";
+import SetupChecklist from "./dashboard/SetupChecklist";
 import DashboardPage from "./dashboard/DashboardPage";
 import OrdersPage from "./orders/OrdersPage";
 const PaymentsPage = lazy(() => import("./orders/PaymentsPage"));
@@ -1099,6 +1100,15 @@ function BusinessWorkspace() {
             <>
               {activeSection === "overview" && (
                 <div className="space-y-8">
+                  {selected.role === "OWNER" && (
+                    <SetupChecklist
+                      key={selected.id}
+                      businessId={selected.id}
+                      slug={selected.slug}
+                      language={language}
+                      onNavigate={navigate}
+                    />
+                  )}
                   <DashboardPage
                     key={selected.id}
                     businessId={selected.id}

@@ -79,3 +79,13 @@ Live Meta account connection, template approval, number compatibility, billing, 
 The shop header groups the logo, name, location and description, with logo previews scaled to fit their frames. Products support up to ten ordered photos through the Photos dialog. The first photo remains the cover used by existing catalogue and referral views. The storefront adds thumbnail, arrow, keyboard and native swipe navigation.
 
 The gallery regression passed 121 backend tests, 44 frontend tests and five browser journeys. The browser journey uploaded two photos, changed the cover, reloaded the catalogue and navigated the shopper gallery. Database checks covered persistence, stale edits, ownership, duplicate/oversized lists and cleanup references. The 32-order workload completed in 2.662 seconds with four workers. Restore checks matched the populated gallery table and existing financial history.
+
+## First-sale setup checkpoint
+
+Owners now have a bilingual checklist in Overview with direct links to shop details, products, payment settings and orders, plus store-link copying with a manual fallback. Readiness comes from saved shop data and a completed, verified order with positive value after refunds. Fully completed checklists collapse. Managers, staff and agents retain their existing dashboards. The manual guide adds FS01–FS12 and the feature guide and roadmap reflect the implementation.
+
+Local regression passed 123 backend tests, 44 frontend tests and six browser journeys. New database checks cover shop isolation, owner-only access, missing contact details, unavailable products, disabled payment methods and qualifying sales after refunds. The browser journey covers saved progress, reloads, clipboard fallback, request failures, completed-state collapsing and French. The full commerce journey verifies that a real completed sale advances progress. The phone accessibility check also found and corrected insufficient contrast in the existing low-stock label. Responsive assertions wait for the browser to finish layout after a viewport change.
+
+The synthetic workload completed 32 orders with four workers in 3.031 seconds. The isolated restore rehearsal verified matching checked commerce, customer, team, messaging, gallery and migration aggregates. Frontend/document formatting and Markdown checks passed.
+
+The 12 new manual cases are documented for later acceptance testing; they have not been executed as a manual acceptance session. Live Meta delivery, real SMTP delivery and production deployment remain outside this local verification.

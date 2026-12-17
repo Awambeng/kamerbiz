@@ -79,6 +79,7 @@ async function setupStore(vendor: Page, business: string, name: string) {
   await dialog.getByLabel("Business name").fill(business);
   await dialog.getByRole("button", { name: "Create business" }).click();
   await expect(vendor.getByText("Your business is ready.", { exact: true })).toBeVisible();
+  await expect(vendor.getByText("0 of 4 steps complete", { exact: true })).toBeVisible();
   await vendor.getByRole("button", { name: "Products", exact: true }).click();
   await vendor.getByRole("button", { name: "Add product", exact: true }).first().click();
   const product = vendor.getByRole("dialog");
@@ -410,6 +411,7 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     );
     await agent.setViewportSize({ width: 1280, height: 900 });
     await vendor.getByRole("button", { name: "Overview", exact: true }).click();
+    await expect(vendor.getByText("3 of 4 steps complete", { exact: true })).toBeVisible();
     await vendor.getByRole("button", { name: "Customers", exact: true }).click();
     await vendor.getByRole("button", { name: /Guest Pilot.*purchase/ }).click();
     await expect(vendor.getByRole("dialog").getByText("No active consent")).toBeVisible();
@@ -724,6 +726,7 @@ test("owner invites a manager, grants reporting and removes access", async ({
     await manager.getByRole("button", { name: /sign in/i }).click();
     await manager.getByRole("button", { name: "Accept invitation" }).click();
     await expect(manager.getByRole("heading", { name: "Sales report" })).toBeVisible();
+    await expect(manager.getByText("Your first sale", { exact: true })).toHaveCount(0);
     await expect(manager.getByRole("button", { name: "Download orders CSV" })).toHaveCount(0);
     await expect(
       manager.getByRole("button", { name: "Agent commissions", exact: true }),
@@ -743,4 +746,79 @@ test("owner invites a manager, grants reporting and removes access", async ({
   } finally {
     await context.close();
   }
+});
+
+test("owner setup checklist follows saved settings, survives refresh and handles errors", async ({
+  page,
+  context,
+}) => {
+  const id = runId();
+  await register(page, "/", "SetupOwner", id);
+  await setupStore(page, "Setup shop " + id, "Setup product " + id);
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page.getByText("1 of 4 steps complete", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add your shop details", exact: true }).click();
+  await page.getByLabel("City", { exact: true }).fill("Douala");
+  await page.getByLabel("Phone number", { exact: true }).fill("677000009");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByText("Your changes have been saved.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page.getByText("2 of 4 steps complete", { exact: true })).toBeVisible();
+  await configurePayments(page, "Setup shop " + id);
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page.getByText("3 of 4 steps complete", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("3 of 4 steps complete", { exact: true })).toBeVisible();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy store link", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Link copied." })).toBeVisible();
+  const storeUrl = await page
+    .getByRole("link", { name: "View store", exact: true })
+    .last()
+    .getAttribute("href");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    new URL(storeUrl!, page.url()).href,
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new Error("denied");
+        },
+      },
+    });
+  });
+  await page.getByRole("button", { name: "Copy store link", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Copy this link:" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.screenshot({ path: test.info().outputPath("setup-mobile.png"), fullPage: true });
+  await checkAccessibility(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.route("**/api/v1/businesses/*/setup", (route) => route.fulfill({ status: 503 }));
+  await page.getByRole("button", { name: "Refresh checklist", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Could not complete the request." }),
+  ).toBeVisible();
+  await page.unroute("**/api/v1/businesses/*/setup");
+  await page.getByRole("button", { name: "Refresh checklist", exact: true }).click();
+  await expect(page.getByText("3 of 4 steps complete", { exact: true })).toBeVisible();
+  await page.route("**/api/v1/businesses/*/setup", (route) =>
+    route.fulfill({
+      json: { profileReady: true, productReady: true, paymentReady: true, saleCompleted: true },
+    }),
+  );
+  await page.reload();
+  await expect(page.getByText("4 of 4 steps complete", { exact: true })).toBeVisible();
+  const summary = page.locator("summary").filter({ hasText: "Your first sale" });
+  await expect(summary.locator("..")).not.toHaveAttribute("open");
+  await summary.click();
+  await expect(page.getByRole("button", { name: "Copy store link", exact: true })).toBeVisible();
+  await page.unroute("**/api/v1/businesses/*/setup");
+  await page.reload();
+  await page.getByRole("button", { name: "FR", exact: true }).click();
+  await expect(page.getByText("3 sur 4 étapes terminées", { exact: true })).toBeVisible();
 });

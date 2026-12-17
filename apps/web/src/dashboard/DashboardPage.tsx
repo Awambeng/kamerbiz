@@ -407,7 +407,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                           empty
                             ? "bg-destructive/10 text-destructive"
-                            : "bg-warning/12 text-warning"
+                            : "bg-warning/12 text-foreground"
                         }`}
                       >
                         {empty ? t.outOfStock : t.lowStock}
