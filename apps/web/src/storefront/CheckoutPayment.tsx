@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/utils";
 export type CheckoutReservation = {
   reference: string;
   trackingUrl: string;
+  statusUrl: string;
   total: number;
   reservationExpiresAt: string;
   serverTime: string;
@@ -86,6 +87,10 @@ export default function CheckoutPayment({
   onSubmitted: () => void;
   onCancelled: () => void;
 }) {
+  const [whatsapp, setWhatsapp] = useState(false);
+  const [requested, setRequested] = useState(false);
+  const [whatsappBusy, setWhatsappBusy] = useState(false);
+  const [whatsappFailed, setWhatsappFailed] = useState(false);
   const t = words[language];
   const endpoint = "/api/v1/public/orders" + reservation.trackingUrl;
   const [deadline] = useState(
@@ -126,6 +131,28 @@ export default function CheckoutPayment({
     return () => controller.abort();
   }, [endpoint]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(endpoint + "/whatsapp", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (response.ok) setWhatsapp((await response.json()) === true);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [endpoint]);
+  async function requestWhatsApp() {
+    setWhatsappBusy(true);
+    setWhatsappFailed(false);
+    try {
+      const response = await fetch(endpoint + "/whatsapp", { method: "POST" });
+      if (!response.ok) throw new Error();
+      setRequested(true);
+    } catch {
+      setWhatsappFailed(true);
+    } finally {
+      setWhatsappBusy(false);
+    }
+  }
   async function submitted() {
     try {
       const status = await fetch(endpoint + "/payment", { cache: "no-store" });
@@ -255,6 +282,36 @@ export default function CheckoutPayment({
           <p role="alert" className="text-sm text-destructive">
             {t[error]}
           </p>
+        )}
+        {whatsapp && (
+          <section className="space-y-2 rounded-xl border p-4">
+            <p className="text-sm">
+              {language === "fr"
+                ? "Recevoir le récapitulatif et le lien de suivi sur le numéro WhatsApp indiqué pour cette commande."
+                : "Receive your summary and tracking link on the WhatsApp number entered for this order."}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={requested || whatsappBusy}
+              onClick={() => void requestWhatsApp()}
+            >
+              {requested
+                ? language === "fr"
+                  ? "Envoi demandé"
+                  : "Message requested"
+                : language === "fr"
+                  ? "Envoyez-moi le récapitulatif"
+                  : "Send my order summary"}
+            </Button>
+            {whatsappFailed && (
+              <p role="alert" className="text-sm text-destructive">
+                {language === "fr"
+                  ? "Demande impossible. Réessayez."
+                  : "Could not request the message. Try again."}
+              </p>
+            )}
+          </section>
         )}
         {!expired && <p className="text-xs text-muted-foreground">{t.cancelHelp}</p>}
         <div className="flex flex-wrap items-center gap-2">

@@ -1,6 +1,10 @@
+import WhatsApp from "./dashboard/WhatsApp";
+import Customers from "./dashboard/Customers";
+import Team, { JoinTeam } from "./dashboard/Team";
 import { lazy, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Bell,
+  MessageCircle,
   ShieldCheck,
   Users,
   ArrowUpRight,
@@ -21,6 +25,7 @@ import { useLanguage } from "./lib/language";
 import { useApi } from "./auth/api";
 import { Logo } from "./components/brand/logo";
 import { ThemeToggle } from "./components/theme-toggle";
+import { ShopVerification } from "./account/Verification";
 import { ProfileLogoUpload } from "./components/ProfileLogoUpload";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
@@ -47,6 +52,7 @@ const Notifications = lazy(() =>
 );
 const ProductPage = lazy(() => import("./catalog/ProductPage"));
 import SalesSummary from "./dashboard/SalesSummary";
+import SetupChecklist from "./dashboard/SetupChecklist";
 import DashboardPage from "./dashboard/DashboardPage";
 import OrdersPage from "./orders/OrdersPage";
 const PaymentsPage = lazy(() => import("./orders/PaymentsPage"));
@@ -65,6 +71,8 @@ type Business = {
   region: string | null;
   country: string;
   deliveryFee: number;
+  canExport: boolean;
+  canRefund: boolean;
   role: "OWNER" | "MANAGER" | "STAFF";
 };
 
@@ -84,6 +92,9 @@ type Profile = {
 };
 
 type Section =
+  | "whatsapp"
+  | "customers"
+  | "team"
   | "overview"
   | "profile"
   | "products"
@@ -143,7 +154,8 @@ const translations = {
     agentIntro:
       "Choose products, share a personal link and earn commission when the vendor completes a qualifying sale.",
     agentWorkspace: "Sales agent workspace",
-    register: "Create an account",
+    registerBusiness: "Register a business",
+    registerAgent: "Register as a sales agent",
     account: "Manage account",
     deletion: "Request account deletion",
     confirmDeletion:
@@ -220,7 +232,8 @@ const translations = {
     agentIntro:
       "Choisissez des produits, partagez un lien personnel et gagnez une commission lorsque le vendeur finalise une vente admissible.",
     agentWorkspace: "Espace agent commercial",
-    register: "Créer un compte",
+    registerBusiness: "Inscrire une entreprise",
+    registerAgent: "S’inscrire comme agent commercial",
     account: "Gérer le compte",
     deletion: "Demander la suppression du compte",
     confirmDeletion:
@@ -286,9 +299,44 @@ async function responseData<T>(response: Response, messages: ErrorMessages): Pro
 export default function App() {
   return (
     <KeycloakProvider>
-      <BusinessWorkspace />
+      {window.location.pathname === "/join-team" ? <JoinTeam /> : <BusinessWorkspace />}
     </KeycloakProvider>
   );
+}
+
+const vendorSections: Section[] = [
+  "whatsapp",
+  "customers",
+  "team",
+  "overview",
+  "products",
+  "orders",
+  "payments",
+  "commissions",
+  "profile",
+  "notifications",
+  "admin",
+];
+
+function readWorkspaceLocation() {
+  const url = new URL(window.location.href);
+  const [, workspace, slug] = url.pathname.split("/");
+  const agent = workspace === "agent";
+  const section = agent
+    ? slug === "notifications"
+      ? "notifications"
+      : "agent"
+    : vendorSections.includes(slug as Section)
+      ? (slug as Section)
+      : "overview";
+  return {
+    agent,
+    section: section as Section,
+    business: url.searchParams.get("business"),
+    product: url.searchParams.get("product"),
+    focus: url.searchParams.get("focus"),
+    payout: url.searchParams.get("ledger") === "payouts",
+  };
 }
 
 function BusinessWorkspace() {
@@ -304,13 +352,51 @@ function BusinessWorkspace() {
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [newBusinessName, setNewBusinessName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [loadingBusinesses, setLoadingBusinesses] = useState(false);
+  const [loadingBusinesses, setLoadingBusinesses] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [activeSection, setActiveSection] = useState<Section>(
-    window.location.pathname === "/agent" ? "agent" : "overview",
+  const [location, setLocation] = useState(readWorkspaceLocation);
+  const account = useResource<{ platformAdmin: boolean; agent: boolean }>(
+    auth.authenticated ? "/account" : null,
   );
-  const account = useResource<{ platformAdmin: boolean }>(auth.authenticated ? "/account" : null);
+  const agentScope =
+    location.agent ||
+    Boolean(account?.value?.agent && !loadingBusinesses && businesses.length === 0);
+  const activeSection =
+    agentScope && location.section !== "notifications" ? "agent" : location.section;
+  const [countRevision, setCountRevision] = useState(0);
+  const refreshCounts = useCallback(() => setCountRevision((revision) => revision + 1), []);
+  const unread = useResource<{ count: number }>(
+    auth.authenticated ? "/account/notifications/unread" : null,
+    countRevision,
+    true,
+  );
+  const pending = useResource<{ count: number }>(
+    auth.authenticated && !agentScope && selected
+      ? "/businesses/" + selected.id + "/payments/pending-count"
+      : null,
+    countRevision,
+    true,
+  );
+
+  useEffect(() => {
+    const synchronize = () => setLocation(readWorkspaceLocation());
+    window.addEventListener("popstate", synchronize);
+    return () => window.removeEventListener("popstate", synchronize);
+  }, []);
+
+  useEffect(() => {
+    if (!auth.authenticated) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) refreshCounts();
+    }, 30_000);
+    window.addEventListener("focus", refreshCounts);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshCounts);
+    };
+  }, [auth.authenticated, refreshCounts]);
+
   const globalSection =
     activeSection === "agent" || activeSection === "admin" || activeSection === "notifications";
   const [createOpen, setCreateOpen] = useState(false);
@@ -323,7 +409,13 @@ function BusinessWorkspace() {
       const response = await apiFetch("/api/v1/businesses");
       const result = await responseData<Business[]>(response, t);
       setBusinesses(result);
-      setSelected((current) => result.find((item) => item.id === current?.id) ?? result[0] ?? null);
+      setSelected(
+        (current) =>
+          result.find((item) => item.id === readWorkspaceLocation().business) ??
+          result.find((item) => item.id === current?.id) ??
+          result[0] ??
+          null,
+      );
     } catch {
       setError(t.error);
     } finally {
@@ -332,8 +424,15 @@ function BusinessWorkspace() {
   }, [apiFetch, t.error]);
 
   useEffect(() => {
-    if (auth.authenticated) void loadBusinesses();
-  }, [auth.authenticated, loadBusinesses]);
+    if (auth.authenticated && (!location.agent || account?.value?.agent)) void loadBusinesses();
+  }, [auth.authenticated, location.agent, account?.value?.agent, loadBusinesses]);
+
+  useEffect(() => {
+    if (location.business) {
+      const requested = businesses.find((item) => item.id === location.business);
+      if (requested) setSelected(requested);
+    }
+  }, [businesses, location.business]);
 
   useEffect(() => {
     if (!selected) {
@@ -377,7 +476,7 @@ function BusinessWorkspace() {
       setSelected(created);
       setNewBusinessName("");
       setCreateOpen(false);
-      setActiveSection("overview");
+      navigate("overview", created.id);
       setNotice(t.created);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.error);
@@ -414,34 +513,76 @@ function BusinessWorkspace() {
     setProfile((current) => ({ ...current, [field]: value }));
   }
 
-  function navigate(section: Section) {
-    setActiveSection(section);
+  function navigate(section: Section, businessId = selected?.id, product?: string, focus?: string) {
+    const path = agentScope
+      ? section === "notifications"
+        ? "/agent/notifications"
+        : "/agent"
+      : "/workspace/" + section;
+    const search = new URLSearchParams();
+    if (businessId && !agentScope) search.set("business", businessId);
+    if (product) search.set("product", product);
+    if (focus) search.set("focus", focus);
+    const next = path + (search.size ? "?" + search : "");
+    if (next !== window.location.pathname + window.location.search)
+      window.history.pushState(null, "", next);
+    setLocation(readWorkspaceLocation());
     setMenuOpen(false);
+    refreshCounts();
   }
 
-  const navItems: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
+  const businessNav: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
     { id: "overview", label: t.overview, icon: LayoutDashboard },
     { id: "products", label: t.products, icon: Package },
     { id: "orders", label: t.orders, icon: Truck },
     { id: "payments", label: t.payments, icon: Wallet },
-    ...(selected && selected.role !== "STAFF"
+    ...(selected?.role === "OWNER"
+      ? [{ id: "whatsapp" as const, label: "WhatsApp", icon: MessageCircle }]
+      : []),
+    ...(selected?.role === "OWNER"
+      ? [
+          {
+            id: "customers" as const,
+            label: language === "fr" ? "Clients" : "Customers",
+            icon: Users,
+          },
+        ]
+      : []),
+    ...(selected?.role === "OWNER"
+      ? [{ id: "team" as const, label: language === "fr" ? "Équipe" : "Team", icon: Users }]
+      : []),
+    ...(selected?.role === "OWNER"
       ? [{ id: "commissions" as const, label: t.commissions, icon: Wallet }]
       : []),
     { id: "profile", label: t.profile, icon: Settings2 },
-    { id: "agent", label: t.agentWorkspace, icon: Users },
     { id: "notifications", label: t.notifications, icon: Bell },
     ...(account?.value?.platformAdmin
       ? [{ id: "admin" as const, label: t.admin, icon: ShieldCheck }]
       : []),
   ];
 
+  const navItems = agentScope
+    ? ([
+        { id: "agent", label: t.agentWorkspace, icon: Users },
+        { id: "notifications", label: t.notifications, icon: Bell },
+      ] as const)
+    : businessNav;
+  const counts: Partial<Record<Section, number>> = {
+    payments: pending?.value?.count,
+    notifications: unread?.value?.count,
+  };
+
   const roleLabel = selected ? t[selected.role.toLowerCase() as "owner" | "manager" | "staff"] : "";
 
   const sidebar = (
-    <div className="on-forest flex h-full flex-col overflow-hidden bg-[linear-gradient(180deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground shadow-[inset_-1px_0_0_rgb(255_255_255/0.06)]">
+    <div className="on-forest flex h-full min-h-0 w-full flex-col overflow-hidden overscroll-y-none bg-[linear-gradient(180deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground shadow-[inset_-1px_0_0_rgb(255_255_255/0.06)]">
       <div className="shrink-0 px-5 pb-3 pt-5">
         <div className="flex items-center justify-between gap-2">
-          <a href="/" className="rounded-lg focus-visible:outline-none" aria-label="KamerBiz home">
+          <a
+            href="/"
+            className="rounded-lg focus-visible:outline-none"
+            aria-description={language === "fr" ? "Accueil KamerBiz" : "KamerBiz home"}
+          >
             <Logo inverted />
           </a>
           <Button
@@ -502,93 +643,116 @@ function BusinessWorkspace() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-5 pt-4">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between px-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
-              {t.businesses}
-            </span>
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-primary-foreground/70 tabular-nums">
-              {businesses.length}
-            </span>
-          </div>
-          <div className="space-y-1">
-            {businesses.map((business) => {
-              const active = selected?.id === business.id;
-              return (
-                <button
-                  key={business.id}
-                  type="button"
-                  onClick={() => {
-                    setSelected(business);
-                    setActiveSection("overview");
-                    setNotice("");
-                    setMenuOpen(false);
-                  }}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
-                    active
-                      ? "bg-white/12 shadow-[inset_0_1px_0_rgb(255_255_255/0.09)] ring-1 ring-inset ring-white/10"
-                      : "hover:bg-white/[0.07]"
-                  }`}
-                  aria-current={active ? "true" : undefined}
-                >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-xs font-bold text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
-                    {business.name.slice(0, 1).toUpperCase()}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold leading-tight">
-                      {business.name}
+      <div className="no-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain px-4 pb-5 pt-4 lg:space-y-4 lg:py-3">
+        {!agentScope && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between px-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
+                {t.businesses}
+              </span>
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-primary-foreground/70 tabular-nums">
+                {businesses.length}
+              </span>
+            </div>
+            <div className="space-y-1">
+              {businesses.map((business) => {
+                const active = selected?.id === business.id;
+                return (
+                  <button
+                    key={business.id}
+                    type="button"
+                    onClick={() => {
+                      setSelected(business);
+                      navigate("overview", business.id);
+                      setNotice("");
+                      setMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                      active
+                        ? "bg-white/12 shadow-[inset_0_1px_0_rgb(255_255_255/0.09)] ring-1 ring-inset ring-white/10"
+                        : "hover:bg-white/[0.07]"
+                    }`}
+                    aria-current={active ? "true" : undefined}
+                  >
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-xs font-bold text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
+                      {business.name.slice(0, 1).toUpperCase()}
                     </span>
-                  </span>
-                  {active && (
-                    <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-                  )}
-                </button>
-              );
-            })}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold leading-tight">
+                        {business.name}
+                      </span>
+                    </span>
+                    {active && (
+                      <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setCreateOpen(true);
+                setMenuOpen(false);
+              }}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 px-2.5 py-2 text-xs font-semibold text-primary-foreground/65 transition-colors hover:border-accent/60 hover:bg-white/[0.04] hover:text-primary-foreground"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              {t.addBusiness}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setCreateOpen(true);
-              setMenuOpen(false);
-            }}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 px-2.5 py-2 text-xs font-semibold text-primary-foreground/65 transition-colors hover:border-accent/60 hover:bg-white/[0.04] hover:text-primary-foreground"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            {t.addBusiness}
-          </button>
-        </div>
+        )}
 
         <div className="space-y-1">
           <span className="block px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
             {t.workspace}
           </span>
+          {agentScope && businesses.length > 0 && (
+            <a
+              href="/workspace/overview"
+              className="block px-2 py-2 text-sm text-primary-foreground underline"
+            >
+              {language === "fr" ? "Espace entreprise existant" : "Existing business workspace"}
+            </a>
+          )}
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
             return (
-              <button
-                key={item.id}
-                type="button"
-                disabled={!selected && !["agent", "notifications", "admin"].includes(item.id)}
-                onClick={() => navigate(item.id)}
-                aria-current={active ? "page" : undefined}
-                className={`group relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors disabled:opacity-40 ${
-                  active
-                    ? "bg-white/12 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] ring-1 ring-inset ring-white/10"
-                    : "text-primary-foreground/70 hover:bg-white/[0.07] hover:text-primary-foreground"
-                }`}
-              >
-                {active && (
+              <div key={item.id} className="relative">
+                <button
+                  type="button"
+                  disabled={!selected && !["agent", "notifications", "admin"].includes(item.id)}
+                  onClick={() => navigate(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  aria-label={item.label}
+                  aria-description={
+                    (counts[item.id] ?? 0) > 0 ? String(counts[item.id]) : undefined
+                  }
+                  className={`group relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 pr-12 text-[13px] font-medium transition-colors disabled:opacity-40 ${
+                    active
+                      ? "bg-white/12 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] ring-1 ring-inset ring-white/10"
+                      : "text-primary-foreground/70 hover:bg-white/[0.07] hover:text-primary-foreground"
+                  }`}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-brand-sage"
+                    />
+                  )}
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+                {(counts[item.id] ?? 0) > 0 && (
                   <span
-                    aria-hidden="true"
-                    className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-brand-sage"
-                  />
+                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-accent px-2 text-xs font-semibold text-accent-foreground tabular-nums"
+                    role="status"
+                  >
+                    {counts[item.id]! > 99 ? "99+" : counts[item.id]}
+                  </span>
                 )}
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -603,40 +767,47 @@ function BusinessWorkspace() {
             <span className="block truncate text-xs font-semibold leading-tight">
               {auth.displayName ?? "KamerBiz user"}
             </span>
-            {selected && (
+            {selected && !agentScope && (
               <span className="mt-0.5 block truncate text-[10px] text-primary-foreground/45">
                 {roleLabel}
               </span>
             )}
           </span>
         </div>
-        <button
-          type="button"
-          disabled={busy}
-          className="block rounded px-2 text-left text-xs underline"
-          onClick={async () => {
-            if (!window.confirm(t.confirmDeletion)) return;
-            setBusy(true);
-            try {
-              const response = await apiFetch("/api/v1/account/deletion-request", {
-                method: "POST",
-              });
-              if (!response.ok) throw new Error();
-              auth.signOut();
-            } catch {
-              setError(t.error);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {t.deletion}
-        </button>
-        {auth.accountUrl && (
-          <a className="block rounded px-2 text-xs underline" href={auth.accountUrl}>
-            {t.account}
-          </a>
-        )}
+        <details className="rounded-lg text-xs">
+          <summary className="cursor-pointer rounded px-2 py-2 text-primary-foreground/75 hover:bg-white/8">
+            {language === "fr" ? "Paramètres du compte" : "Account settings"}
+          </summary>
+          <div className="space-y-3 py-2">
+            <button
+              type="button"
+              disabled={busy}
+              className="block rounded px-2 text-left text-xs underline"
+              onClick={async () => {
+                if (!window.confirm(t.confirmDeletion)) return;
+                setBusy(true);
+                try {
+                  const response = await apiFetch("/api/v1/account/deletion-request", {
+                    method: "POST",
+                  });
+                  if (!response.ok) throw new Error();
+                  auth.signOut();
+                } catch {
+                  setError(t.error);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {t.deletion}
+            </button>
+            {auth.accountUrl && (
+              <a className="block rounded px-2 text-xs underline" href={auth.accountUrl}>
+                {t.account}
+              </a>
+            )}
+          </div>
+        </details>
         <Button
           variant="ghost"
           size="sm"
@@ -650,7 +821,7 @@ function BusinessWorkspace() {
     </div>
   );
 
-  if (auth.loading) {
+  if (auth.loading || (auth.authenticated && !account)) {
     return (
       <div className="grid min-h-screen place-items-center px-6">
         <div className="flex flex-col items-center gap-4 text-center">
@@ -719,7 +890,7 @@ function BusinessWorkspace() {
               {t.eyebrow}
             </p>
             <h1 className="display-title mt-5 text-balance text-[2.75rem] leading-[0.98] text-brand-forest sm:text-6xl lg:text-[4.25rem]">
-              {window.location.pathname === "/agent" ? (
+              {location.agent ? (
                 t.agentTitle
               ) : (
                 <>
@@ -728,29 +899,45 @@ function BusinessWorkspace() {
               )}
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.65] text-foreground/75">
-              {window.location.pathname === "/agent" ? t.agentIntro : t.intro}
+              {location.agent ? t.agentIntro : t.intro}
             </p>
             <ul className="mt-7 space-y-3">
-              {t.welcomePoints.map((point) => (
-                <li
-                  key={point}
-                  className="flex items-start gap-2.5 text-[15px] leading-relaxed text-foreground/90"
-                >
-                  <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                    <Check className="size-3" aria-hidden="true" />
-                  </span>
-                  {point}
-                </li>
-              ))}
+              {!location.agent &&
+                t.welcomePoints.map((point) => (
+                  <li
+                    key={point}
+                    className="flex items-start gap-2.5 text-[15px] leading-relaxed text-foreground/90"
+                  >
+                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                      <Check className="size-3" aria-hidden="true" />
+                    </span>
+                    {point}
+                  </li>
+                ))}
             </ul>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Button size="lg" variant="accent" onClick={() => auth.signIn(language)}>
                 {t.signIn}
                 <ArrowUpRight className="size-4" aria-hidden="true" />
               </Button>
-              <Button size="lg" variant="outline" onClick={() => auth.register(language)}>
-                {t.register}
-              </Button>
+              {!location.agent && (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => auth.register(language, "/workspace/overview")}
+                >
+                  {t.registerBusiness}
+                </Button>
+              )}
+              {location.agent && (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => auth.register(language, "/agent")}
+                >
+                  {t.registerAgent}
+                </Button>
+              )}
             </div>
             {auth.error && (
               <p role="alert" className="mt-3 text-destructive">
@@ -764,20 +951,15 @@ function BusinessWorkspace() {
             <ShoppingBag className="mb-6 size-10 text-accent" aria-hidden="true" />
             <h2 className="display-title text-4xl">{t.agentTitle}</h2>
             <p className="my-5 max-w-md text-base leading-relaxed">{t.agentIntro}</p>
-            <Button asChild variant="accent">
-              <a
-                href="/agent"
-                onClick={(e) => {
-                  if (window.location.pathname === "/agent") {
-                    e.preventDefault();
-                    auth.signIn(language);
-                  }
-                }}
-              >
-                {t.agentWorkspace}
+            {!location.agent && (
+              <Button variant="accent" onClick={() => auth.register(language, "/agent")}>
+                {t.registerAgent}
                 <ArrowUpRight aria-hidden="true" />
-              </a>
-            </Button>
+              </Button>
+            )}
+            <a href={location.agent ? "/" : "/agent"} className="ml-3 text-sm underline">
+              {location.agent ? t.registerBusiness : t.agentWorkspace}
+            </a>
           </section>
         </main>
 
@@ -806,7 +988,10 @@ function BusinessWorkspace() {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[280px] lg:block">{sidebar}</aside>
 
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-        <DialogContent showClose={false} className="max-w-[300px] border-0 bg-primary p-0">
+        <DialogContent
+          showClose={false}
+          className="flex h-[min(90dvh,36rem)] max-w-[300px] overflow-hidden border-0 bg-primary p-0"
+        >
           <DialogTitle className="sr-only">{t.menu}</DialogTitle>
           <DialogDescription className="sr-only">{t.businesses}</DialogDescription>
           {sidebar}
@@ -818,7 +1003,7 @@ function BusinessWorkspace() {
           <Logo compact />
           <div className="flex items-center gap-2">
             <ThemeToggle label={t.themeToggle} />
-            {selected && (
+            {selected && !agentScope && (
               <a
                 href={`/store/${selected.slug}`}
                 target="_blank"
@@ -833,8 +1018,20 @@ function BusinessWorkspace() {
               variant="outline"
               size="icon"
               onClick={() => setMenuOpen(true)}
-              aria-label={t.menu}
+              aria-label={
+                t.menu +
+                ((counts.notifications ?? 0) > 0
+                  ? " · " + t.notifications + " " + counts.notifications
+                  : "")
+              }
+              className="relative"
             >
+              {(counts.notifications ?? 0) > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1 top-1 size-2 rounded-full bg-primary"
+                />
+              )}
               <Menu className="size-4" aria-hidden="true" />
             </Button>
           </div>
@@ -882,9 +1079,9 @@ function BusinessWorkspace() {
           )}
 
           {activeSection === "agent" ? (
-            <AgentPage language={language} />
+            <AgentPage language={language} focus={location.focus} payout={location.payout} />
           ) : activeSection === "notifications" ? (
-            <Notifications language={language} />
+            <Notifications language={language} onChanged={refreshCounts} />
           ) : activeSection === "admin" && account?.value?.platformAdmin ? (
             <Administration language={language} />
           ) : loadingBusinesses ? (
@@ -912,37 +1109,90 @@ function BusinessWorkspace() {
             <>
               {activeSection === "overview" && (
                 <div className="space-y-8">
+                  {selected.role === "OWNER" && (
+                    <SetupChecklist
+                      key={selected.id}
+                      businessId={selected.id}
+                      slug={selected.slug}
+                      language={language}
+                      onNavigate={navigate}
+                    />
+                  )}
                   <DashboardPage
                     key={selected.id}
                     businessId={selected.id}
                     language={language}
-                    onNavigate={setActiveSection}
+                    onNavigate={navigate}
                   />
-                  <SalesSummary businessId={selected.id} language={language} />
+                  <SalesSummary
+                    canExport={selected.canExport}
+                    businessId={selected.id}
+                    language={language}
+                  />
                 </div>
               )}
               {activeSection === "payments" && (
                 <PaymentsPage
-                  key={selected.id}
+                  key={selected.id + ":" + (location.focus ?? "")}
                   businessId={selected.id}
                   language={language}
+                  focus={location.focus}
                   role={selected.role}
+                  onReviewed={refreshCounts}
                 />
               )}
               {activeSection === "orders" && (
                 <OrdersPage
-                  key={selected.id}
+                  storeName={selected.name}
+                  key={selected.id + ":" + (location.focus ?? "")}
                   businessId={selected.id}
                   language={language}
-                  canRefund={selected.role !== "STAFF"}
+                  focus={location.focus}
+                  canRefund={selected.canRefund}
+                  canRecord={selected.role === "OWNER" || selected.role === "MANAGER"}
+                  onRecorded={(orderId) => {
+                    setNotice(language === "fr" ? "Vente enregistrée." : "Sale recorded.");
+                    refreshCounts();
+                    navigate("orders", selected.id, undefined, orderId);
+                  }}
                 />
               )}
-              {activeSection === "commissions" && selected.role !== "STAFF" && (
-                <VendorCommissions
+              {activeSection === "whatsapp" && selected.role === "OWNER" && (
+                <WhatsApp
                   key={selected.id}
                   businessId={selected.id}
-                  manage={true}
+                  shop={selected.name}
                   language={language}
+                />
+              )}
+              {activeSection === "customers" && selected.role === "OWNER" && (
+                <Customers
+                  key={selected.id}
+                  businessId={selected.id}
+                  shop={selected.name}
+                  language={language}
+                />
+              )}
+              {activeSection === "team" && selected.role === "OWNER" && (
+                <Team key={selected.id} businessId={selected.id} language={language} />
+              )}
+              {activeSection === "commissions" && selected.role === "OWNER" && (
+                <VendorCommissions
+                  key={
+                    selected.id +
+                    ":" +
+                    (location.product ?? "") +
+                    ":" +
+                    (location.focus ?? "") +
+                    ":" +
+                    location.payout
+                  }
+                  businessId={selected.id}
+                  manage={true}
+                  payout={location.payout}
+                  initialProductId={location.product ?? ""}
+                  language={language}
+                  focus={location.focus}
                 />
               )}
               {activeSection === "products" && (
@@ -951,6 +1201,11 @@ function BusinessWorkspace() {
                   businessId={selected.id}
                   role={selected.role}
                   language={language}
+                  onCommission={
+                    selected.role === "OWNER"
+                      ? (product) => navigate("commissions", selected.id, product)
+                      : undefined
+                  }
                 />
               )}
               {activeSection === "profile" && (
@@ -979,6 +1234,13 @@ function BusinessWorkspace() {
                     </div>
                   </header>
 
+                  {selected.role === "OWNER" && (
+                    <ShopVerification
+                      key={selected.id}
+                      business={selected.id}
+                      language={language}
+                    />
+                  )}
                   <Card>
                     <CardContent className="p-5 sm:p-7">
                       <form onSubmit={saveProfile} className="space-y-6">

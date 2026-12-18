@@ -7,6 +7,7 @@ import cm.kamerbiz.business.BusinessService;
 import cm.kamerbiz.catalog.Product;
 import cm.kamerbiz.catalog.ProductRepository;
 import cm.kamerbiz.catalog.ProductService;
+import cm.kamerbiz.identity.NotificationController;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -34,6 +35,7 @@ class CheckoutReservationIntegrationTest {
   @Autowired private OrderRefundService refunds;
   @Autowired private VendorSalesReport report;
   @Autowired private OrderHistoryController history;
+  @Autowired private NotificationController notifications;
   @Autowired private JdbcTemplate jdbc;
 
   private BusinessService.BusinessResponse business;
@@ -66,6 +68,44 @@ class CheckoutReservationIntegrationTest {
     method =
         payments.saveMethod(
             vendor, business.id(), "MTN_MOMO", "Original recipient", "000000000", true);
+  }
+
+  @Test
+  void ownerCanDownloadBothReportsForTheSelectedPeriod() throws Exception {
+    var placed = orders.create(business.slug(), request(null));
+    var period = VendorSalesReport.Period.MONTH;
+    var csv = new org.springframework.mock.web.MockHttpServletResponse();
+    report.download(vendor, business.id(), period, VendorSalesReport.ExportType.ORDERS, null, csv);
+    assertThat(csv.getContentAsString())
+        .contains(placed.reference(), "New", "Unpaid")
+        .doesNotContain("000000000", "Fulfilment", "NOT_ARRANGED");
+    var empty = new org.springframework.mock.web.MockHttpServletResponse();
+    report.download(
+        vendor,
+        business.id(),
+        period,
+        VendorSalesReport.ExportType.ORDERS,
+        java.time.LocalDate.of(2000, 1, 1),
+        empty);
+    assertThat(empty.getContentAsString()).doesNotContain(placed.reference());
+    jdbc.update("update business_account set name=? where id=?", "=1+1", business.id());
+    var summary = new org.springframework.mock.web.MockHttpServletResponse();
+    report.download(
+        vendor, business.id(), period, VendorSalesReport.ExportType.SUMMARY, null, summary);
+    assertThat(summary.getContentAsString())
+        .contains("'=1+1", "Dates", "Net sales (XAF)")
+        .doesNotContain(
+            "Generated at", "exclusive", "9999", "inventory", "Top 10", "Time zone", "Basis");
+    jdbc.update("update business_membership set role='MANAGER' where business_id=?", business.id());
+    assertThatThrownBy(() ->
+            report.download(
+                vendor,
+                business.id(),
+                period,
+                VendorSalesReport.ExportType.SUMMARY,
+                null,
+                new org.springframework.mock.web.MockHttpServletResponse()))
+        .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
   }
 
   @AfterEach
@@ -116,6 +156,81 @@ class CheckoutReservationIntegrationTest {
   }
 
   @Test
+  void notificationTargetsResolveOnlyWhileTheRecipientHasBusinessAccess() {
+    var placed = orders.create(business.slug(), request("4".repeat(64)));
+    var order = orders.list(vendor, business.id()).getFirst();
+    var evidence = payments.submit(placed.trackingUrl().substring(7), method.id(), "INBOX", null);
+    String query = "?business=" + business.id() + "&focus=" + order.id();
+    assertThat(notifications.list(vendor, 0))
+        .filteredOn(row -> placed.reference().equals(row.get("reference")))
+        .extracting(row -> row.get("destination"))
+        .contains("/workspace/orders" + query, "/workspace/payments" + query);
+    assertThat(orders.page(vendor, business.id(), 0, order.id()).entries())
+        .extracting(OrderService.VendorOrderResponse::id)
+        .containsExactly(order.id());
+    assertThat(payments.page(vendor, business.id(), 0, order.id()).entries())
+        .extracting(PaymentService.PaymentSubmissionView::id)
+        .containsExactly(evidence.id());
+    assertThat(orders.page(vendor, business.id(), 0, UUID.randomUUID()).entries()).isEmpty();
+
+    jdbc.update("delete from business_membership where business_id=?", business.id());
+    assertThat(notifications.list(vendor, 0))
+        .isNotEmpty()
+        .allSatisfy(row -> assertThat(row.get("destination")).isNull());
+  }
+
+  @Test
+  void salesPeriodUsesCameroonOrderDatesAndPendingCountTracksReview() {
+    var placed = orders.create(business.slug(), request("3".repeat(64)));
+    String token = placed.trackingUrl().substring(7);
+    var evidence = payments.submit(token, method.id(), "PERIOD-CHECK", null);
+    assertThat(report.pendingPayments(vendor, business.id()).count()).isOne();
+    for (var period : VendorSalesReport.Period.values()) {
+      assertThat(report.summary(vendor, business.id(), period).netRevenue()).isZero();
+    }
+    payments.review(vendor, business.id(), evidence.id(), "VERIFIED", null);
+    assertThat(report.pendingPayments(vendor, business.id()).count()).isZero();
+
+    var today = java.time.LocalDate.now(VendorSalesReport.SALES_ZONE);
+    var current = VendorSalesReport.range(VendorSalesReport.Period.DAY, today);
+    jdbc.update(
+        "update customer_order set created_at=? where id=?", current.start(), evidence.orderId());
+    for (var period : VendorSalesReport.Period.values()) {
+      assertThat(report.summary(vendor, business.id(), period).netRevenue())
+          .isEqualByComparingTo("25000");
+    }
+    var earlier =
+        VendorSalesReport.range(VendorSalesReport.Period.MONTH, today).start().minusMonths(2);
+    jdbc.update("update customer_order set created_at=? where id=?", earlier, evidence.orderId());
+    for (var period :
+        List.of(
+            VendorSalesReport.Period.DAY,
+            VendorSalesReport.Period.WEEK,
+            VendorSalesReport.Period.MONTH)) {
+      var stats = report.summary(vendor, business.id(), period);
+      assertThat(stats.netRevenue()).isZero();
+      assertThat(stats.topProducts()).isEmpty();
+    }
+    assertThat(
+            report
+                .summary(
+                    vendor, business.id(), VendorSalesReport.Period.MONTH, earlier.toLocalDate())
+                .netRevenue())
+        .isEqualByComparingTo("25000");
+    assertThat(report.summary(vendor, business.id()).netRevenue()).isEqualByComparingTo("25000");
+  }
+
+  @Test
+  void weekStartsOnMondayAndDecemberEndsAtTheNextYearInCameroon() {
+    var sunday = java.time.LocalDate.of(2026, 12, 27);
+    var week = VendorSalesReport.range(VendorSalesReport.Period.WEEK, sunday);
+    var month = VendorSalesReport.range(VendorSalesReport.Period.MONTH, sunday);
+    assertThat(week.start().toString()).isEqualTo("2026-12-21T00:00+01:00");
+    assertThat(week.end().toString()).isEqualTo("2026-12-28T00:00+01:00");
+    assertThat(month.end().toString()).isEqualTo("2027-01-01T00:00+01:00");
+  }
+
+  @Test
   void checkoutRetryUsesSameReservationAndCancellationRestoresOnce() throws Exception {
     var request = request("a".repeat(64));
     OrderService.OrderCreated created;
@@ -156,6 +271,21 @@ class CheckoutReservationIntegrationTest {
     orders.cancelReservation(token);
     assertThat(orders.track(token).status()).isEqualTo("CANCELLED");
     assertThat(orders.store(business.slug()).products().getFirst().stockQuantity()).isEqualTo(1);
+  }
+
+  @Test
+  void sharedStatusSurvivesCheckoutChangesAndCannotAuthorizeCancellation() {
+    var created = orders.create(business.slug(), request("c".repeat(64)));
+    UUID key = UUID.fromString(created.statusUrl().substring("/order-status/".length()));
+    assertThat(orders.sharedStatus(key).reference()).isEqualTo(created.reference());
+    assertThat(orders.list(vendor, business.id()).getFirst().statusUrl())
+        .isEqualTo(created.statusUrl());
+    assertThatThrownBy(() -> orders.cancelReservation(key.toString()))
+        .isInstanceOf(ResponseStatusException.class);
+    assertThatThrownBy(() -> orders.sharedStatus(UUID.randomUUID()))
+        .isInstanceOf(ResponseStatusException.class);
+    orders.cancelReservation(created.trackingUrl().substring("/track/".length()));
+    assertThat(orders.sharedStatus(key).status()).isEqualTo("CANCELLED");
   }
 
   @Test

@@ -57,9 +57,9 @@ const words = {
     inventoryAlerts: "Products to restock",
     lowStock: "Low stock",
     outOfStock: "Out of stock",
-    verifiedSales: "Verified order value",
+    verifiedSales: "Verified sales before refunds",
     last30Days: "Orders placed in the last 30 days",
-    salesBasis: "Only orders with verified payments are included.",
+    salesBasis: "See net sales after refunds in the report below.",
     lowStockHint: "Five or fewer units",
     recentOrders: "Recent orders",
     inventoryAttention: "Inventory attention",
@@ -86,9 +86,9 @@ const words = {
     inventoryAlerts: "Produits à réapprovisionner",
     lowStock: "Stock faible",
     outOfStock: "En rupture",
-    verifiedSales: "Valeur des commandes vérifiées",
+    verifiedSales: "Ventes vérifiées avant remboursements",
     last30Days: "Commandes des 30 derniers jours",
-    salesBasis: "Seules les commandes avec un paiement vérifié sont incluses.",
+    salesBasis: "Consultez les ventes nettes après remboursement dans le rapport ci-dessous.",
     lowStockHint: "Cinq unités ou moins",
     recentOrders: "Commandes récentes",
     inventoryAttention: "Surveillance du stock",
@@ -184,7 +184,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
     return (
       <section className="space-y-4">
         <div className="h-9 w-64 animate-pulse rounded-lg bg-secondary/70" />
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[0, 1, 2, 3].map((item) => (
             <div key={item} className="h-32 animate-pulse rounded-2xl bg-secondary/60" />
           ))}
@@ -260,16 +260,16 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
         </Button>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {metrics.map((metric) => {
           const Icon = metric.icon;
           return (
             <Card key={metric.label} className="group card-interactive overflow-hidden">
               <div className="pointer-events-none absolute inset-x-5 top-0 h-px hairline-sage opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-              <CardContent className="p-5">
+              <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-3">
                   <span
-                    className={`grid size-10 place-items-center rounded-xl shadow-[inset_0_1px_0_rgb(255_255_255/0.45)] ring-1 ring-inset ring-black/[0.04] dark:shadow-none ${metric.tone}`}
+                    className={`grid size-8 place-items-center rounded-xl shadow-[inset_0_1px_0_rgb(255_255_255/0.45)] ring-1 ring-inset ring-black/[0.04] dark:shadow-none ${metric.tone}`}
                   >
                     <Icon className="size-4.5" aria-hidden="true" />
                   </span>
@@ -278,14 +278,14 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
                     aria-hidden="true"
                   />
                 </div>
-                <p className="mt-4 text-xs font-medium text-muted-foreground">{metric.label}</p>
+                <p className="mt-2 text-xs font-medium text-muted-foreground">{metric.label}</p>
                 <strong className="mt-1 block text-3xl font-extrabold tracking-[-0.03em] tabular-nums">
                   {metric.value}
                 </strong>
                 <button
                   type="button"
                   onClick={metric.action}
-                  className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                  className="mt-2 inline-flex min-h-8 items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
                 >
                   {metric.actionLabel}
                   <ArrowRight className="size-3" aria-hidden="true" />
@@ -345,7 +345,10 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
                     className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-secondary/25 sm:px-6"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold">{order.customerName}</p>
+                      <p className="truncate text-sm font-semibold">
+                        {order.customerName ||
+                          (language === "fr" ? "Client de passage" : "Walk-in customer")}
+                      </p>
                       <p className="mt-0.5 truncate font-mono text-[10.5px] text-muted-foreground">
                         {order.reference} · {dateLabel(order.createdAt, language)}
                       </p>
@@ -407,7 +410,7 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                           empty
                             ? "bg-destructive/10 text-destructive"
-                            : "bg-warning/12 text-warning"
+                            : "bg-warning/12 text-foreground"
                         }`}
                       >
                         {empty ? t.outOfStock : t.lowStock}

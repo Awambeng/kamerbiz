@@ -34,14 +34,27 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional
 public class AgentNetworkService {
-  static final Set<BusinessRole> MANAGERS = Set.of(BusinessRole.OWNER, BusinessRole.MANAGER);
+  static final Set<BusinessRole> COMMISSION_OWNERS = Set.of(BusinessRole.OWNER);
   private static final SecureRandom RANDOM = new SecureRandom();
+  private final cm.kamerbiz.verification.VerificationService verification;
+
+  private String eligible() {
+    return ELIGIBLE
+        + (verification.promotionRequired()
+            ? " AND " + cm.kamerbiz.verification.VerificationService.VERIFIED_SQL
+            : "");
+  }
+
   private static final String ELIGIBLE =
       """
       pr.enabled AND NOT p.archived AND NOT p.moderated AND p.stock_quantity > 0
       AND (pr.kind <> 'FIXED' OR pr.value <= p.price)
       AND NOT EXISTS (SELECT 1 FROM business_membership m
                       WHERE m.business_id=p.business_id AND m.user_id=:agent)
+      AND EXISTS (SELECT 1 FROM business_membership m JOIN user_account owner ON owner.id=m.user_id
+                  WHERE m.business_id=p.business_id AND m.role='OWNER' AND owner.status='ACTIVE')
+      AND NOT EXISTS (SELECT 1 FROM business_membership m JOIN user_account owner ON owner.id=m.user_id
+                  WHERE m.business_id=p.business_id AND m.role='OWNER' AND owner.status<>'ACTIVE')
       """;
   private final JdbcClient db;
   private final IdentityService identities;
@@ -52,17 +65,25 @@ public class AgentNetworkService {
       JdbcClient db,
       IdentityService identities,
       EntityManager entities,
-      BusinessMembershipAuthorizationService memberships) {
+      BusinessMembershipAuthorizationService memberships,
+      cm.kamerbiz.verification.VerificationService verification) {
+    this.verification = verification;
     this.db = db;
     this.identities = identities;
     this.entities = entities;
     this.memberships = memberships;
   }
 
-  public record Profile(boolean enrolled, String payoutPhone) {}
+  public record Profile(
+      boolean enrolled,
+      String payoutPhone,
+      String payoutName,
+      boolean canEnroll,
+      String salesCode) {}
 
   public record ProfileUpdate(
-      @NotBlank @Pattern(regexp = "(?:\\+237)?6[0-9]{8}") String payoutPhone) {}
+      @NotBlank @Pattern(regexp = "(?:\\+237)?6[0-9]{8}") String payoutPhone,
+      @NotBlank @Size(max = 120) String payoutName) {}
 
   public record Terms(
       @NotNull Boolean enabled,
@@ -111,25 +132,43 @@ public class AgentNetworkService {
   }
 
   public Profile profile(Jwt jwt) {
-    return db.sql("SELECT true AS enrolled, payout_phone FROM agent_profile WHERE user_id=?")
-        .param(userId(jwt))
+    UUID id = userId(jwt);
+    return db.sql(
+            "SELECT true AS enrolled, payout_phone, payout_name, true AS can_enroll, sales_code FROM agent_profile WHERE user_id=?")
+        .param(id)
         .query(Profile.class)
         .optional()
-        .orElse(new Profile(false, null));
+        .orElseGet(() -> new Profile(false, null, null, !hasBusinessMembership(id), null));
+  }
+
+  private boolean hasBusinessMembership(UUID id) {
+    return db.sql("SELECT EXISTS (SELECT 1 FROM business_membership WHERE user_id=?)")
+        .param(id)
+        .query(Boolean.class)
+        .single();
   }
 
   public Profile enroll(Jwt jwt, ProfileUpdate request) {
     UUID id = userId(jwt);
+    identities.lockWorkspace(id);
+    if (hasBusinessMembership(id)
+        && !db.sql("SELECT EXISTS (SELECT 1 FROM agent_profile WHERE user_id=?)")
+            .param(id)
+            .query(Boolean.class)
+            .single()) {
+      throw new AccessDeniedException("Use a separate account to register as an agent.");
+    }
+    String payoutName = request.payoutName().strip();
     String phone =
         request.payoutPhone().length() == 9
             ? "+237" + request.payoutPhone()
             : request.payoutPhone();
     db.sql(
             """
-            INSERT INTO agent_profile(user_id,payout_phone) VALUES(?,?)
-            ON CONFLICT (user_id) DO UPDATE SET payout_phone=excluded.payout_phone
+            INSERT INTO agent_profile(user_id,payout_phone,payout_name) VALUES(?,?,?)
+            ON CONFLICT (user_id) DO UPDATE SET payout_phone=excluded.payout_phone,payout_name=excluded.payout_name
             """)
-        .params(id, phone)
+        .params(id, phone, payoutName)
         .update();
     db.sql(
             """
@@ -138,11 +177,11 @@ public class AgentNetworkService {
             """)
         .param(id)
         .update();
-    return new Profile(true, phone);
+    return profile(jwt);
   }
 
   public Terms promotion(Jwt jwt, UUID business, UUID product) {
-    memberships.requireMembership(jwt, business, MANAGERS);
+    memberships.requireMembership(jwt, business, COMMISSION_OWNERS);
     return db.sql(
             """
             SELECT coalesce(pr.enabled,false) AS enabled,coalesce(pr.kind,'FIXED') AS kind,
@@ -157,7 +196,7 @@ public class AgentNetworkService {
   }
 
   public Terms configure(Jwt jwt, UUID business, UUID product, Terms terms) {
-    UUID actor = memberships.requireMembership(jwt, business, MANAGERS).getUser().getId();
+    UUID actor = memberships.requireMembership(jwt, business, COMMISSION_OWNERS).getUser().getId();
     BigDecimal price =
         db.sql("SELECT price FROM product WHERE id=? AND business_id=? FOR UPDATE")
             .params(product, business)
@@ -206,7 +245,7 @@ public class AgentNetworkService {
             FROM product p JOIN product_promotion pr ON pr.product_id=p.id
             JOIN business_account b ON b.id=p.business_id WHERE
             """
-                + ELIGIBLE
+                + eligible()
                 + """
                  AND strpos(lower(p.name || ' ' || b.name),lower(:q))>0
                  AND (:cat='' OR lower(p.category)=lower(:cat))
@@ -229,7 +268,7 @@ public class AgentNetworkService {
                 SELECT :agent,p.id,:token FROM product p JOIN product_promotion pr ON pr.product_id=p.id
                 WHERE p.id=:id AND
                 """
-                    + ELIGIBLE
+                    + eligible()
                     + """
                     ON CONFLICT (agent_id,product_id) DO UPDATE SET product_id=excluded.product_id
                     RETURNING token
@@ -255,7 +294,7 @@ public class AgentNetworkService {
                 JOIN user_account u ON u.id=l.agent_id AND u.status='ACTIVE'
                 WHERE l.token=:token AND
                 """
-                    + ELIGIBLE.replace(":agent", "l.agent_id")
+                    + eligible().replace(":agent", "l.agent_id")
                     + " FOR SHARE OF p,pr,u")
             .param("token", referral)
             .query(Referral.class)

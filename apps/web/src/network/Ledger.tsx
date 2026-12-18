@@ -1,9 +1,19 @@
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
+import PayoutResponse, { receiptLabel } from "./PayoutResponse";
+import { dueDate, wholeMoney } from "./Settlement";
 import { useApi } from "@/auth/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { formatMoney } from "@/lib/utils";
 import type { Language } from "@/lib/language";
 import { Feedback, json, Pager, read, selectClass, useMutation, useResource } from "./data";
@@ -21,8 +31,14 @@ type Commission = {
   basis: number;
   originalAmount: number;
   amount: number;
+  amountExact?: string;
   status: string;
   payoutPhone?: string;
+  payoutName?: string;
+  businessPhone?: string | null;
+  settled?: boolean;
+  dueOn?: string | null;
+  overdue?: boolean;
 };
 type CommissionEvent = {
   status: string;
@@ -38,7 +54,23 @@ type Payout = {
   reference: string;
   paidOn: string;
   businessName: string;
+  agentName: string;
   commissionIds: string[];
+  receiptStatus?: string;
+  receiptReason?: string;
+  receiptAt?: string;
+  receiptRevision?: number;
+};
+type AgentBalance = {
+  agentId: string;
+  agentName: string;
+  pending: number;
+  payable: number;
+  paid: number;
+  disputed: number;
+  payableCount: number;
+  overdue?: string;
+  dueOn?: string | null;
 };
 const words = {
   en: {
@@ -62,6 +94,20 @@ const words = {
     eligible: "Eligible item value",
     current: "Current commission",
     bank: "Bank transfer",
+    byAgent: "Balances by agent",
+    showAgent: "View agent commissions",
+    showAll: "Show all agents",
+    batch: "Record a batch payout",
+    batchHelp: "Up to 100 payable commissions per transfer. Check the total before sending.",
+    stale: "No payable commissions are available. Refresh the balance.",
+    agent: "Agent",
+    nameUnprovided: "Recipient name not yet provided",
+    alreadyPaid: "Payout recorded",
+    contact: "Contact business about payment",
+    contactMissing: "This business has no contact number listed.",
+    copy: "Copy number",
+    copied: "Number copied",
+    call: "Call business",
     cash: "Cash",
     statuses: {
       PENDING: "Pending",
@@ -92,6 +138,20 @@ const words = {
     eligible: "Valeur admissible",
     current: "Commission actuelle",
     bank: "Virement bancaire",
+    byAgent: "Soldes par agent",
+    showAgent: "Voir les commissions de l’agent",
+    showAll: "Afficher tous les agents",
+    batch: "Enregistrer un versement groupé",
+    batchHelp: "Jusqu’à 100 commissions par transfert. Vérifiez le total avant d’envoyer.",
+    stale: "Aucune commission à verser. Actualisez le solde.",
+    agent: "Agent",
+    nameUnprovided: "Nom du bénéficiaire non renseigné",
+    alreadyPaid: "Versement enregistré",
+    contact: "Contacter le vendeur au sujet du versement",
+    contactMissing: "Cette entreprise n’a renseigné aucun numéro de contact.",
+    copy: "Copier le numéro",
+    copied: "Numéro copié",
+    call: "Appeler le vendeur",
     cash: "Espèces",
     statuses: {
       PENDING: "En attente",
@@ -117,16 +177,20 @@ export default function Ledger({
   language,
   manage = true,
   onChanged,
+  focus,
+  payout,
 }: {
   businessId?: string;
   language: Language;
   manage?: boolean;
   onChanged?: () => void;
+  focus?: string | null;
+  payout?: boolean;
 }) {
   const api = useApi();
   const t = words[language];
   const base = businessId ? "/businesses/" + businessId : "/agent";
-  const [view, setView] = useState<"commissions" | "payouts">("commissions");
+  const [view, setView] = useState<"commissions" | "payouts">(payout ? "payouts" : "commissions");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Commission | null>(null);
   const [action, setAction] = useState<"payout" | "dispute">("dispute");
@@ -134,19 +198,57 @@ export default function Ledger({
   const [additional, setAdditional] = useState<string[]>([]);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const mutation = useMutation();
+  const [agent, setAgent] = useState<string>();
+  const [balancePage, setBalancePage] = useState(0);
+  const [batch, setBatch] = useState<Commission[] | null>();
+  const [contactId, setContactId] = useState<string>();
+  const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const balances = useResource<AgentBalance[]>(
+    businessId && !focus && view === "commissions"
+      ? base + "/agent-balances?page=" + (balancePage ?? 0)
+      : null,
+    mutation.revision,
+  );
+  function chooseAgent(id: string | undefined) {
+    setAgent(id);
+    setExpanded(null);
+    setSelected(null);
+    setBatch(null);
+    setHistoryId(null);
+    setPage(0);
+  }
+
+  async function openBatch(agentId: string) {
+    await mutation.run(async () => {
+      const rows = await read<Commission[]>(api, base + "/agent-balances/" + agentId + "/payable");
+      setBatch(rows);
+      setSelected(rows[0] ?? null);
+      setAdditional(rows.slice(1).map((row) => row.id));
+      setAction("payout");
+      setRequestKey(crypto.randomUUID());
+    });
+  }
+  const focusQuery = focus ? "&focus=" + encodeURIComponent(focus) : "";
   const commissions = useResource<Commission[]>(
-    view === "commissions" ? base + "/commissions?page=" + page : null,
+    view === "commissions"
+      ? base +
+          "/commissions?page=" +
+          page +
+          focusQuery +
+          (agent && businessId ? "&agent=" + agent : "")
+      : null,
     mutation.revision,
   );
   const payouts = useResource<Payout[]>(
-    view === "payouts" ? base + "/payouts?page=" + page : null,
+    view === "payouts" ? base + "/payouts?page=" + page + focusQuery : null,
     mutation.revision,
   );
   const history = useResource<CommissionEvent[]>(
     historyId ? base + "/commissions/" + historyId + "/events" : null,
     mutation.revision,
   );
-  const siblings = (commissions?.value ?? []).filter(
+  const siblings = (batch ?? commissions?.value ?? []).filter(
     (row) =>
       selected &&
       row.agentId === selected.agentId &&
@@ -154,9 +256,10 @@ export default function Ledger({
       row.id !== selected.id,
   );
   const settlementAmount =
-    BigInt(selected?.amount ?? 0) +
+    BigInt(selected?.amountExact ?? selected?.amount ?? 0) +
     siblings.reduce(
-      (total, row) => total + (additional.includes(row.id) ? BigInt(row.amount) : 0n),
+      (total, row) =>
+        total + (additional.includes(row.id) ? BigInt(row.amountExact ?? row.amount) : 0n),
       0n,
     );
   const resource = view === "commissions" ? commissions : payouts;
@@ -187,219 +290,578 @@ export default function Ledger({
         );
       }
       setSelected(null);
+      setBatch(null);
       onChanged?.();
     });
   }
-  return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {(["commissions", "payouts"] as const).map((v) => (
+  function recordForm(c: Commission) {
+    return (
+      <form onSubmit={submit} className="grid max-w-md gap-3 pt-2">
+        {action === "payout" ? (
+          <>
+            <p className="text-sm">
+              {t.explain} {c.payoutName || t.nameUnprovided} · {c.payoutPhone}
+            </p>
+            {siblings.length > 0 && (
+              <fieldset className="space-y-2">
+                <legend className="mb-2 text-sm font-semibold">{t.also}</legend>
+                {siblings.map((row) => (
+                  <label className="flex gap-2 text-sm" key={row.id}>
+                    <input
+                      type="checkbox"
+                      checked={additional.includes(row.id)}
+                      onChange={(event) => {
+                        setAdditional((items) =>
+                          event.target.checked
+                            ? [...items, row.id]
+                            : items.filter((id) => id !== row.id),
+                        );
+                        setRequestKey(crypto.randomUUID());
+                      }}
+                    />
+                    {row.orderReference} · {row.productName} · {formatMoney(row.amount)}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <Label>
+              {t.amount}
+              <Input name="amount" type="number" readOnly value={settlementAmount.toString()} />
+            </Label>
+            <Label>
+              {t.method}
+              <select className={selectClass} name="method">
+                {["MTN_MOMO", "ORANGE_MONEY", "BANK", "CASH"].map((v) => (
+                  <option key={v} value={v}>
+                    {methodLabel(v, language)}
+                  </option>
+                ))}
+              </select>
+            </Label>
+            <Label>
+              {t.reference}
+              <Input required maxLength={100} name="reference" />
+            </Label>
+            <Label>
+              {t.paidOn}
+              <Input name="paidOn" required type="date" />
+            </Label>
+          </>
+        ) : (
+          <Label>
+            {t.reason}
+            <Input name="reason" required maxLength={500} />
+          </Label>
+        )}
+        <div className="flex gap-2">
+          <Button type="submit" disabled={mutation.busy}>
+            {t.save}
+          </Button>
           <Button
-            key={v}
-            variant={view === v ? "default" : "outline"}
-            aria-pressed={view === v}
+            type="button"
+            variant="outline"
+            disabled={mutation.busy}
             onClick={() => {
               setSelected(null);
-              setHistoryId(null);
-              setPage(0);
-              setView(v);
+              setBatch(null);
             }}
           >
-            {t[v]}
+            {t.cancel}
           </Button>
-        ))}
+        </div>
+      </form>
+    );
+  }
+
+  function commissionDetails(c: Commission) {
+    return (
+      <div className="space-y-3">
+        {" "}
+        {!businessId && c.status === "PAYABLE" && !c.settled && (
+          <div className="space-y-2">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={contactId === c.id}
+              onClick={() => {
+                setContactId(contactId === c.id ? undefined : c.id);
+                setCopied(false);
+              }}
+            >
+              {t.contact}
+            </Button>
+            {contactId === c.id &&
+              (c.businessPhone ? (
+                <div className="flex flex-wrap items-end gap-2">
+                  <Label>
+                    {t.contact}
+                    <Input
+                      readOnly
+                      value={c.businessPhone}
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
+                  </Label>
+                  {/^\+?[0-9]{6,15}$/.test(c.businessPhone.replace(/[ .()-]/g, "")) && (
+                    <Button variant="outline" asChild>
+                      <a href={"tel:" + c.businessPhone.replace(/[ .()-]/g, "")}>{t.call}</a>
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      void navigator.clipboard?.writeText(c.businessPhone!).then(
+                        () => setCopied(true),
+                        () => setCopied(false),
+                      )
+                    }
+                  >
+                    {t.copy}
+                  </Button>
+                  {copied && <span role="status">{t.copied}</span>}
+                </div>
+              ) : (
+                <p className="text-sm">{t.contactMissing}</p>
+              ))}
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground">
+          {t.eligible} {formatMoney(c.basis)} ·{" "}
+          {c.kind === "PERCENT" ? c.value + "%" : formatMoney(c.value)} · {t.original}{" "}
+          {formatMoney(c.originalAmount)}
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={historyId === c.id}
+          onClick={() => setHistoryId(historyId === c.id ? null : c.id)}
+        >
+          {t.history}
+        </Button>
+        {historyId === c.id && (
+          <>
+            <Feedback
+              language={language}
+              loading={!history}
+              status={history?.status}
+              retry={mutation.refresh}
+            />
+            <ol className="space-y-2">
+              {history?.value?.map((event, index) => (
+                <li className="border-l-2 border-primary/25 pl-3 text-xs" key={index}>
+                  <strong>
+                    {t.statuses[event.status as keyof typeof t.statuses] ?? event.status}
+                  </strong>{" "}
+                  · {formatMoney(event.amount)} ·{" "}
+                  {new Date(event.createdAt).toLocaleString(language + "-CM")}
+                  {event.reason && (
+                    <p className="break-words text-muted-foreground">{event.reason}</p>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+        {manage && selected?.id !== c.id && c.status !== "DISPUTED" && (
+          <div className="flex flex-wrap gap-2">
+            {businessId && c.status === "PAYABLE" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelected(c);
+                  setBatch(null);
+                  setAction("payout");
+                  setAdditional([]);
+                  setRequestKey(crypto.randomUUID());
+                }}
+              >
+                {t.settle}
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSelected(c);
+                setBatch(null);
+                setAction("dispute");
+              }}
+            >
+              {t.dispute}
+            </Button>
+          </div>
+        )}
+        {selected?.id === c.id && !batch && recordForm(c)}
       </div>
+    );
+  }
+
+  return (
+    <section className="space-y-4">
+      {focus && (
+        <Button asChild variant="outline" size="sm">
+          <a
+            href={
+              businessId ? "/workspace/commissions?business=" + businessId : "/agent?tab=activity"
+            }
+          >
+            {language === "fr" ? "Voir tout le registre" : "Show full ledger"}
+          </a>
+        </Button>
+      )}
+      {!focus && (
+        <div className="flex flex-wrap gap-2">
+          {(["commissions", "payouts"] as const).map((v) => (
+            <Button
+              key={v}
+              variant={view === v ? "default" : "outline"}
+              aria-pressed={view === v}
+              onClick={() => {
+                chooseAgent(undefined);
+                setHistoryId(null);
+                setPage(0);
+                setView(v);
+              }}
+            >
+              {t[v]}
+            </Button>
+          ))}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={mutation.busy}
+            onClick={() => {
+              mutation.refresh();
+              onChanged?.();
+            }}
+          >
+            {language === "fr" ? "Actualiser" : "Refresh"}
+          </Button>
+        </div>
+      )}
       <Feedback
         language={language}
         loading={!resource}
         status={resource?.status ?? mutation.status}
         retry={mutation.refresh}
       />
-      {resource?.value?.length === 0 && <p className="text-sm text-muted-foreground">{t.none}</p>}
-      {commissions?.value?.map((c) => (
-        <Card key={c.id} className="space-y-2 p-4">
-          <div className="flex flex-wrap justify-between gap-2">
-            <h3 className="font-semibold">
-              {c.productName} × {c.quantity}
-            </h3>
-            <strong>{formatMoney(c.amount)}</strong>
-          </div>
-          <p className="text-sm">
-            {c.orderReference} · {businessId ? c.agentName : c.businessName} ·{" "}
-            {t.statuses[c.status as keyof typeof t.statuses] ?? c.status}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t.eligible} {formatMoney(c.basis)} ·{" "}
-            {c.kind === "PERCENT" ? c.value + "%" : formatMoney(c.value)} · {t.original}{" "}
-            {formatMoney(c.originalAmount)}
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-expanded={historyId === c.id}
-            onClick={() => setHistoryId(historyId === c.id ? null : c.id)}
-          >
-            {t.history}
-          </Button>
-          {historyId === c.id && (
-            <>
-              <Feedback
-                language={language}
-                loading={!history}
-                status={history?.status}
-                retry={mutation.refresh}
-              />
-              <ol className="space-y-2">
-                {history?.value?.map((event, index) => (
-                  <li className="border-l-2 border-primary/25 pl-3 text-xs" key={index}>
-                    <strong>
-                      {t.statuses[event.status as keyof typeof t.statuses] ?? event.status}
-                    </strong>{" "}
-                    · {formatMoney(event.amount)} ·{" "}
-                    {new Date(event.createdAt).toLocaleString(language + "-CM")}
-                    {event.reason && (
-                      <p className="break-words text-muted-foreground">{event.reason}</p>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-          {manage && selected?.id !== c.id && c.status !== "DISPUTED" && (
-            <div className="flex flex-wrap gap-2">
-              {businessId && c.status === "PAYABLE" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSelected(c);
-                    setAction("payout");
-                    setAdditional([]);
-                    setRequestKey(crypto.randomUUID());
-                  }}
-                >
-                  {t.settle}
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setSelected(c);
-                  setAction("dispute");
-                }}
-              >
-                {t.dispute}
+      {businessId && view === "commissions" && balances?.value && balances.value.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">{t.byAgent}</h2>
+            {agent && (
+              <Button variant="outline" onClick={() => chooseAgent(undefined)}>
+                {t.showAll}
               </Button>
-            </div>
-          )}
-          {selected?.id === c.id && (
-            <form onSubmit={submit} className="grid max-w-md gap-3 pt-2">
-              {action === "payout" ? (
-                <>
-                  <p className="text-sm">
-                    {t.explain} {c.payoutPhone}
-                  </p>
-                  {siblings.length > 0 && (
-                    <fieldset className="space-y-2">
-                      <legend className="mb-2 text-sm font-semibold">{t.also}</legend>
-                      {siblings.map((row) => (
-                        <label className="flex gap-2 text-sm" key={row.id}>
-                          <input
-                            type="checkbox"
-                            checked={additional.includes(row.id)}
-                            onChange={(event) => {
-                              setAdditional((items) =>
-                                event.target.checked
-                                  ? [...items, row.id]
-                                  : items.filter((id) => id !== row.id),
-                              );
-                              setRequestKey(crypto.randomUUID());
-                            }}
-                          />
-                          {row.orderReference} · {row.productName} · {formatMoney(row.amount)}
-                        </label>
-                      ))}
-                    </fieldset>
-                  )}
-                  <Label>
-                    {t.amount}
-                    <Input
-                      name="amount"
-                      type="number"
-                      readOnly
-                      value={settlementAmount.toString()}
-                    />
-                  </Label>
-                  <Label>
-                    {t.method}
-                    <select className={selectClass} name="method">
-                      {["MTN_MOMO", "ORANGE_MONEY", "BANK", "CASH"].map((v) => (
-                        <option key={v} value={v}>
-                          {methodLabel(v, language)}
-                        </option>
-                      ))}
-                    </select>
-                  </Label>
-                  <Label>
-                    {t.reference}
-                    <Input required maxLength={100} name="reference" />
-                  </Label>
-                  <Label>
-                    {t.paidOn}
-                    <Input name="paidOn" required type="date" />
-                  </Label>
-                </>
-              ) : (
-                <Label>
-                  {t.reason}
-                  <Input name="reason" required maxLength={500} />
-                </Label>
-              )}
-              <div className="flex gap-2">
-                <Button type="submit" disabled={mutation.busy}>
-                  {t.save}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={mutation.busy}
-                  onClick={() => setSelected(null)}
-                >
-                  {t.cancel}
-                </Button>
-              </div>
-            </form>
-          )}
-        </Card>
-      ))}
-      {payouts?.value?.map((p) => (
-        <Card key={p.id} className="space-y-1 p-4">
-          <div className="flex justify-between gap-2">
-            <strong>{p.businessName}</strong>
-            <strong>{formatMoney(p.amount)}</strong>
+            )}
           </div>
-          <p className="text-sm">
-            {p.paidOn} · {methodLabel(p.method, language)} · {p.reference}
-          </p>
-          <details className="break-words text-xs">
-            <summary>
-              {t.allocations} ({p.commissionIds.length})
-            </summary>
-            <ul>
-              {p.commissionIds.map((id) => (
-                <li key={id}>{id}</li>
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <Table aria-label={t.byAgent}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">{t.agent}</TableHead>
+                  <TableHead scope="col" className="hidden lg:table-cell">
+                    {t.statuses.PENDING}
+                  </TableHead>
+                  <TableHead scope="col">{t.statuses.PAYABLE}</TableHead>
+                  <TableHead scope="col" className="hidden md:table-cell">
+                    {t.statuses.PAID}
+                  </TableHead>
+                  <TableHead scope="col" className="hidden lg:table-cell">
+                    {t.statuses.DISPUTED}
+                  </TableHead>
+                  <TableHead scope="col">
+                    <span className="sr-only">{t.batch}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {balances.value.map((row) => (
+                  <Fragment key={row.agentId}>
+                    <TableRow>
+                      <TableCell>
+                        <button
+                          type="button"
+                          className="text-left text-sm font-semibold text-primary underline underline-offset-4"
+                          aria-pressed={agent === row.agentId}
+                          onClick={() => chooseAgent(row.agentId)}
+                          aria-label={t.showAgent + " · " + (row.agentName || row.agentId)}
+                        >
+                          {row.agentName || t.agent}
+                        </button>
+                        <p className="text-xs text-muted-foreground">{row.agentId.slice(0, 8)}</p>
+                        <p className="text-xs lg:hidden">
+                          {t.statuses.PENDING} {formatMoney(row.pending)}
+                        </p>
+                        <p className="text-xs md:hidden">
+                          {t.statuses.PAID} {formatMoney(row.paid)}
+                        </p>
+                        {Number(row.disputed) > 0 && (
+                          <p className="text-xs lg:hidden">
+                            {t.statuses.DISPUTED} {formatMoney(row.disputed)}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell tabular-nums">
+                        {formatMoney(row.pending)}
+                      </TableCell>
+                      <TableCell className="font-semibold tabular-nums">
+                        {formatMoney(row.payable)}
+                        {BigInt(row.overdue ?? "0") > 0n && (
+                          <p className="text-xs font-medium text-destructive">
+                            {language === "fr" ? "En retard" : "Overdue"}: {wholeMoney(row.overdue)}
+                          </p>
+                        )}
+                        {row.dueOn && (
+                          <p className="text-xs font-normal text-muted-foreground">
+                            {language === "fr" ? "Échéance" : "Due"}: {dueDate(row.dueOn, language)}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell tabular-nums">
+                        {formatMoney(row.paid)}
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell tabular-nums">
+                        {formatMoney(row.disputed)}
+                      </TableCell>
+                      <TableCell>
+                        {manage && row.payableCount > 0 && (
+                          <Button
+                            size="sm"
+                            aria-label={t.batch + " (" + row.payableCount + ")"}
+                            disabled={mutation.busy}
+                            onClick={() => void openBatch(row.agentId)}
+                          >
+                            <span className="hidden sm:inline">
+                              {t.batch} ({row.payableCount})
+                            </span>
+                            <span className="sm:hidden">
+                              {language === "fr" ? "Versement" : "Payout"} ({row.payableCount})
+                            </span>
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                    {batch && selected?.agentId === row.agentId && (
+                      <TableRow>
+                        <TableCell colSpan={6} className="bg-secondary/20">
+                          <p className="mb-3 text-sm font-semibold">
+                            {row.agentName || t.agent} · {t.batchHelp}
+                          </p>
+                          {recordForm(selected)}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          {batch?.length === 0 && <p role="status">{t.stale}</p>}
+          <Pager
+            language={language}
+            count={balances.value.length}
+            page={balancePage ?? 0}
+            setPage={(next) => {
+              chooseAgent(undefined);
+              setBalancePage(next);
+            }}
+          />
+        </section>
+      )}
+      {balances?.status !== undefined && (
+        <Feedback language={language} status={balances.status} retry={mutation.refresh} />
+      )}
+      {resource?.value?.length === 0 && <p className="text-sm text-muted-foreground">{t.none}</p>}
+      {commissions?.value && commissions.value.length > 0 && (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <Table aria-label={t.commissions}>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">
+                  {businessId
+                    ? language === "fr"
+                      ? "Commande / agent"
+                      : "Order / agent"
+                    : language === "fr"
+                      ? "Commande / entreprise"
+                      : "Order / business"}
+                </TableHead>
+                <TableHead scope="col" className="hidden md:table-cell">
+                  {language === "fr" ? "Produit" : "Product"}
+                </TableHead>
+                <TableHead scope="col" className="hidden md:table-cell">
+                  {language === "fr" ? "Statut" : "Status"}
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  {t.current}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {commissions.value.map((c) => (
+                <Fragment key={c.id}>
+                  <TableRow>
+                    <TableCell>
+                      <button
+                        className="text-left text-xs font-semibold text-primary underline underline-offset-4"
+                        type="button"
+                        aria-expanded={expanded === c.id || Boolean(focus)}
+                        onClick={() => {
+                          setExpanded(expanded === c.id ? null : c.id);
+                          setSelected(null);
+                          setBatch(null);
+                        }}
+                      >
+                        {c.orderReference} · {c.productName}
+                      </button>
+                      <p className="text-xs text-muted-foreground">
+                        {businessId
+                          ? (c.agentName || t.agent) + " · " + c.agentId.slice(0, 8)
+                          : c.businessName}
+                      </p>
+                      <p className="text-xs md:hidden">
+                        {t.statuses[c.status as keyof typeof t.statuses] ?? c.status}
+                      </p>
+                      {c.dueOn && (
+                        <p
+                          className={`text-xs ${c.overdue ? "font-medium text-destructive" : "text-muted-foreground"}`}
+                        >
+                          {c.overdue
+                            ? language === "fr"
+                              ? "En retard"
+                              : "Overdue"
+                            : language === "fr"
+                              ? "Échéance"
+                              : "Due"}
+                          : {dueDate(c.dueOn, language)}
+                        </p>
+                      )}
+                      {c.settled && c.status !== "PAID" && (
+                        <p className="text-xs">{t.alreadyPaid}</p>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {c.productName} × {c.quantity}
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      <StatusBadge
+                        value={c.status}
+                        label={t.statuses[c.status as keyof typeof t.statuses] ?? c.status}
+                      />
+                    </TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {formatMoney(c.amount)}
+                    </TableCell>
+                  </TableRow>
+                  {(expanded === c.id || focus) && (
+                    <TableRow>
+                      <TableCell colSpan={4} className="bg-secondary/20 p-4">
+                        {commissionDetails(c)}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
               ))}
-            </ul>
-          </details>
-        </Card>
-      ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+      {payouts?.value && payouts.value.length > 0 && (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <Table aria-label={t.payouts}>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">
+                  {businessId ? t.agent : language === "fr" ? "Entreprise" : "Business"}
+                </TableHead>
+                <TableHead scope="col">{t.reference}</TableHead>
+                <TableHead scope="col" className="hidden md:table-cell">
+                  {t.paidOn}
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  {t.amount}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {payouts.value.map((p) => (
+                <Fragment key={p.id}>
+                  <TableRow>
+                    <TableCell className="max-w-36 break-words">
+                      {businessId ? p.agentName || t.agent : p.businessName}
+                      <p className="text-xs text-muted-foreground">
+                        {methodLabel(p.method, language)}
+                      </p>
+                      <p className="mt-1 text-xs">{receiptLabel(p.receiptStatus, language)}</p>
+                    </TableCell>
+                    <TableCell className="max-w-48 break-all">
+                      <button
+                        type="button"
+                        className="text-left font-medium text-primary underline underline-offset-4"
+                        aria-expanded={expanded === p.id || Boolean(focus)}
+                        onClick={() => setExpanded(expanded === p.id ? null : p.id)}
+                      >
+                        {p.reference}
+                      </button>
+                      <p className="text-xs text-muted-foreground md:hidden">{p.paidOn}</p>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">{p.paidOn}</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {formatMoney(p.amount)}
+                    </TableCell>
+                  </TableRow>
+                  {(expanded === p.id || focus) && (
+                    <TableRow>
+                      <TableCell colSpan={4} className="bg-secondary/20 p-4 align-top">
+                        <PayoutResponse
+                          receipt={p}
+                          businessId={businessId}
+                          language={language}
+                          onChanged={() => {
+                            mutation.refresh();
+                            onChanged?.();
+                          }}
+                        />
+                        <details className="mt-4 text-xs">
+                          <summary className="cursor-pointer font-medium">
+                            {t.allocations} ({p.commissionIds.length})
+                          </summary>
+                          <ul className="mt-2 space-y-2">
+                            {p.commissionIds.map((id, index) => (
+                              <li key={id}>
+                                <a
+                                  className="font-medium text-primary underline underline-offset-4"
+                                  href={
+                                    businessId
+                                      ? `/workspace/commissions?business=${businessId}&focus=${id}`
+                                      : `/agent?tab=activity&focus=${id}`
+                                  }
+                                >
+                                  {language === "fr" ? "Voir la commission" : "View commission"}{" "}
+                                  {index + 1}
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
       {resource?.value && (
         <Pager
           page={page}
           count={resource.value.length}
           setPage={(v) => {
             setSelected(null);
+            setBatch(null);
+            setExpanded(null);
             setPage(v);
           }}
           language={language}

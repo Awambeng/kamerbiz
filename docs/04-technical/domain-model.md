@@ -34,12 +34,14 @@ The agent network is an additional acquisition channel. It is not a prerequisite
 | Customer             | A business-scoped customer record. Guest checkout is supported; a customer account is not required.         |
 | Order                | A checkout belonging to exactly one business in the first release.                                          |
 | Order item           | A product and quantity within an order. Optional agent attribution and commission snapshot are stored here. |
+| Shop sale receipt    | Original payment method, reference, recorder and retry identity for a completed physical purchase.          |
 | Payment submission   | Customer-provided transaction reference and optional private evidence.                                      |
 | Payment review       | Vendor's recorded decision after checking its actual payment account.                                       |
 | Fulfilment           | Vendor's preparation, pickup or delivery progress.                                                          |
 | Agent commission     | Commission calculation and current state for an attributed order item.                                      |
 | Commission event     | Append-only history of commission state changes and adjustments.                                            |
 | Vendor payout        | A vendor-recorded external payment to an agent.                                                             |
+| Payout response      | Separately audited agent confirmation or discrepancy, preserving the original external transfer.            |
 | Vendor payout item   | Allocates part or all of a payout to specific payable commission records.                                   |
 | Audit event          | Records important security, order, payment, attribution and financial actions.                              |
 
@@ -68,6 +70,8 @@ erDiagram
     ORDER_ITEM ||--o| AGENT_COMMISSION : may_generate
     AGENT_PROFILE ||--o{ AGENT_COMMISSION : earns
     AGENT_COMMISSION ||--o{ COMMISSION_EVENT : history
+    CUSTOMER_ORDER ||--o| SHOP_SALE_RECEIPT : may_have
+    USER ||--o{ SHOP_SALE_RECEIPT : records
     CUSTOMER_ORDER ||--o{ PAYMENT_SUBMISSION : has
     PAYMENT_SUBMISSION ||--o{ PAYMENT_REVIEW : reviewed_by
     CUSTOMER_ORDER ||--o{ FULFILMENT : fulfilled_through
@@ -115,8 +119,10 @@ erDiagram
 4. A customer can return and buy again within that window without clicking the link again.
 5. The latest valid agent referral wins when multiple agents refer the same product for the same browser/customer context.
 6. A direct visit does not erase an unexpired valid referral.
-7. A direct order with no valid attribution remains a direct sale and generates no agent commission.
+7. A direct online order with no valid attribution remains a direct sale and generates no agent commission.
 8. Attribution is copied onto the relevant order item at checkout. Historical order items must not change when a referral link or promotion is later disabled.
+
+Physical sales can instead use an agent sales code. The owner or manager reviews current eligible terms and confirms payment and handover; the resulting commission enters the existing ledger without creating a referral click. See the [physical-sale rules](../05-delivery/shop-sales-plan.md).
 
 ### First-release technical behaviour
 
@@ -170,3 +176,11 @@ The pilot calculates earnings from net merchandise, excludes delivery and tax, a
 ## 9. Questions deliberately not assumed
 
 See `docs/06-decisions/open-questions.md` for decisions still needed, including retention of financial history, cross-device identity and fraud review.
+
+## Personal agent storefront
+
+An enrolled agent owns at most one draft/published storefront with a stable public slug, name, introduction and optional bounded photo. Its ordered product selections can span businesses and reference the same agent's reusable product referral links. Public visibility depends on current agent, seller and product eligibility. The storefront organizes discovery; each business remains the seller and owns checkout, payment, fulfilment and financial records. See the [HTTP contract](agent-network-api.md#personal-storefront) and [schema](database-design.md#personal-agent-collections-v814).
+
+## Owner identity and shop verification
+
+A shop has one current verification application submitted by its owner, with replacement submissions and review history. Its private evidence establishes an identity and a connection to that shop; Google authentication remains a separate identity-provider concern. Designated administrators review current documents, attest to both checks and record a reason. The public badge reveals only a qualifying live outcome. Evidence access and decisions are audited, retention is snapshotted per submission, profile identity changes invalidate review and owner withdrawal removes verification/evidence. See [ADR 0006](../06-decisions/ADR-0006-google-and-shop-verification.md).

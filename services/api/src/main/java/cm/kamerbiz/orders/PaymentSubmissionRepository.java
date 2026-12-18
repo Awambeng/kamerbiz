@@ -15,9 +15,24 @@ public interface PaymentSubmissionRepository extends JpaRepository<PaymentSubmis
 
   List<PaymentSubmission> findAllByBusinessIdOrderBySubmittedAtDesc(UUID businessId);
 
+  @Query(
+      """
+      select p from PaymentSubmission p join CustomerOrder o on o.id = p.orderId and o.businessId = p.businessId
+      where p.businessId = :businessId
+        and (:status = '' or p.status = :status)
+        and (:search = '' or locate(:search, lower(o.reference)) > 0
+          or locate(:search, lower(p.transactionReference)) > 0)
+      order by p.submittedAt desc, p.id asc
+      """)
+  org.springframework.data.domain.Slice<PaymentSubmission> findVendorQueue(
+      UUID businessId,
+      String search,
+      String status,
+      org.springframework.data.domain.Pageable pageable);
+
   org.springframework.data.domain.Slice<PaymentSubmission>
-      findAllByBusinessIdOrderBySubmittedAtDescIdAsc(
-          UUID businessId, org.springframework.data.domain.Pageable pageable);
+      findAllByBusinessIdAndOrderIdOrderByAttemptNumberDesc(
+          UUID businessId, UUID orderId, org.springframework.data.domain.Pageable pageable);
 
   @Query(
       value =

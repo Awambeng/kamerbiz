@@ -90,7 +90,7 @@ public class PaymentService {
       String recipientName,
       String paymentNumber,
       boolean enabled) {
-    authorization.requireMembership(jwt, businessId, EDITORS);
+    authorization.requireMembership(jwt, businessId, Set.of(BusinessRole.OWNER));
     String normalized = type == null ? "" : type.trim().toUpperCase(java.util.Locale.ROOT);
     if (!Set.of("MTN_MOMO", "ORANGE_MONEY").contains(normalized)
         || recipientName == null
@@ -291,10 +291,24 @@ public class PaymentService {
 
   @Transactional(readOnly = true)
   public VendorPage<PaymentSubmissionView> page(Jwt jwt, UUID businessId, int page) {
+    return page(jwt, businessId, page, null);
+  }
+
+  @Transactional(readOnly = true)
+  public VendorPage<PaymentSubmissionView> page(Jwt jwt, UUID businessId, int page, UUID focus) {
+    return page(jwt, businessId, page, focus, "", "");
+  }
+
+  @Transactional(readOnly = true)
+  public VendorPage<PaymentSubmissionView> page(
+      Jwt jwt, UUID businessId, int page, UUID focus, String search, String status) {
     authorization.requireMembership(jwt, businessId, VIEWERS);
+    var request = VendorPage.request(page);
     var result =
-        submissions.findAllByBusinessIdOrderBySubmittedAtDescIdAsc(
-            businessId, VendorPage.request(page));
+        focus == null
+            ? submissions.findVendorQueue(businessId, VendorPage.search(search), status, request)
+            : submissions.findAllByBusinessIdAndOrderIdOrderByAttemptNumberDesc(
+                businessId, focus, request);
     return new VendorPage<>(vendorPayments(businessId, result.getContent()), result.hasNext());
   }
 

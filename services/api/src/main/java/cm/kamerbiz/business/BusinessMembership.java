@@ -36,6 +36,20 @@ public class BusinessMembership {
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
+  @Column(name = "refund_grant")
+  private boolean refundGrant;
+
+  @Column(name = "export_grant")
+  private boolean exportGrant;
+
+  public boolean canRefund() {
+    return role == BusinessRole.OWNER || role == BusinessRole.MANAGER && refundGrant;
+  }
+
+  public boolean canExport() {
+    return role == BusinessRole.OWNER || role == BusinessRole.MANAGER && exportGrant;
+  }
+
   protected BusinessMembership() {}
 
   public BusinessMembership(UUID businessId, UserAccount user, BusinessRole role) {

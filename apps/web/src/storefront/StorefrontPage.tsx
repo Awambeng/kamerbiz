@@ -1,3 +1,5 @@
+import { PublicVerificationBadge } from "./VerificationBadge";
+import ProductGallery from "./ProductGallery";
 import { decimalAmount, displayAmount, minorUnits } from "./checkoutAmounts.mjs";
 import { useLanguage } from "../lib/language";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
@@ -28,6 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { updateWithViewTransition } from "@/lib/view-transition";
+import ShareOrder, { type ShareableOrder } from "../orders/ShareOrder";
 import CheckoutPayment, { type CheckoutReservation } from "./CheckoutPayment";
 
 type Product = {
@@ -38,6 +41,7 @@ type Product = {
   price: number;
   stockQuantity: number;
   imageUrl: string | null;
+  imageUrls?: string[];
 };
 
 type PaymentMethod = { id: string; type: string };
@@ -105,7 +109,6 @@ const words = {
     payTitle: "Payment",
     payHelp: "You pay the store directly. They check the transfer before preparing your order.",
     visit: "Visit the store",
-    footerHelp: "Order directly from independent Cameroonian businesses.",
     checkout: "Checkout",
     basket: "Basket",
     name: "Your name",
@@ -143,7 +146,6 @@ const words = {
     secure: "Your order goes directly to the store",
     themeToggle: "Switch between light and dark mode",
     language: "Language",
-    footerTagline: "Stronger businesses. A stronger Cameroon.",
   },
   fr: {
     loading: "Ouverture de la boutique...",
@@ -193,7 +195,6 @@ const words = {
     payHelp:
       "Payez la boutique directement après la commande. C'est la boutique qui confirme le paiement.",
     visit: "Coordonnées de la boutique",
-    footerHelp: "Commandez directement auprès d'entreprises camerounaises indépendantes.",
     checkout: "Commander",
     basket: "Panier",
     name: "Votre nom",
@@ -231,7 +232,6 @@ const words = {
     secure: "Votre commande va directement à la boutique",
     themeToggle: "Passer en mode clair ou sombre",
     language: "Langue",
-    footerTagline: "Des entreprises plus fortes. Un Cameroun plus fort.",
   },
 } as const;
 
@@ -299,6 +299,8 @@ export default function StorefrontPage() {
   const [reservation, setReservation] = useState<CheckoutReservation | null>(null);
   const [resumeUrl, setResumeUrl] = useState("");
   const reservationRequest = useRef<{ payload: string; token: string } | null>(null);
+  const [shareOrder, setShareOrder] = useState<ShareableOrder | null>(null);
+  const [failedImages, setFailedImages] = useState(new Set<string>());
   const storeEndpoint = `/api/v1/public/stores/${encodeURIComponent(slug)}`;
   const resumeKey = `kamerbiz-checkout:${slug}`;
 
@@ -552,7 +554,15 @@ export default function StorefrontPage() {
       }
       if (!response.ok) throw new Error();
       rememberCheckout(`/track/${reservationRequest.current.token}`);
-      setReservation((await response.json()) as CheckoutReservation);
+      const created = (await response.json()) as CheckoutReservation;
+      setReservation(created);
+      setShareOrder({
+        ...created,
+        items: orderLines.map((product) => ({
+          name: product.name,
+          quantity: lineQuantity(product),
+        })),
+      });
       window.scrollTo({ top: 0, behavior: "instant" });
     } catch {
       setError(t.failed);
@@ -695,6 +705,11 @@ export default function StorefrontPage() {
               {t.continueShopping}
             </Button>
           </div>
+          {shareOrder?.statusUrl && (
+            <div className="mt-4">
+              <ShareOrder order={shareOrder} storeName={store.name} phone={phone} language={lang} />
+            </div>
+          )}
         </section>
       </main>
     );
@@ -728,6 +743,11 @@ export default function StorefrontPage() {
               void refreshCheckout();
             }}
           />
+          {shareOrder?.statusUrl && (
+            <div className="mt-4">
+              <ShareOrder order={shareOrder} storeName={store.name} phone={phone} language={lang} />
+            </div>
+          )}
         </section>
       </main>
     );
@@ -895,9 +915,14 @@ export default function StorefrontPage() {
                     {orderLines.map((product) => (
                       <li key={product.id} className="flex items-start gap-3">
                         <div className="size-14 shrink-0 overflow-hidden rounded-xl bg-secondary">
-                          {product.imageUrl ? (
+                          {product.imageUrl && !failedImages.has(product.imageUrl) ? (
                             <img
                               src={product.imageUrl}
+                              onError={() =>
+                                setFailedImages((current) =>
+                                  new Set(current).add(product.imageUrl!),
+                                )
+                              }
                               alt=""
                               loading="lazy"
                               decoding="async"
@@ -1067,27 +1092,15 @@ export default function StorefrontPage() {
 
           <div className="mt-5 grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
             <div className="lg:sticky lg:top-24 lg:self-start">
-              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 bg-secondary/60">
-                {activeProduct.imageUrl ? (
-                  <img
-                    src={activeProduct.imageUrl}
-                    alt={activeProduct.name}
-                    decoding="async"
-                    className="size-full object-contain"
-                  />
-                ) : (
-                  <div className="grid size-full place-items-baseline bg-[linear-gradient(160deg,#f3eee2,#ebe4d5)] p-10 dark:bg-secondary dark:bg-none">
-                    <span className="self-center font-display text-[22vw] leading-none text-primary/15 lg:text-[10rem]">
-                      {activeProduct.name.slice(0, 1)}
-                    </span>
-                  </div>
-                )}
-                <span
-                  className={`absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.1em] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] ${stock.tone}`}
-                >
-                  {stock.label}
-                </span>
-              </div>
+              <ProductGallery
+                key={activeProduct.id}
+                images={
+                  activeProduct.imageUrls ??
+                  (activeProduct.imageUrl ? [activeProduct.imageUrl] : [])
+                }
+                name={activeProduct.name}
+                language={lang}
+              />
             </div>
 
             <div className="flex flex-col">
@@ -1095,6 +1108,7 @@ export default function StorefrontPage() {
                 {activeProduct.category && (
                   <Badge variant="outline">{activeProduct.category}</Badge>
                 )}
+                <Badge variant="outline">{stock.label}</Badge>
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <Store className="size-3" aria-hidden="true" />
                   {store.name}
@@ -1238,9 +1252,12 @@ export default function StorefrontPage() {
                       aria-label={product.name}
                       className="block aspect-[4/3] overflow-hidden bg-secondary"
                     >
-                      {product.imageUrl ? (
+                      {product.imageUrl && !failedImages.has(product.imageUrl) ? (
                         <img
                           src={product.imageUrl}
+                          onError={() =>
+                            setFailedImages((current) => new Set(current).add(product.imageUrl!))
+                          }
                           alt={product.name}
                           loading="lazy"
                           decoding="async"
@@ -1272,89 +1289,66 @@ export default function StorefrontPage() {
     );
   }
 
-  const bannerProducts = products.filter((product) => product.imageUrl).slice(0, 3);
-
   return (
     <main className={`surface-paper flex min-h-screen flex-col ${cartCount ? "pb-20" : ""}`}>
       {header}
 
       <section aria-labelledby="store-name" className="border-b border-border/70 bg-card">
-        <div
-          aria-hidden="true"
-          className={`relative grid grid-flow-col auto-cols-fr gap-px overflow-hidden bg-[linear-gradient(110deg,#1a3f30,#24523d_62%,#3b6a50)] ${
-            bannerProducts.length ? "h-36 sm:h-48 lg:h-56" : "h-20 sm:h-24"
-          }`}
-        >
-          {bannerProducts.map((product, index) => (
-            <img
-              key={product.id}
-              src={product.imageUrl ?? undefined}
-              alt=""
-              decoding="async"
-              fetchPriority={index === 0 ? "high" : "auto"}
-              className="size-full min-h-0 min-w-0 object-cover object-[center_35%]"
-            />
-          ))}
-          <div className="absolute inset-0 bg-gradient-to-t from-brand-forest-deep/55 via-transparent to-transparent" />
-        </div>
-
-        <div className="relative mx-auto w-full max-w-7xl px-4 pb-5 sm:px-6 sm:pb-6">
-          <div className="-mt-8 grid size-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-full border-4 border-card bg-secondary sm:absolute sm:-top-9 sm:left-6 sm:mt-0 sm:size-24">
-            {store.logoUrl ? (
-              <img src={store.logoUrl} alt="" className="size-full object-cover" />
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-4 py-6 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-x-6 sm:px-6 sm:py-8">
+          <div className="grid size-18 place-items-center overflow-hidden rounded-2xl border border-border/70 bg-white p-3 sm:size-24">
+            {store.logoUrl && !failedImages.has(store.logoUrl) ? (
+              <img
+                src={store.logoUrl}
+                alt={store.name}
+                onError={() => setFailedImages((current) => new Set(current).add(store.logoUrl!))}
+                className="size-full object-contain"
+              />
             ) : (
-              <span className="font-display text-3xl font-semibold text-brand-forest">
+              <span className="font-display text-4xl font-semibold text-brand-forest">
                 {store.name.slice(0, 1)}
               </span>
             )}
           </div>
-          <div className="grid gap-4 pt-2.5 sm:pl-28 sm:pt-4 lg:grid-cols-[minmax(10rem,0.85fr)_minmax(12rem,1fr)_auto] lg:items-center lg:gap-6">
-            <div className="min-w-0">
-              <h1
-                id="store-name"
-                className="display-title text-[2.5rem] leading-none break-words text-brand-forest sm:text-5xl"
-              >
-                {store.name}
-              </h1>
-              {location && (
-                <p className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-muted-foreground">
-                  <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  {location}
-                </p>
-              )}
-            </div>
-            <p className="max-w-lg text-sm leading-relaxed break-words text-muted-foreground">
-              {store.description || t.secure}
-            </p>
-            {(products.length > 0 || whatsappHref || store.phone) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {products.length > 0 && (
-                  <Button asChild variant="accent" className="rounded-full px-4">
-                    <a href="#products">
-                      {t.browse}
-                      <ArrowRight aria-hidden="true" />
-                    </a>
-                  </Button>
-                )}
-                {whatsappHref && (
-                  <Button asChild variant="outline" className="rounded-full px-4">
-                    <a href={whatsappHref} target="_blank" rel="noreferrer">
-                      <MessageCircle aria-hidden="true" />
-                      {t.whatsapp}
-                    </a>
-                  </Button>
-                )}
-                {!whatsappHref && store.phone && (
-                  <Button asChild variant="outline" className="rounded-full px-4">
-                    <a href={`tel:${store.phone}`}>
-                      <Phone aria-hidden="true" />
-                      {t.call}
-                    </a>
-                  </Button>
-                )}
-              </div>
+          <div className="min-w-0">
+            <h1
+              id="store-name"
+              className="display-title text-3xl leading-tight break-words text-brand-forest sm:text-4xl"
+            >
+              {store.name}
+            </h1>
+            <PublicVerificationBadge slug={store.slug} language={lang} />
+            {location && (
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <MapPin className="size-4 shrink-0" aria-hidden="true" />
+                {location}
+              </p>
             )}
           </div>
+          {store.description && (
+            <p className="col-span-2 max-w-2xl text-sm leading-relaxed break-words text-muted-foreground sm:col-start-2">
+              {store.description}
+            </p>
+          )}
+          {(whatsappHref || store.phone) && (
+            <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1 sm:col-start-3 sm:row-start-1">
+              {whatsappHref && (
+                <Button asChild variant="outline" className="rounded-full">
+                  <a href={whatsappHref} target="_blank" rel="noreferrer">
+                    <MessageCircle aria-hidden="true" />
+                    {t.whatsapp}
+                  </a>
+                </Button>
+              )}
+              {store.phone && (
+                <Button asChild variant="outline" className="rounded-full">
+                  <a href={"tel:" + store.phone}>
+                    <Phone aria-hidden="true" />
+                    {t.call}
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -1398,22 +1392,6 @@ export default function StorefrontPage() {
                     />
                   ))}
                 </nav>
-              </Card>
-
-              <Card className="overflow-hidden border-border/70 bg-secondary/60 shadow-none">
-                <CardContent className="p-4">
-                  <h2 className="text-sm font-semibold">{t.howTitle}</h2>
-                  <ol className="mt-3 space-y-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                    {[t.howOne, t.howTwo, t.howThree].map((step, index) => (
-                      <li key={step} className="flex gap-2.5">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-card text-[10px] font-bold text-primary ring-1 ring-border/70">
-                          {index + 1}
-                        </span>
-                        {step}
-                      </li>
-                    ))}
-                  </ol>
-                </CardContent>
               </Card>
             </div>
           </aside>
@@ -1500,9 +1478,12 @@ export default function StorefrontPage() {
                         aria-label={product.name}
                         className="relative block aspect-[5/4] overflow-hidden bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                       >
-                        {product.imageUrl ? (
+                        {product.imageUrl && !failedImages.has(product.imageUrl) ? (
                           <img
                             src={product.imageUrl}
+                            onError={() =>
+                              setFailedImages((current) => new Set(current).add(product.imageUrl!))
+                            }
                             alt={product.name}
                             loading="lazy"
                             decoding="async"
@@ -1512,6 +1493,11 @@ export default function StorefrontPage() {
                           <div className="grid size-full place-items-center font-display text-5xl text-brand-forest/35">
                             {product.name.slice(0, 1)}
                           </div>
+                        )}
+                        {(product.imageUrls?.length ?? 0) > 1 && (
+                          <span className="absolute bottom-2 left-2 rounded-full bg-card/95 px-2 py-1 text-xs">
+                            {product.imageUrls!.length} photos
+                          </span>
                         )}
                         <span
                           className={`absolute right-2 top-2 rounded-full px-2 py-1 text-[11px] font-semibold ${stock.tone}`}
@@ -1528,7 +1514,7 @@ export default function StorefrontPage() {
                         <a
                           href={`/store/${store.slug}/p/${product.id}`}
                           onClick={(event) => openProduct(product.id, event)}
-                          className="line-clamp-2 block text-sm font-semibold leading-snug break-words hover:underline"
+                          className="line-clamp-2 block min-h-10 text-sm font-semibold leading-5 break-words hover:underline"
                         >
                           {product.name}
                         </a>
@@ -1545,7 +1531,7 @@ export default function StorefrontPage() {
                         </Button>
                         <Button
                           variant="outline"
-                          className="mt-auto h-auto min-h-11 w-full gap-1.5 rounded-lg px-2 py-2 text-xs whitespace-normal"
+                          className="h-auto min-h-11 w-full gap-1.5 rounded-lg px-2 py-2 text-xs whitespace-normal"
                           disabled={inCart >= Math.min(product.stockQuantity, 100)}
                           onClick={() => addToCart(product)}
                           aria-label={`${t.addLong}: ${product.name}`}
@@ -1577,76 +1563,29 @@ export default function StorefrontPage() {
         </div>
       </section>
 
-      <footer className="on-forest mt-auto bg-brand-forest-deep text-primary-foreground">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <a href="/" aria-label="KamerBiz home" className="inline-block rounded-lg">
-              <Logo inverted compact />
-            </a>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-primary-foreground/85">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-primary-foreground">
-                <Store className="size-4" aria-hidden="true" />
-                {store.name}
-              </span>
-              {location && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="size-4" aria-hidden="true" />
-                  {location}
-                </span>
-              )}
-              {store.phone && (
-                <a
-                  href={`tel:${store.phone}`}
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-primary-foreground"
-                >
-                  <Phone className="size-4" aria-hidden="true" />
-                  {store.phone}
-                </a>
-              )}
-              {whatsappHref && (
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-primary-foreground"
-                >
-                  <MessageCircle className="size-4" aria-hidden="true" />
-                  {t.whatsapp}
-                </a>
-              )}
-            </div>
-          </div>
-
+      <footer className="mt-auto border-t border-border/60 px-4 py-4 text-xs text-muted-foreground">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {paymentMethods.length > 0 && (
-              <div className="flex items-center gap-2.5">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-foreground/70">
-                  {t.payTitle}
-                </span>
-                <ul className="flex items-center gap-1.5">
-                  {paymentMethods.slice(0, 3).map((item) => (
-                    <li key={item.id} title={paymentLabel(item.type, t.unknownPaymentMethod)}>
-                      <PaymentMark type={item.type} className="h-6 w-9 rounded" />
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <span>{store.name}</span>
+            {store.phone && (
+              <a href={`tel:${store.phone}`} className="underline underline-offset-4">
+                {store.phone}
+              </a>
             )}
-            <a
-              href="/"
-              className="text-xs font-semibold text-primary-foreground/85 transition-colors hover:text-primary-foreground"
-            >
-              {t.sell}
-            </a>
+            {whatsappHref && (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-4"
+              >
+                {t.whatsapp}
+              </a>
+            )}
           </div>
-        </div>
-        <div className="border-t border-white/12">
-          <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-3 text-[11.5px] text-primary-foreground/80 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <span>
-              © {new Date().getFullYear()} KamerBiz · {t.footerHelp}
-            </span>
-            <span className="text-primary-foreground/70">{t.footerTagline}</span>
-          </div>
+          <a href="/" className="rounded underline-offset-4 hover:underline">
+            {lang === "fr" ? "Propulsé par KamerBiz" : "Powered by KamerBiz"}
+          </a>
         </div>
       </footer>
 

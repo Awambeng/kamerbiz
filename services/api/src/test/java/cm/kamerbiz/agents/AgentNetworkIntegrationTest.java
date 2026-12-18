@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import cm.kamerbiz.business.BusinessService;
 import cm.kamerbiz.catalog.Product;
 import cm.kamerbiz.catalog.ProductRepository;
+import cm.kamerbiz.identity.NotificationController;
 import cm.kamerbiz.orders.OrderRefundService;
 import cm.kamerbiz.orders.OrderService;
 import cm.kamerbiz.orders.PaymentService;
@@ -43,6 +44,7 @@ import org.springframework.web.server.ResponseStatusException;
 @AutoConfigureMockMvc
 @Transactional
 class AgentNetworkIntegrationTest {
+  @Autowired NotificationController notifications;
   @Autowired MockMvc http;
   @Autowired AgentNetworkService network;
   @Autowired CommissionService ledger;
@@ -74,8 +76,8 @@ class AgentNetworkIntegrationTest {
         products.saveAndFlush(
             new Product(shop.id(), "K", "Basket", null, "Goods", new BigDecimal("250"), 20, null));
     method = payments.saveMethod(vendor, shop.id(), "MTN_MOMO", "Demo", "000000000", true).id();
-    network.enroll(agent, new AgentNetworkService.ProfileUpdate("600000001"));
-    network.enroll(rival, new AgentNetworkService.ProfileUpdate("600000002"));
+    network.enroll(agent, new AgentNetworkService.ProfileUpdate("600000001", "QA Recipient"));
+    network.enroll(rival, new AgentNetworkService.ProfileUpdate("600000002", "QA Recipient"));
     configure("PERCENT", "12.50");
   }
 
@@ -190,6 +192,18 @@ class AgentNetworkIntegrationTest {
     orders.fulfil(vendor, shop.id(), order.id(), "READY_FOR_PICKUP");
     orders.fulfil(vendor, shop.id(), order.id(), "COMPLETED");
     assertThat(ledger.metrics(agent).payable()).isEqualByComparingTo("210");
+    assertThat(ledger.vendorBalances(vendor, shop.id(), 0))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.agentId()).isEqualTo(pending.agentId());
+          assertThat(row.payable()).isEqualByComparingTo("210");
+        });
+    assertThat(ledger.payableBatch(vendor, shop.id(), pending.agentId()))
+        .singleElement()
+        .satisfies(row -> assertThat(row.payoutName()).isEqualTo("QA Recipient"));
+    assertThat(ledger.payableBatch(vendor, shop.id(), network.agentId(rival))).isEmpty();
+    assertThatThrownBy(() -> ledger.payableBatch(rival, shop.id(), pending.agentId()))
+        .isInstanceOf(AccessDeniedException.class);
     // One of three units was returned. The direct refund of 150 is smaller than the unit price.
     var partial =
         new OrderRefundService.RefundRequest(
@@ -207,6 +221,13 @@ class AgentNetworkIntegrationTest {
         .singleElement()
         .satisfies(p -> assertThat(p.commissionIds()).containsExactly(payable.id()));
     assertThat(ledger.agentPayouts(rival, 0)).isEmpty();
+    assertThat(notifications.list(agent, 0))
+        .extracting(row -> row.get("destination"))
+        .contains(
+            "/agent?tab=activity&focus=" + payable.id(),
+            "/agent?tab=activity&ledger=payouts&focus=" + paid.id());
+    assertThat(ledger.agentCommissions(rival, 0, payable.id())).isEmpty();
+    assertThat(ledger.agentPayouts(rival, 0, paid.id())).isEmpty();
     assertThat(ledger.vendorCommissions(vendor, shop.id(), 0).getFirst().status())
         .isEqualTo("PAID");
     assertThatThrownBy(() -> ledger.recordPayout(vendor, shop.id(), payout(payable, "140")))
@@ -225,6 +246,13 @@ class AgentNetworkIntegrationTest {
     var adjusted = ledger.agentCommissions(agent, 0).getFirst();
     assertThat(adjusted.amount()).isEqualByComparingTo("112");
     assertThat(adjusted.status()).isEqualTo("DISPUTED");
+    assertThat(adjusted.settled()).isTrue();
+    assertThat(ledger.vendorBalances(vendor, shop.id(), 0))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.paid()).isEqualByComparingTo("140");
+          assertThat(row.disputed()).isEqualByComparingTo("112");
+        });
     assertThat(ledger.agentPayouts(agent, 0).getFirst().amount()).isEqualByComparingTo("140");
     refunds.record(
         vendor,
@@ -250,6 +278,41 @@ class AgentNetworkIntegrationTest {
         .extracting(CommissionService.Event::status)
         .containsExactly("REVERSED", "DISPUTED", "PAID", "PAYABLE", "PAYABLE", "PENDING");
     assertThat(ledger.vendorHistory(vendor, shop.id(), reversed.id(), 0)).hasSize(6);
+  }
+
+  @Test
+  void batchSettlesSelectedEntryAmountsAndLeavesAnotherAgentUntouched() {
+    String agentBrowser = network.visit(link(agent), null).browserToken();
+    String rivalBrowser = network.visit(link(rival), null).browserToken();
+    int sequence = 0;
+    for (String browser : List.of(agentBrowser, rivalBrowser, agentBrowser)) {
+      var placed = buy(browser, "600000003", 1);
+      var evidence =
+          payments.submit(placed.trackingUrl().substring(7), method, "BATCH-" + sequence++, null);
+      payments.review(vendor, shop.id(), evidence.id(), "VERIFIED", null);
+      orders.fulfil(vendor, shop.id(), evidence.orderId(), "READY_FOR_PICKUP");
+      orders.fulfil(vendor, shop.id(), evidence.orderId(), "COMPLETED");
+    }
+
+    UUID agentId = network.agentId(agent);
+    var batch = ledger.payableBatch(vendor, shop.id(), agentId);
+    assertThat(batch).hasSize(2).allMatch(row -> row.agentId().equals(agentId));
+    assertThat(ledger.vendorCommissions(vendor, shop.id(), 0, agentId)).hasSize(2);
+    var request =
+        new CommissionService.PayoutRequest(
+            agentId,
+            batch.stream().map(CommissionService.Commission::id).toList(),
+            new BigDecimal("62"),
+            "MTN_MOMO",
+            "BATCH-TRANSFER",
+            LocalDate.now().minusDays(1),
+            UUID.randomUUID());
+    var receipt = ledger.recordPayout(vendor, shop.id(), request);
+    assertThat(receipt.commissionIds()).hasSize(2);
+    assertThat(ledger.recordPayout(vendor, shop.id(), request).id()).isEqualTo(receipt.id());
+    assertThat(ledger.payableBatch(vendor, shop.id(), agentId)).isEmpty();
+    assertThat(ledger.metrics(rival).payable()).isEqualByComparingTo("31");
+    assertThat(ledger.agentPayouts(rival, 0)).isEmpty();
   }
 
   @Test
@@ -432,8 +495,14 @@ class AgentNetworkIntegrationTest {
                 product.getId(),
                 new AgentNetworkService.Terms(true, "FIXED", BigDecimal.ONE, "")))
         .isInstanceOf(AccessDeniedException.class);
-    network.enroll(vendor, new AgentNetworkService.ProfileUpdate("600000004"));
-    assertThatThrownBy(() -> link(vendor)).isInstanceOf(ResponseStatusException.class);
+    assertThat(network.profile(vendor).canEnroll()).isFalse();
+    assertThatThrownBy(() ->
+            network.enroll(
+                vendor, new AgentNetworkService.ProfileUpdate("600000004", "QA Recipient")))
+        .isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(() ->
+            businesses.create(agent, new BusinessService.CreateBusinessRequest("Agent business")))
+        .isInstanceOf(AccessDeniedException.class);
     var visit = network.visit(link(agent), "a".repeat(43));
     assertThat(visit.browserToken()).isNotEqualTo("a".repeat(43));
     buy(visit.browserToken(), "600000003", 1);
@@ -441,6 +510,9 @@ class AgentNetworkIntegrationTest {
     assertThatThrownBy(() -> ledger.dispute(rival, commission.id(), "Incorrect"))
         .isInstanceOf(ResponseStatusException.class);
     ledger.dispute(agent, commission.id(), "Please check");
+    assertThat(notifications.list(vendor, 0))
+        .extracting(row -> row.get("destination"))
+        .contains("/workspace/commissions?business=" + shop.id() + "&focus=" + commission.id());
     assertThatThrownBy(() -> ledger.resolve(vendor, commission.id(), "Reviewed"))
         .isInstanceOf(AccessDeniedException.class);
     assertThat(ledger.agentCommissions(agent, 0).getFirst().status()).isEqualTo("DISPUTED");
@@ -454,7 +526,7 @@ class AgentNetworkIntegrationTest {
     ledger.vendorDispute(vendor, shop.id(), commission.id(), "Reconcile transfer");
     assertThat(ledger.agentHistory(agent, commission.id(), 0).getFirst().reason())
         .isEqualTo("Reconcile transfer");
-    network.enroll(agent, new AgentNetworkService.ProfileUpdate("600000009"));
+    network.enroll(agent, new AgentNetworkService.ProfileUpdate("600000009", "QA Recipient"));
     assertThat(
             jdbc.queryForObject(
                 "SELECT new_value FROM platform_audit WHERE target_id=? AND action='AGENT_PAYOUT_CONTACT'",

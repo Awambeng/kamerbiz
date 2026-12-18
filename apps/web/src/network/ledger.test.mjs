@@ -34,9 +34,26 @@ async function ledger({
   selected = false,
   status = "PAYABLE",
   action = "dispute",
+  businessPhone,
+  settled,
+  contact = false,
 } = {}) {
-  const row = { ...commission, status };
-  const state = ["commissions", 0, selected ? row : null, action, "retry-key", [], null];
+  const row = { ...commission, status, businessPhone, settled };
+  const state = [
+    "commissions",
+    0,
+    selected ? row : null,
+    action,
+    "retry-key",
+    [],
+    null,
+    undefined,
+    0,
+    null,
+    contact ? row.id : undefined,
+    false,
+    row.id,
+  ];
   let index = 0;
   const calls = [];
   const component =
@@ -44,6 +61,7 @@ async function ledger({
     ({ children, ...props }) =>
       React.createElement(tag, props, children);
   globalThis.__ledgerMocks = {
+    Fragment: React.Fragment,
     useState: () => [state[index++], () => {}],
     useApi: () => async () => {},
     UI: {
@@ -51,6 +69,13 @@ async function ledger({
       Input: component("input"),
       Label: component("label"),
       Card: component("article"),
+      Table: component("table"),
+      TableBody: component("tbody"),
+      TableRow: component("tr"),
+      TableCell: component("td"),
+      TableHeader: component("thead"),
+      TableHead: component("th"),
+      StatusBadge: ({ label }) => React.createElement("span", null, label),
     },
     formatMoney: (value) => value + " FCFA",
     data: {
@@ -67,8 +92,16 @@ async function ledger({
   };
   const source = (await readFile(new URL("./Ledger.tsx", import.meta.url), "utf8"))
     .replace(
-      /import \{ useState, type FormEvent \} from "react";/,
-      "const { useState } = globalThis.__ledgerMocks;",
+      'import PayoutResponse, { receiptLabel } from "./PayoutResponse";',
+      'const PayoutResponse = () => null; const receiptLabel = () => "Awaiting agent confirmation";',
+    )
+    .replace(
+      'import { dueDate, wholeMoney } from "./Settlement";',
+      'const dueDate = value => value; const wholeMoney = value => value + " FCFA";',
+    )
+    .replace(
+      /import \{ Fragment, useState, type FormEvent \} from "react";/,
+      "const { Fragment, useState } = globalThis.__ledgerMocks;",
     )
     .replace(
       /import \{ useApi \} from "@\/auth\/api";/,
@@ -195,4 +228,23 @@ test("vendor payout keeps its retry key, allocations and external transfer detai
   } finally {
     globalThis.FormData = OriginalFormData;
   }
+});
+
+test("only payable agent entries expose a copyable business contact", async () => {
+  const props = { businessPhone: "+237 600 000 010", contact: true };
+  const { html } = await ledger(props);
+  assert.match(html, /href="tel:\+237600000010"/);
+  assert.match(html, /Copy number/);
+  for (const override of [{ status: "PENDING" }, { status: "PAID" }, { businessId: "store-a" }]) {
+    const result = await ledger({ ...props, ...override });
+    assert.doesNotMatch(result.html, /Call business|Copy number/);
+  }
+  const missing = await ledger({ contact: true });
+  assert.match(missing.html, /no contact number listed/);
+});
+
+test("a disputed commission retains its recorded payout marker", async () => {
+  const { html } = await ledger({ businessId: "store-a", status: "DISPUTED", settled: true });
+  assert.match(html, /Payout recorded/);
+  assert.doesNotMatch(html, /Record direct payout/);
 });

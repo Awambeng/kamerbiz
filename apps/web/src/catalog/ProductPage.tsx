@@ -1,3 +1,4 @@
+import ProductPhotos from "./ProductPhotos";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Archive,
@@ -37,6 +38,7 @@ type Product = {
   price: number;
   stockQuantity: number;
   imageUrl: string | null;
+  imageUrls?: string[];
   imageFilename: string | null;
   archived: boolean;
 };
@@ -61,6 +63,7 @@ type ImportResult = {
 };
 
 type Props = {
+  onCommission?: (productId: string) => void;
   businessId: string;
   role: "OWNER" | "MANAGER" | "STAFF";
   language: "en" | "fr";
@@ -171,7 +174,7 @@ const words = {
   },
 } as const;
 
-export default function ProductPage({ businessId, role, language }: Props) {
+export default function ProductPage({ businessId, role, language, onCommission }: Props) {
   const api = useApi();
   const t = words[language];
   const canEdit = role !== "STAFF";
@@ -190,6 +193,8 @@ export default function ProductPage({ businessId, role, language }: Props) {
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
   const [originalImageUrl, setOriginalImageUrl] = useState<string | null>(null);
+
+  const [photoProduct, setPhotoProduct] = useState<Product | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -682,7 +687,7 @@ export default function ProductPage({ businessId, role, language }: Props) {
                   {product.price.toLocaleString(language === "fr" ? "fr-FR" : "en-US")} FCFA
                 </p>
                 {canEdit && (
-                  <div className="flex gap-2 border-t border-border/70 pt-3">
+                  <div className="flex flex-wrap gap-2 border-t border-border/70 pt-3">
                     <Button
                       variant="secondary"
                       size="sm"
@@ -705,6 +710,20 @@ export default function ProductPage({ businessId, role, language }: Props) {
                       )}
                       {product.archived ? t.restore : t.archive}
                     </Button>
+                    <Button variant="outline" size="sm" onClick={() => setPhotoProduct(product)}>
+                      {language === "fr" ? "Photos" : "Photos"}
+                      {product.imageUrls?.length ? " (" + product.imageUrls.length + ")" : ""}
+                    </Button>
+                    {!product.archived && onCommission && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => onCommission(product.id)}
+                      >
+                        {language === "fr" ? "Configurer la commission" : "Set agent commission"}
+                      </Button>
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -713,6 +732,16 @@ export default function ProductPage({ businessId, role, language }: Props) {
         </div>
       )}
 
+      {photoProduct && (
+        <ProductPhotos
+          key={photoProduct.id}
+          businessId={businessId}
+          product={photoProduct}
+          language={language}
+          onClose={() => setPhotoProduct(null)}
+          onSaved={load}
+        />
+      )}
       <p className="text-xs text-muted-foreground">
         {visible.length} {language === "fr" ? "produits" : "products"}
       </p>

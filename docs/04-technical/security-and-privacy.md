@@ -45,3 +45,7 @@ Backend tests cover hashed tracking token lookup, unknown token rejection and ev
 ## Before launch
 
 The team must review applicable privacy and data protection requirements in Cameroon and any other country where the service operates. This document is a starting checklist, not legal advice.
+
+## Owner verification evidence
+
+Google sign-in is identity-provider authentication, separate from shop review. ID documents and shop evidence use authenticated, audited owner/reviewer endpoints and AES-256-GCM encrypted storage. Managers, staff, agents, unrelated owners and administrators without the dedicated reviewer grant cannot access them. Public badges expose no documents or legal names. Evidence expiry, withdrawal, key recovery and backup limits are documented in the [operator guide](../05-delivery/google-and-verification-setup.md). Real collection requires live configuration and an approved notice; automated tests use fictional images.

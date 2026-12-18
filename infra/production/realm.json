@@ -2,6 +2,11 @@
   "realm": "kamerbiz",
   "enabled": true,
   "displayName": "KamerBiz",
+  "loginTheme": "kamerbiz",
+  "emailTheme": "kamerbiz",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["en", "fr"],
+  "defaultLocale": "en",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
@@ -20,6 +25,7 @@
   "clients": [
     {
       "clientId": "kamerbiz-web",
+      "baseUrl": "${WEB_ORIGIN}/",
       "name": "KamerBiz Web",
       "enabled": true,
       "protocol": "openid-connect",

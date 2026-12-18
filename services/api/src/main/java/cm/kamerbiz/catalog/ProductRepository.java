@@ -24,6 +24,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
   boolean existsByBusinessIdAndProductCode(UUID businessId, String productCode);
 
+  @Query(
+      "select count(p)>0 from Product p left join p.additionalImages photo where p.businessId=:businessId and (p.imageUrl=:imageUrl or photo=:imageUrl)")
   boolean existsByBusinessIdAndImageUrl(UUID businessId, String imageUrl);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)

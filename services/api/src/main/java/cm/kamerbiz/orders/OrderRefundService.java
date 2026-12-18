@@ -82,7 +82,10 @@ public class OrderRefundService {
 
   @Transactional
   public Refund record(Jwt jwt, UUID businessId, UUID orderId, @Valid RefundRequest request) {
-    var actor = authorization.requireMembership(jwt, businessId, REVIEWERS).getUser().getId();
+    var member = authorization.requireMembership(jwt, businessId, REVIEWERS);
+    if (!member.canRefund())
+      throw new org.springframework.security.access.AccessDeniedException("Refund access denied.");
+    var actor = member.getUser().getId();
     CustomerOrder order =
         orders
             .findForUpdate(orderId, businessId)

@@ -1,0 +1,352 @@
+:root {
+  --kb-accent: #f47721;
+  --kb-accent-hover: #e96915;
+  --kb-card: #fff;
+  --kb-canvas: #f6f5f2;
+  --kb-brand: #24523d;
+  --kb-border: #e3e1dc;
+  --kb-shadow: rgb(31 29 25 / 9%);
+  --kb-field: #faf9f7;
+  --kb-text: #242321;
+  --kb-field-border: #777573;
+  --kb-link: #24523d;
+  --kb-focus: #3e7859;
+  --kb-error: #a32625;
+}
+
+:root.pf-v5-theme-dark {
+  --kb-card: #232426;
+  --kb-canvas: #161719;
+  --kb-brand: #f5f3ef;
+  --kb-border: #424447;
+  --kb-shadow: rgb(0 0 0 / 28%);
+  --kb-field: #1b1c1e;
+  --kb-text: #f5f3ef;
+  --kb-field-border: #817f82;
+  --kb-link: #b9ddc5;
+  --kb-focus: #add9bc;
+  --kb-error: #ffaaa4;
+}
+
+#keycloak-bg {
+  background: var(--kb-canvas);
+  font-family: system-ui, sans-serif;
+}
+
+#keycloak-bg .pf-v5-c-login {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  grid-template-rows: auto 1fr;
+  gap: 1rem;
+  min-block-size: 100dvh;
+  inline-size: 100%;
+  padding: 1rem 1rem 1.5rem;
+}
+
+#keycloak-bg .pf-v5-c-login__container {
+  padding: 0;
+  display: grid;
+  max-inline-size: none;
+  inline-size: min(100%, 27rem);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "header" "main";
+  margin-inline: auto;
+  grid-row: 2;
+  align-self: center;
+}
+
+#keycloak-bg[data-page-id="login-register"] .pf-v5-c-login__container {
+  inline-size: min(100%, 32rem);
+}
+
+#kc-header {
+  display: grid;
+  grid-template-columns: 1fr;
+  justify-items: center;
+  padding: 0 0 0.875rem;
+  margin: 0;
+}
+
+#kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+  font:
+    700 1.5rem / 1.15 Georgia,
+    serif;
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-transform: none;
+  color: var(--kb-brand) !important;
+}
+
+#kc-header-wrapper::before {
+  content: "";
+  display: block;
+  width: 2.375rem;
+  height: 2.375rem;
+  background: center / contain no-repeat url("../img/kamerbiz.svg");
+}
+
+.pf-v5-c-login__main {
+  --pf-v5-c-login__main--BackgroundColor: var(--kb-card);
+  --pf-v5-c-login__main-header--PaddingTop: 1.5rem;
+  --pf-v5-c-login__main-header--PaddingBottom: 1rem;
+  --pf-v5-c-login__main-body--PaddingBottom: 1rem;
+  --pf-v5-c-login__main-header--PaddingRight: clamp(1.25rem, 5vw, 2.5rem);
+  --pf-v5-c-login__main-header--PaddingLeft: var(--pf-v5-c-login__main-header--PaddingRight);
+  --pf-v5-c-login__main-body--PaddingRight: var(--pf-v5-c-login__main-header--PaddingRight);
+  --pf-v5-c-login__main-body--PaddingLeft: var(--pf-v5-c-login__main-header--PaddingRight);
+  min-inline-size: 0;
+  overflow: hidden;
+  border: 1px solid var(--kb-border);
+  border-radius: 1.125rem;
+  background: var(--kb-card);
+  color: var(--kb-text);
+  box-shadow: 0 16px 42px var(--kb-shadow);
+}
+
+main.pf-v5-c-login__main .pf-v5-c-login__main-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+  border-top: 0;
+  justify-items: start;
+  text-align: start;
+}
+
+#kc-page-title {
+  grid-area: auto;
+  margin: 0;
+  font-size: clamp(1.4rem, 4vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--kb-text);
+}
+
+.kb-auth-header {
+  justify-self: stretch;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.kb-auth-header .pf-v5-c-login__main-header-utilities {
+  margin: 0;
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control {
+  inline-size: 6.5rem;
+  min-block-size: 2.5rem;
+  overflow: hidden;
+  border: 1px solid var(--kb-field-border);
+  border-radius: 1.5rem;
+  background: var(--kb-card);
+  color: var(--kb-text);
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control select {
+  padding-inline-start: 0.75rem;
+  background: transparent;
+  color: inherit;
+  font-size: 0.875rem;
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control select option {
+  background: var(--kb-card);
+}
+
+.pf-v5-c-login__main .pf-v5-c-form {
+  --pf-v5-c-form--GridGap: 0.75rem;
+  text-align: start;
+}
+
+.pf-v5-c-login__main .pf-v5-c-form__label {
+  color: var(--kb-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.pf-v5-c-login__main .pf-v5-c-form .pf-v5-c-form-control,
+.pf-v5-c-login__main .pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+  min-block-size: 2.875rem;
+  border: 1px solid var(--kb-field-border);
+  border-radius: 0.75rem;
+  background: var(--kb-field);
+  color: var(--kb-text);
+}
+
+.pf-v5-c-login__main .pf-v5-c-form-control :is(input, select, textarea) {
+  color: inherit;
+}
+
+.pf-v5-c-login .pf-v5-c-form-control::before,
+.pf-v5-c-login .pf-v5-c-form-control::after,
+.pf-v5-c-login__main .pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
+  border: 0;
+}
+
+.pf-v5-c-login__main .pf-v5-c-form .pf-v5-c-form-control.pf-m-error {
+  border-color: var(--kb-error);
+}
+
+.pf-v5-c-login__main .pf-v5-c-input-group__item:first-child .pf-v5-c-form-control {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.pf-v5-c-login__main .pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+  min-inline-size: 2.875rem;
+  border-inline-start: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+/* Give the password and its visibility toggle one field boundary. */
+.pf-v5-c-login__main .pf-v5-c-input-group:has([data-password-toggle]) {
+  border: 1px solid var(--kb-field-border);
+  border-radius: 0.75rem;
+  background: var(--kb-field);
+}
+
+.pf-v5-c-login__main .pf-v5-c-input-group:has([aria-invalid="true"]) {
+  border-color: var(--kb-error);
+}
+
+.pf-v5-c-login__main
+  .pf-v5-c-input-group:has([data-password-toggle])
+  :is(.pf-v5-c-form-control, .pf-v5-c-button.pf-m-control) {
+  min-block-size: 2.75rem;
+  border: 0;
+  background: transparent;
+}
+
+.pf-v5-c-login__main .pf-v5-c-input-group:has([data-password-toggle]):focus-within {
+  outline: 2px solid var(--kb-focus);
+  outline-offset: 2px;
+}
+
+.pf-v5-c-login__main
+  .pf-v5-c-input-group:has([data-password-toggle])
+  .pf-v5-c-form-control:focus-within {
+  outline: none;
+}
+
+.pf-v5-c-login__main .pf-v5-c-input-group [data-password-toggle]:hover {
+  background: var(--kb-border);
+}
+
+.pf-v5-c-login__main :is(a, button, input, select):focus-visible,
+.pf-v5-c-login .pf-v5-c-form-control:focus-within {
+  z-index: 1;
+  outline: 2px solid var(--kb-focus);
+  outline-offset: 2px;
+}
+
+.pf-v5-c-login .pf-v5-c-form-control :is(input, select):focus-visible {
+  outline: none;
+}
+
+.pf-v5-c-login__main .pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--kb-accent);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--kb-accent-hover);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--kb-accent);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--kb-accent-hover);
+  --pf-v5-c-button--m-primary--Color: #25160d;
+  --pf-v5-c-button--m-primary--hover--Color: #25160d;
+  --pf-v5-c-button--m-primary--focus--Color: #25160d;
+  --pf-v5-c-button--m-primary--active--Color: #25160d;
+  min-block-size: 2.875rem;
+  border-radius: 0.75rem;
+  font-weight: 700;
+}
+
+.pf-v5-c-login__main .pf-v5-c-button.pf-m-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.75rem;
+  border-radius: 0.75rem;
+  --pf-v5-c-button--after--BorderRadius: 0.75rem;
+  --pf-v5-c-button--m-secondary--Color: var(--kb-link);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--kb-link);
+  --pf-v5-c-button--m-secondary--focus--Color: var(--kb-link);
+  --pf-v5-c-button--m-secondary--after--BorderColor: var(--kb-field-border);
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--kb-link);
+  --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--kb-link);
+}
+
+.pf-v5-c-login__main a {
+  color: var(--kb-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.kb-auth-footer {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--kb-border);
+  text-align: center;
+}
+
+[data-page-id="login-register"] .subtitle {
+  margin-block-end: 0.375rem;
+  font-size: 0.8125rem;
+  text-align: start;
+}
+
+#kc-register-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+#kc-register-form > * {
+  grid-column: 1 / -1;
+}
+
+#kc-register-form > .pf-v5-c-form__group:has(input:is([name="firstName"], [name="lastName"])) {
+  grid-column: auto;
+}
+
+#kc-register-form > .pf-v5-c-login__main-footer-band {
+  margin-block-start: 0;
+  padding: 0.25rem 0 0;
+  border: 0;
+  background: transparent;
+  text-align: center;
+}
+
+#kc-form-login .pf-v5-c-helper-text {
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+}
+
+#kc-form-login :is(.pf-v5-c-check__label, a[href*="reset-credentials"]) {
+  white-space: nowrap;
+}
+
+/* Preserve Google's recognizable white button and multicolour mark. */
+#social-google {
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #747775;
+  border-radius: 0.75rem;
+  min-height: 2.875rem;
+  text-decoration: none;
+  font-family: "Roboto", Arial, sans-serif;
+  font-weight: 500;
+}
+#social-google:hover {
+  background: #f2f2f2;
+}
+#social-google img {
+  width: 20px;
+  height: 20px;
+}
+#kc-social-providers ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}

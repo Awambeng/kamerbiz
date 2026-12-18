@@ -29,4 +29,5 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN}
     volumes:
       - ./realm.json:/opt/keycloak/data/import/kamerbiz.json:ro
+      - ../keycloak/themes/kamerbiz:/opt/keycloak/themes/kamerbiz:ro
     restart: unless-stopped
