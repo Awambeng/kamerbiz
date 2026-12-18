@@ -12,6 +12,10 @@
   --kb-link: #24523d;
   --kb-focus: #3e7859;
   --kb-error: #a32625;
+  --kb-google-fill: #f2f2f2;
+  --kb-google-hover: #e7e7e7;
+  --kb-google-text: #1f1f1f;
+  --kb-google-border: transparent;
 }
 
 :root.pf-v5-theme-dark {
@@ -26,6 +30,10 @@
   --kb-link: #b9ddc5;
   --kb-focus: #add9bc;
   --kb-error: #ffaaa4;
+  --kb-google-fill: #131314;
+  --kb-google-hover: #202124;
+  --kb-google-text: #e3e3e3;
+  --kb-google-border: #8e918f;
 }
 
 #keycloak-bg {
@@ -327,23 +335,37 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
   white-space: nowrap;
 }
 
-/* Preserve Google's recognizable white button and multicolour mark. */
+/* Google's neutral and dark variants follow the surrounding form theme. */
 #social-google {
-  background: #fff;
-  color: #1f1f1f;
-  border: 1px solid #747775;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: var(--kb-google-fill);
+  color: var(--kb-google-text);
+  border: 1px solid var(--kb-google-border);
   border-radius: 0.75rem;
   min-height: 2.875rem;
   text-decoration: none;
   font-family: "Roboto", Arial, sans-serif;
   font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  transition: background-color 160ms ease;
 }
 #social-google:hover {
-  background: #f2f2f2;
+  background: var(--kb-google-hover);
+}
+#social-google::after {
+  border: 0;
 }
 #social-google img {
   width: 20px;
   height: 20px;
+  flex: none;
+  object-fit: contain;
 }
 #kc-social-providers ul {
   list-style: none;
