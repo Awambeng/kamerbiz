@@ -46,3 +46,7 @@ A weekly business summary remains future work. The existing dashboard already sh
 ## Later pilot decisions
 
 Use owner feedback before building loyalty rewards, offers or product-specific replenishment and back-in-stock campaigns. Automatic check-ins and order summaries have an optional Cloud API integration requiring external setup. Manual drafts remain available alongside opt-in automation. Use the [manual scenarios](manual-pilot-testing.md) to evaluate it with a shop.
+
+## Agent payment accountability
+
+Owners set settlement frequency under Agent commissions. Both sides see payment dates and overdue payable balances. Existing promises are preserved; existing shops start on request. Original payout records remain the owner's assertion about an external transfer. Agents separately confirm receipt or report a problem, with response history and an owner notification. Financial disputes and refunds continue through the existing ledger. See [settlement rules and acceptance](commission-settlement-plan.md).

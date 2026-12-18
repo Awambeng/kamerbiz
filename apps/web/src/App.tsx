@@ -1177,9 +1177,18 @@ function BusinessWorkspace() {
               )}
               {activeSection === "commissions" && selected.role === "OWNER" && (
                 <VendorCommissions
-                  key={selected.id + ":" + (location.product ?? "") + ":" + (location.focus ?? "")}
+                  key={
+                    selected.id +
+                    ":" +
+                    (location.product ?? "") +
+                    ":" +
+                    (location.focus ?? "") +
+                    ":" +
+                    location.payout
+                  }
                   businessId={selected.id}
                   manage={true}
+                  payout={location.payout}
                   initialProductId={location.product ?? ""}
                   language={language}
                   focus={location.focus}

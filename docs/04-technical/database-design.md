@@ -22,17 +22,19 @@ This document translates the domain model into a practical first-release databas
 
 The following table lists core implemented records. Flyway migrations define the complete current schema; the commerce and agent API guides describe current behavior. Section 3 preserves the original target design and uses conceptual names that can differ from the implemented tables.
 
-| Implemented table     | Current responsibility                      | Important details                                                                                                                              |
-| --------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `user_account`        | Global identity profile                     | Identity issuer and subject, email, display name and verification state.                                                                       |
-| `business_account`    | Business tenant and public store profile    | Business name, unique slug, description, logo, contact details, address, city and region. There is no separate physical `store` table yet.     |
-| `business_membership` | Vendor team access                          | Business, user and role with a unique business and user pair.                                                                                  |
-| `product`             | Business catalogue                          | Business scoped product code, name, description, category, price, stock, image URL and archive flag.                                           |
-| `customer_order`      | Online orders and physical shop sales       | Business, reference, tracking token hash, customer and delivery snapshots, order and fulfilment statuses, sales channel, total and timestamps. |
-| `customer_order_item` | Order line snapshots                        | Product reference, product name, unit price, quantity and line total.                                                                          |
-| `order_status_event`  | Order audit history                         | Business and order, event type, old status, new status, optional actor user and creation timestamp.                                            |
-| `shop_sale`           | Original shop payment receipt and retry key | One receipt per order; business-scoped request key, payload hash, method, reference, optional agent code and recorder.                         |
-| `agent_profile`       | Independent agent payout identity           | Stable generated sales code for physical purchases, payout phone and registered recipient name.                                                |
+| Implemented table       | Current responsibility                                 | Important details                                                                                                                              |
+| ----------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user_account`          | Global identity profile                                | Identity issuer and subject, email, display name and verification state.                                                                       |
+| `business_account`      | Business tenant and public store profile               | Business name, unique slug, description, logo, contact details, address, city and region. There is no separate physical `store` table yet.     |
+| `business_membership`   | Vendor team access                                     | Business, user and role with a unique business and user pair.                                                                                  |
+| `product`               | Business catalogue                                     | Business scoped product code, name, description, category, price, stock, image URL and archive flag.                                           |
+| `customer_order`        | Online orders and physical shop sales                  | Business, reference, tracking token hash, customer and delivery snapshots, order and fulfilment statuses, sales channel, total and timestamps. |
+| `customer_order_item`   | Order line snapshots                                   | Product reference, product name, unit price, quantity and line total.                                                                          |
+| `order_status_event`    | Order audit history                                    | Business and order, event type, old status, new status, optional actor user and creation timestamp.                                            |
+| `shop_sale`             | Original shop payment receipt and retry key            | One receipt per order; business-scoped request key, payload hash, method, reference, optional agent code and recorder.                         |
+| `agent_profile`         | Independent agent payout identity                      | Stable generated sales code for physical purchases, payout phone and registered recipient name.                                                |
+| `payout_response_event` | Agent receipt response audit                           | Per-payout retry key, actor, prior/new receipt state, full reason, expected revision and time.                                                 |
+| `agent_payout`          | Recorded external transfer and separate receipt status | Original amount, method, reference, date, allocations and recorder; separately versioned receipt status, reason and acknowledgement time.      |
 
 Implementation details:
 
@@ -80,6 +82,8 @@ Applied Flyway migrations:
 28. `V810__whatsapp_message_previews.sql` - approved message previews.
 29. `V811__product_photo_gallery.sql` - ordered product photos.
 30. `V812__physical_shop_sales.sql` - sales channels, original shop receipts, stable agent codes and physical-sale customer matching.
+
+31. `V813__commission_settlement.sql` - scheduled payment deadlines, first-payable timestamps and separately audited payee receipt responses.
 
 ## 3. Proposed target tables
 

@@ -106,3 +106,12 @@ Online orders require verified payment before acceptance and preparation. Paymen
 5. The server rechecks stock and reviewed terms and saves a completed order, stock reduction, original receipt, actor history and any payable commissions together. Changed terms or unavailable stock require another review. A lost response can be retried using the same request.
 6. The saved order identifies the Shop sales channel and opens directly from confirmation. Its value appears in the existing sales reports. Identified customers enter the directory without granting marketing consent; anonymous purchases stay only in financial totals.
 7. Refunds, stock-only returns and commission adjustments use the existing recorded workflows. Completed sales cannot be deleted or edited. See the [manual tests](../05-delivery/manual-pilot-testing.md#record-a-physical-shop-sale).
+
+## 11. Commission payment dates and receipt confirmation
+
+1. The owner opens **Agent commissions → Payment schedule** and chooses on request, daily, weekly or monthly. Existing shops start on request. Existing dated commissions keep their deadlines when settings change.
+2. When an attributed sale qualifies, its payable commission receives a date under the saved schedule. Choosing a schedule also dates current undated payable commissions from today. Both sides see due dates and overdue balances in the Cameroon calendar.
+3. The owner pays externally, then records the exact selected commissions through the existing direct or batch payout form. An overdue date does not prevent earlier payment. Partial balance payments select whole commission entries.
+4. The agent expands the transfer in **My activity → Payout history**, confirms receiving the full recorded amount or reports a payout problem with a reason, and saves the response.
+5. The owner receives a notification linked to the receipt. Both sides can inspect response history. Confirmation and transfer recording remain separate facts; original amounts, dates, references and allocations stay intact.
+6. A reported problem opens commission disputes. A later receipt confirmation does not resolve financial disputes; an administrator reconciles those separately. Refunds continue through the existing rules. See [guided acceptance cases](../05-delivery/manual-pilot-testing.md#commission-settlement-and-receipt-confirmation).

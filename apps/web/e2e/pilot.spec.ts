@@ -965,3 +965,147 @@ test("physical sale previews agent earnings, recovers a lost response and suppor
     await agentContext.close();
   }
 });
+
+test("settlement schedules and agent receipt responses preserve separate financial and receipt states", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  const id = runId(),
+    name = "Settlement cocoa " + id;
+  const context = await browser.newContext({ baseURL });
+  try {
+    const agent = await context.newPage();
+    await register(owner, "/", "SettlementOwner", id);
+    await setupStore(owner, "Settlement shop " + id, name);
+    await owner.getByRole("button", { name: "Set agent commission", exact: true }).click();
+    await owner.getByLabel("Allow agents to promote this product").check();
+    await owner.getByLabel("Commission value").fill("300");
+    await owner.getByRole("button", { name: "Save terms", exact: true }).click();
+    await expect(owner.getByText("Commission terms saved.")).toBeVisible();
+    await owner.getByText("Payment schedule", { exact: true }).click();
+    await owner.getByRole("combobox", { name: "Frequency", exact: true }).selectOption("WEEKLY");
+    await owner.getByRole("combobox", { name: "Payment weekday", exact: true }).selectOption("5");
+    await owner.getByRole("button", { name: "Save schedule", exact: true }).click();
+    await expect(owner.getByText("Payment schedule saved.", { exact: true })).toBeVisible();
+    await owner.getByRole("combobox", { name: "Frequency", exact: true }).selectOption("DAILY");
+    await owner.getByRole("button", { name: "Save schedule", exact: true }).click();
+    await expect(owner.getByText("Payment schedule saved.", { exact: true })).toBeVisible();
+    await register(agent, "/agent", "SettlementAgent", id);
+    await agent.getByLabel("Payout phone number").fill("677000008");
+    await agent
+      .getByLabel("Name registered on the Mobile Money account")
+      .fill("Settlement recipient");
+    await agent.getByRole("button", { name: "Become a sales agent", exact: true }).click();
+    const code = await agent.getByLabel("Your agent code", { exact: true }).inputValue();
+    await owner.getByRole("button", { name: "Orders", exact: true }).click();
+    await owner.getByRole("button", { name: "Record a sale", exact: true }).click();
+    let dialog = owner.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Add " + name, exact: true }).click();
+    await dialog.getByLabel("Agent code (optional)").fill(code);
+    await dialog.getByRole("button", { name: "Review sale", exact: true }).click();
+    await dialog.getByLabel("Payment received and items handed over").check();
+    await dialog.getByRole("button", { name: "Record sale", exact: true }).click();
+    await expect(owner.getByText("Sale recorded.", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Agent commissions", exact: true }).click();
+    await expect(
+      owner.getByRole("table", { name: "Balances by agent", exact: true }),
+    ).toContainText("Due:");
+    await agent.getByRole("button", { name: "My activity", exact: true }).click();
+    const balances = agent.getByRole("table", { name: "Payments by business", exact: true });
+    await expect(balances).toContainText("Daily");
+    await expect(balances).toContainText("300 FCFA");
+    await checkAccessibility(agent);
+    await owner.getByRole("button", { name: "Record a batch payout (1)", exact: true }).click();
+    await owner.getByRole("combobox", { name: "Payment method", exact: true }).selectOption("CASH");
+    await owner.getByLabel("Transfer reference", { exact: true }).fill("SETTLEMENT-" + id);
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Douala",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const today = ["year", "month", "day"]
+      .map((type) => parts.find((part) => part.type === type)!.value)
+      .join("-");
+    await owner.getByLabel("Payment date", { exact: true }).fill(today);
+    await owner.getByRole("button", { name: "Save record", exact: true }).click();
+    await expect(owner.getByRole("table", { name: "Commissions", exact: true })).toContainText(
+      "Paid",
+    );
+    await owner.getByRole("button", { name: "Payout history", exact: true }).click();
+    await expect(owner.getByText("Awaiting agent confirmation", { exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Payout history", exact: true }).click();
+    await agent.getByText("SETTLEMENT-" + id, { exact: true }).click();
+    await agent.getByRole("button", { name: "Confirm receipt", exact: true }).click();
+    await agent.getByLabel("I received the full amount shown.").check();
+    let originalResponse: unknown;
+    await agent.route("**/api/v1/agent/payouts/*/response", async (route) => {
+      originalResponse = route.request().postDataJSON();
+      expect((await route.fetch()).status()).toBe(204);
+      await route.abort("failed");
+    });
+    await agent.getByRole("button", { name: "Save response", exact: true }).click();
+    await expect(agent.getByRole("alert")).toContainText("Could not complete the request.");
+    await agent.unroute("**/api/v1/agent/payouts/*/response");
+    const retrying = agent.waitForRequest(
+      (request) => /\/response$/.test(request.url()) && request.method() === "POST",
+    );
+    await agent.getByRole("button", { name: "Save response", exact: true }).click();
+    expect((await retrying).postDataJSON()).toEqual(originalResponse);
+    await expect(agent.getByText("Receipt confirmed", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect(owner.getByText("Receipt confirmed", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Notifications", exact: true }).click();
+    await owner
+      .getByRole("article", { name: "Agent confirmed receipt", exact: true })
+      .getByRole("link", { name: "Open record", exact: true })
+      .click();
+    await expect(owner).toHaveURL(/ledger=payouts&focus=/);
+    await expect(owner.getByText("SETTLEMENT-" + id, { exact: true })).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Confirm receipt", exact: true })).toHaveCount(
+      0,
+    );
+    await agent.getByRole("button", { name: "Report a payout problem", exact: true }).click();
+    await agent
+      .getByLabel("Describe the payout problem", { exact: true })
+      .fill("The transfer did not arrive in full.");
+    await agent.getByRole("button", { name: "Save response", exact: true }).click();
+    await expect(agent.getByText("Receipt disputed", { exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Confirm receipt", exact: true }).click();
+    await expect(
+      agent.getByText("Confirmation does not close commission disputes.", { exact: true }),
+    ).toBeVisible();
+    await agent.getByLabel("I received the full amount shown.").check();
+    await agent.getByRole("button", { name: "Save response", exact: true }).click();
+    await expect(agent.getByText("Receipt confirmed", { exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Commissions", exact: true }).click();
+    await expect(agent.getByRole("table", { name: "Commissions", exact: true })).toContainText(
+      "Disputed",
+    );
+    await owner.reload();
+    await owner.getByRole("button", { name: "Response history", exact: true }).click();
+    await expect(
+      owner.getByText("The transfer did not arrive in full.", { exact: true }),
+    ).toBeVisible();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await owner.screenshot({
+      path: test.info().outputPath("receipt-history-mobile.png"),
+      fullPage: true,
+    });
+    await checkAccessibility(owner);
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    await owner.getByRole("link", { name: "Show full ledger", exact: true }).click();
+    await owner.getByRole("button", { name: "FR", exact: true }).click();
+    await owner.getByText("Calendrier des versements", { exact: true }).click();
+    await owner.getByRole("combobox", { name: "Fréquence", exact: true }).selectOption("MONTHLY");
+    await owner.getByLabel("Jour du mois", { exact: true }).fill("31");
+    await owner.getByRole("button", { name: "Enregistrer le calendrier", exact: true }).click();
+    await expect(owner.getByText("Calendrier enregistré.", { exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

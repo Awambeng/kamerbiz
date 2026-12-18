@@ -32,4 +32,10 @@ The vendor pays the agent separately and records one receipt for the exact sum o
 
 Refunding a settled sale preserves the receipt and original amount paid. A partial reduction after settlement opens a dispute. A complete reduction reverses the commission. The platform does not withdraw funds or issue a balancing payment. A finance operator must reconcile the difference externally. Agents may dispute their own entries. An authorized administrator records a reason and restores the state supported by the underlying order, refund and payout records. Resolving a dispute never issues another payment.
 
+## Payment dates and payee acknowledgement
+
+Owners can configure on-request, daily, weekly or monthly dates using the Cameroon calendar. Existing shops start on request. A commission receives its deadline when it becomes payable; choosing a schedule also dates current undated payables from today. Previously assigned dates stay immutable across policy changes, disputes and refunds. Monthly days that do not exist use the last day of that month. Overdue totals include positive, unpaid, undisputed payable entries whose due date is before today.
+
+An external payout record and an agent's acknowledgement are separate facts. The receipt initially awaits confirmation. Only its payee can confirm the full recorded amount or report a problem. Responses are audited, versioned and idempotent; neither response changes the original transfer fields or creates another payout. A receipt problem opens disputes on its allocations. Later acknowledgement does not resolve those financial disputes automatically. Existing owner/agent audit visibility and administrative reconciliation continue to apply.
+
 [Agent network API and operating guide](../04-technical/agent-network-api.md)

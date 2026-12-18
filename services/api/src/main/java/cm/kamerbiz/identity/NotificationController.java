@@ -50,7 +50,8 @@ public class NotificationController {
             when c.agent_id=n.user_id then '/agent?tab=activity&focus=' || c.id
             when c.id is not null and cm.role='OWNER' then
               '/workspace/commissions?business=' || c.business_id || '&focus=' || c.id
-            when p.id is not null then '/agent?tab=activity&ledger=payouts&focus=' || p.id
+            when p.agent_id=n.user_id then '/agent?tab=activity&ledger=payouts&focus=' || p.id
+            when p.id is not null then '/workspace/commissions?business=' || p.business_id || '&ledger=payouts&focus=' || p.id
           end as destination
         from inbox n
         left join customer_order o on o.reference=n.reference
@@ -59,7 +60,8 @@ public class NotificationController {
           and exists (select 1 from business_membership m where m.business_id=o.business_id and m.user_id=n.user_id)
         left join agent_commission c on c.id=n.target_id and starts_with(n.kind,'COMMISSION_')
         left join business_membership cm on cm.business_id=c.business_id and cm.user_id=n.user_id
-        left join agent_payout p on p.id=n.target_id and p.agent_id=n.user_id and n.kind='PAYOUT_RECORDED'
+        left join agent_payout p on p.id=n.target_id and n.kind in ('PAYOUT_RECORDED','PAYOUT_CONFIRMED','PAYOUT_DISPUTED')
+          and (p.agent_id=n.user_id or exists(select 1 from business_membership m where m.business_id=p.business_id and m.user_id=n.user_id and m.role='OWNER'))
         order by n.created_at desc,n.id
         """,
         identities.synchronize(jwt).getId(),

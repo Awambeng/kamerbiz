@@ -92,6 +92,14 @@ async function ledger({
   };
   const source = (await readFile(new URL("./Ledger.tsx", import.meta.url), "utf8"))
     .replace(
+      'import PayoutResponse, { receiptLabel } from "./PayoutResponse";',
+      'const PayoutResponse = () => null; const receiptLabel = () => "Awaiting agent confirmation";',
+    )
+    .replace(
+      'import { dueDate, wholeMoney } from "./Settlement";',
+      'const dueDate = value => value; const wholeMoney = value => value + " FCFA";',
+    )
+    .replace(
       /import \{ Fragment, useState, type FormEvent \} from "react";/,
       "const { Fragment, useState } = globalThis.__ledgerMocks;",
     )

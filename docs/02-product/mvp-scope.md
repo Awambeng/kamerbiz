@@ -69,7 +69,8 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 - Commission becomes payable only after the configured eligibility conditions are met, including confirmed payment and completed fulfilment.
 - Cancelled, unpaid, rejected, refunded or returned items do not generate payable commission; reversals are recorded where applicable.
 - Vendor records an external payout to the agent, including amount, date and reference or note.
-- Agent can see payout history.
+- Agent can see payout history and separately confirm receipt or report a problem.
+- Owner-configured on-request, daily, weekly or monthly payment dates, immutable existing deadlines and overdue payable balances.
 
 ### Basic reports
 

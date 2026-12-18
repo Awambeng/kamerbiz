@@ -10,6 +10,7 @@ import type { Language } from "@/lib/language";
 import { Feedback, json, Pager, read, useMutation, useResource } from "./data";
 import PerformanceReport from "./Performance";
 import Ledger from "./Ledger";
+import { AgentSettlements } from "./Settlement";
 
 type Profile = {
   enrolled: boolean;
@@ -477,6 +478,7 @@ export default function AgentPage({
               )}
             </div>
           )}
+          {!focus && <AgentSettlements language={language} revision={revision} />}
           <Ledger
             language={language}
             focus={focus}

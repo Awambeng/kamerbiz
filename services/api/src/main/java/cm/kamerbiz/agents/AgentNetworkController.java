@@ -147,8 +147,9 @@ public class AgentNetworkController {
   public List<CommissionService.Payout> vendorPayouts(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID business,
-      @RequestParam(defaultValue = "0") int page) {
-    return ledger.vendorPayouts(jwt, business, page);
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(required = false) UUID focus) {
+    return ledger.vendorPayouts(jwt, business, page, focus);
   }
 
   @PostMapping("/businesses/{business}/payouts")

@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/utils";
 import { Feedback, json, read, selectClass, useResource, useMutation } from "./data";
 import PerformanceReport from "./Performance";
 import Ledger from "./Ledger";
+import { SettlementSettings } from "./Settlement";
 const words = {
   en: {
     title: "Agent commissions",
@@ -150,12 +151,14 @@ export default function VendorCommissions({
   manage,
   initialProductId = "",
   focus,
+  payout,
 }: {
   businessId: string;
   language: Language;
   manage: boolean;
   initialProductId?: string;
   focus?: string | null;
+  payout?: boolean;
 }) {
   const base = "/businesses/" + businessId;
   const t = words[language];
@@ -167,6 +170,7 @@ export default function VendorCommissions({
   return (
     <section className="space-y-6">
       <h1 className="text-2xl font-bold sm:text-3xl">{t.title}</h1>
+      {manage && !focus && <SettlementSettings businessId={businessId} language={language} />}
       {manage && !focus && (
         <details
           open={initialProductId ? true : undefined}
@@ -205,6 +209,7 @@ export default function VendorCommissions({
         </details>
       )}
       <Ledger
+        payout={payout}
         focus={focus}
         language={language}
         businessId={businessId}

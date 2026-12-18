@@ -41,6 +41,7 @@ The agent network is an additional acquisition channel. It is not a prerequisite
 | Agent commission     | Commission calculation and current state for an attributed order item.                                      |
 | Commission event     | Append-only history of commission state changes and adjustments.                                            |
 | Vendor payout        | A vendor-recorded external payment to an agent.                                                             |
+| Payout response      | Separately audited agent confirmation or discrepancy, preserving the original external transfer.            |
 | Vendor payout item   | Allocates part or all of a payout to specific payable commission records.                                   |
 | Audit event          | Records important security, order, payment, attribution and financial actions.                              |
 

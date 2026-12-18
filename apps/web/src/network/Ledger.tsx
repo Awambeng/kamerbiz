@@ -1,4 +1,6 @@
 import { Fragment, useState, type FormEvent } from "react";
+import PayoutResponse, { receiptLabel } from "./PayoutResponse";
+import { dueDate, wholeMoney } from "./Settlement";
 import { useApi } from "@/auth/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +37,8 @@ type Commission = {
   payoutName?: string;
   businessPhone?: string | null;
   settled?: boolean;
+  dueOn?: string | null;
+  overdue?: boolean;
 };
 type CommissionEvent = {
   status: string;
@@ -52,6 +56,10 @@ type Payout = {
   businessName: string;
   agentName: string;
   commissionIds: string[];
+  receiptStatus?: string;
+  receiptReason?: string;
+  receiptAt?: string;
+  receiptRevision?: number;
 };
 type AgentBalance = {
   agentId: string;
@@ -61,6 +69,8 @@ type AgentBalance = {
   paid: number;
   disputed: number;
   payableCount: number;
+  overdue?: string;
+  dueOn?: string | null;
 };
 const words = {
   en: {
@@ -516,6 +526,17 @@ export default function Ledger({
               {t[v]}
             </Button>
           ))}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={mutation.busy}
+            onClick={() => {
+              mutation.refresh();
+              onChanged?.();
+            }}
+          >
+            {language === "fr" ? "Actualiser" : "Refresh"}
+          </Button>
         </div>
       )}
       <Feedback
@@ -586,6 +607,16 @@ export default function Ledger({
                       </TableCell>
                       <TableCell className="font-semibold tabular-nums">
                         {formatMoney(row.payable)}
+                        {BigInt(row.overdue ?? "0") > 0n && (
+                          <p className="text-xs font-medium text-destructive">
+                            {language === "fr" ? "En retard" : "Overdue"}: {wholeMoney(row.overdue)}
+                          </p>
+                        )}
+                        {row.dueOn && (
+                          <p className="text-xs font-normal text-muted-foreground">
+                            {language === "fr" ? "Échéance" : "Due"}: {dueDate(row.dueOn, language)}
+                          </p>
+                        )}
                       </TableCell>
                       <TableCell className="hidden md:table-cell tabular-nums">
                         {formatMoney(row.paid)}
@@ -692,6 +723,20 @@ export default function Ledger({
                       <p className="text-xs md:hidden">
                         {t.statuses[c.status as keyof typeof t.statuses] ?? c.status}
                       </p>
+                      {c.dueOn && (
+                        <p
+                          className={`text-xs ${c.overdue ? "font-medium text-destructive" : "text-muted-foreground"}`}
+                        >
+                          {c.overdue
+                            ? language === "fr"
+                              ? "En retard"
+                              : "Overdue"
+                            : language === "fr"
+                              ? "Échéance"
+                              : "Due"}
+                          : {dueDate(c.dueOn, language)}
+                        </p>
+                      )}
                       {c.settled && c.status !== "PAID" && (
                         <p className="text-xs">{t.alreadyPaid}</p>
                       )}
@@ -741,34 +786,69 @@ export default function Ledger({
             </TableHeader>
             <TableBody>
               {payouts.value.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell className="max-w-36 break-words">
-                    {businessId ? p.agentName || t.agent : p.businessName}
-                    <p className="text-xs text-muted-foreground">
-                      {methodLabel(p.method, language)}
-                    </p>
-                  </TableCell>
-                  <TableCell className="max-w-48 break-all">
-                    <details>
-                      <summary className="cursor-pointer font-medium text-primary underline underline-offset-4">
-                        {p.reference}
-                      </summary>
-                      <p className="mt-2 text-xs">
-                        {t.allocations} ({p.commissionIds.length})
+                <Fragment key={p.id}>
+                  <TableRow>
+                    <TableCell className="max-w-36 break-words">
+                      {businessId ? p.agentName || t.agent : p.businessName}
+                      <p className="text-xs text-muted-foreground">
+                        {methodLabel(p.method, language)}
                       </p>
-                      <ul className="mt-1 space-y-1 text-xs">
-                        {p.commissionIds.map((id) => (
-                          <li key={id}>{id}</li>
-                        ))}
-                      </ul>
-                    </details>
-                    <p className="text-xs text-muted-foreground md:hidden">{p.paidOn}</p>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">{p.paidOn}</TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums">
-                    {formatMoney(p.amount)}
-                  </TableCell>
-                </TableRow>
+                      <p className="mt-1 text-xs">{receiptLabel(p.receiptStatus, language)}</p>
+                    </TableCell>
+                    <TableCell className="max-w-48 break-all">
+                      <button
+                        type="button"
+                        className="text-left font-medium text-primary underline underline-offset-4"
+                        aria-expanded={expanded === p.id || Boolean(focus)}
+                        onClick={() => setExpanded(expanded === p.id ? null : p.id)}
+                      >
+                        {p.reference}
+                      </button>
+                      <p className="text-xs text-muted-foreground md:hidden">{p.paidOn}</p>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">{p.paidOn}</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {formatMoney(p.amount)}
+                    </TableCell>
+                  </TableRow>
+                  {(expanded === p.id || focus) && (
+                    <TableRow>
+                      <TableCell colSpan={4} className="bg-secondary/20 p-4 align-top">
+                        <PayoutResponse
+                          receipt={p}
+                          businessId={businessId}
+                          language={language}
+                          onChanged={() => {
+                            mutation.refresh();
+                            onChanged?.();
+                          }}
+                        />
+                        <details className="mt-4 text-xs">
+                          <summary className="cursor-pointer font-medium">
+                            {t.allocations} ({p.commissionIds.length})
+                          </summary>
+                          <ul className="mt-2 space-y-2">
+                            {p.commissionIds.map((id, index) => (
+                              <li key={id}>
+                                <a
+                                  className="font-medium text-primary underline underline-offset-4"
+                                  href={
+                                    businessId
+                                      ? `/workspace/commissions?business=${businessId}&focus=${id}`
+                                      : `/agent?tab=activity&focus=${id}`
+                                  }
+                                >
+                                  {language === "fr" ? "Voir la commission" : "View commission"}{" "}
+                                  {index + 1}
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
               ))}
             </TableBody>
           </Table>
