@@ -42,6 +42,10 @@ public class AgentNetworkService {
       AND (pr.kind <> 'FIXED' OR pr.value <= p.price)
       AND NOT EXISTS (SELECT 1 FROM business_membership m
                       WHERE m.business_id=p.business_id AND m.user_id=:agent)
+      AND EXISTS (SELECT 1 FROM business_membership m JOIN user_account owner ON owner.id=m.user_id
+                  WHERE m.business_id=p.business_id AND m.role='OWNER' AND owner.status='ACTIVE')
+      AND NOT EXISTS (SELECT 1 FROM business_membership m JOIN user_account owner ON owner.id=m.user_id
+                  WHERE m.business_id=p.business_id AND m.role='OWNER' AND owner.status<>'ACTIVE')
       """;
   private final JdbcClient db;
   private final IdentityService identities;

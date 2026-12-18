@@ -84,6 +84,7 @@ Applied Flyway migrations:
 30. `V812__physical_shop_sales.sql` - sales channels, original shop receipts, stable agent codes and physical-sale customer matching.
 
 31. `V813__commission_settlement.sql` - scheduled payment deadlines, first-payable timestamps and separately audited payee receipt responses.
+32. `V814__agent_storefronts.sql` - private/published agent profiles, bounded profile photo and ordered referral-linked product selections.
 
 ## 3. Proposed target tables
 
@@ -208,3 +209,7 @@ Keep each migration small and reviewed. Use Testcontainers to verify foreign key
 ## 9. Not decided by this schema
 
 Future policy decisions include cross-device attribution and additional identity verification. Track these in `docs/06-decisions/open-questions.md` before implementing the relevant behaviour.
+
+## Personal agent collections (V814)
+
+`agent_storefront` has one row per enrolled agent, a unique stable slug, name/introduction, draft/published state, edit revision and optional bounded PNG photo with its own revision. `agent_storefront_product` stores up to 100 ordered distinct products with unique positions 0–99. Its composite referral-link foreign key binds every selection to the same agent's opaque product link. Public eligibility is evaluated at read/visit time; unavailable selections remain editable without touching order or commission history. Photo bytes participate in the normal database backup and restore.

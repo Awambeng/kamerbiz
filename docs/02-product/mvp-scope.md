@@ -58,6 +58,7 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 - Apply a 30-day attribution window from a valid referral click, including repeat purchases of the referred product in the same browser/device.
 - Use last-valid-referral-wins when multiple agents refer the same product; a direct visit does not erase an unexpired referral.
 - Share product details and links outside KamerBiz.
+- Publish a personal agent storefront with a stable shareable link, optional photo and up to 100 ordered products from participating businesses. Each product identifies its seller and uses that seller's existing referral checkout.
 - Agent dashboard showing attributed orders and commission status.
 - Vendor view of orders attributed to agents.
 - Online commission terms captured at the valid referral visit and retained for its 30-day eligibility window. Physical-sale terms captured at confirmation. Later changes do not silently alter recorded earnings.

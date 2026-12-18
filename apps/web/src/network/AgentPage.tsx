@@ -10,6 +10,7 @@ import type { Language } from "@/lib/language";
 import { Feedback, json, Pager, read, useMutation, useResource } from "./data";
 import PerformanceReport from "./Performance";
 import Ledger from "./Ledger";
+import AgentStorefront from "./AgentStorefront";
 import { AgentSettlements } from "./Settlement";
 
 type Profile = {
@@ -53,6 +54,7 @@ const words = {
     separate: "Use a separate account to register as a sales agent.",
     back: "Go to business workspace",
     offers: "Products to promote",
+    storefront: "My storefront",
     activity: "My activity",
     search: "Search products or vendors",
     category: "Category",
@@ -87,6 +89,7 @@ const words = {
     separate: "Utilisez un compte distinct pour vous inscrire comme agent commercial.",
     back: "Ouvrir l’espace entreprise",
     offers: "Produits à promouvoir",
+    storefront: "Ma vitrine",
     activity: "Mon activité",
     search: "Rechercher un produit ou un vendeur",
     category: "Catégorie",
@@ -360,9 +363,9 @@ export default function AgentPage({
   const api = useApi();
   const mutation = useMutation();
   const profile = useResource<Profile>("/agent/profile", mutation.revision);
-  const [tab, setTab] = useState<"offers" | "activity" | "profile">(() => {
+  const [tab, setTab] = useState<"offers" | "storefront" | "activity" | "profile">(() => {
     const view = new URLSearchParams(window.location.search).get("tab");
-    return view === "profile" || view === "activity" ? view : "offers";
+    return view === "profile" || view === "activity" || view === "storefront" ? view : "offers";
   });
   const [revision, setRevision] = useState(0);
   const metrics = useResource<Metrics>(
@@ -399,7 +402,7 @@ export default function AgentPage({
       />
       {profile?.value?.enrolled && (
         <div className="flex flex-wrap gap-2">
-          {(["offers", "activity", "profile"] as const).map((key) => (
+          {(["offers", "storefront", "activity", "profile"] as const).map((key) => (
             <Button
               key={key}
               aria-pressed={tab === key}
@@ -453,6 +456,7 @@ export default function AgentPage({
           </form>
         </Card>
       )}
+      {profile?.value?.enrolled && tab === "storefront" && <AgentStorefront language={language} />}
       {profile?.value?.enrolled && tab === "offers" && <Offers language={language} />}
       {profile?.value?.enrolled && tab === "activity" && (
         <>

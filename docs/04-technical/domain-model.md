@@ -176,3 +176,7 @@ The pilot calculates earnings from net merchandise, excludes delivery and tax, a
 ## 9. Questions deliberately not assumed
 
 See `docs/06-decisions/open-questions.md` for decisions still needed, including retention of financial history, cross-device identity and fraud review.
+
+## Personal agent storefront
+
+An enrolled agent owns at most one draft/published storefront with a stable public slug, name, introduction and optional bounded photo. Its ordered product selections can span businesses and reference the same agent's reusable product referral links. Public visibility depends on current agent, seller and product eligibility. The storefront organizes discovery; each business remains the seller and owns checkout, payment, fulfilment and financial records. See the [HTTP contract](agent-network-api.md#personal-storefront) and [schema](database-design.md#personal-agent-collections-v814).

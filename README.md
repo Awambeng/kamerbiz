@@ -73,7 +73,7 @@ Read [SECURITY.md](SECURITY.md) and the [security baseline](docs/04-technical/se
 
 ## Controlled pilot candidate
 
-This branch adds agent enrollment, product promotion, referral attribution, commission and payout tracking, moderation, notifications and pilot operations. Consult the readiness report before using real accounts or financial records.
+This branch adds agent enrollment, personal agent storefronts, product promotion, referral attribution, commission and payout tracking, moderation, notifications and pilot operations. Enrolled agents create their public collection from **My storefront**. Consult the readiness report before using real accounts or financial records.
 
 - [Implementation checklist, test evidence and launch gates](docs/05-delivery/pilot-readiness.md)
 - [14 December regression results, blockers and remaining requirements](docs/05-delivery/regression-2026-12-14.md)

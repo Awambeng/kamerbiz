@@ -35,12 +35,22 @@ UNION ALL SELECT 'commission_dates',count(*),count(payable_at),count(due_on) FRO
 UNION ALL SELECT 'shop_sales',count(*),count(*) FILTER (WHERE payment_method='CASH'),count(recorded_by) FROM shop_sale
 UNION ALL SELECT 'agent_codes',count(*),count(distinct sales_code),0 FROM agent_profile
 UNION ALL SELECT 'product_photos',count(*),count(distinct product_id),coalesce(sum(position),0) FROM product_photo
+UNION ALL SELECT 'agent_storefronts',count(*),count(*) FILTER (WHERE published),coalesce(sum(revision),0) FROM agent_storefront
+UNION ALL SELECT 'agent_storefront_products',count(*),count(distinct agent_id),coalesce(sum(position),0) FROM agent_storefront_product
+UNION ALL SELECT 'agent_photos',count(photo),coalesce(sum(octet_length(photo)),0),coalesce(sum(photo_revision),0) FROM agent_storefront
 UNION ALL SELECT 'migrations',count(*),count(*) FILTER (WHERE success),0 FROM flyway_schema_history
 ORDER BY 1"
 original_summary=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d kamerbiz -Atc "$summary")
 restored_summary=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d "$recovery_database" -Atc "$summary")
 [[ "$original_summary" == "$restored_summary" ]] || {
     echo 'Restored financial or migration totals differ from the synthetic source.' >&2
+    exit 1
+}
+photo_checksum="SELECT agent_id,md5(photo) FROM agent_storefront WHERE photo IS NOT NULL ORDER BY agent_id"
+original_photos=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d kamerbiz -Atc "$photo_checksum")
+restored_photos=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d "$recovery_database" -Atc "$photo_checksum")
+[[ "$original_photos" == "$restored_photos" ]] || {
+    echo 'Restored agent photo checksums differ from the synthetic source.' >&2
     exit 1
 }
 echo "$restored_summary"

@@ -276,7 +276,69 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       "href",
       new RegExp(encodeURIComponent(url)),
     );
-    await guest.goto(url);
+    await agent.getByRole("button", { name: "My storefront", exact: true }).click();
+    await agent.getByRole("button", { name: "Create my storefront", exact: true }).click();
+    let storefrontDialog = agent.getByRole("dialog");
+    await storefrontDialog
+      .getByLabel("Storefront name", { exact: true })
+      .fill("Curated by Pilot " + id);
+    await storefrontDialog.getByLabel("Link address", { exact: true }).fill("pilot-" + id);
+    await storefrontDialog
+      .getByLabel("Introduction (optional)", { exact: true })
+      .fill("Find something for your home.");
+    await storefrontDialog
+      .getByRole("button", { name: "Save storefront details", exact: true })
+      .click();
+    await expect(agent.getByText("Draft", { exact: true })).toBeVisible();
+    const collection = await agent.getByLabel("Your storefront link", { exact: true }).inputValue();
+    await guest.goto(collection);
+    await expect(
+      guest.getByRole("heading", { name: "Storefront unavailable", exact: true }),
+    ).toBeVisible();
+    await agent.getByRole("button", { name: "Add products", exact: true }).click();
+    storefrontDialog = agent.getByRole("dialog");
+    await storefrontDialog.getByLabel("Find products or businesses", { exact: true }).fill(name);
+    await storefrontDialog.getByRole("button", { name: "Search", exact: true }).click();
+    await storefrontDialog.getByRole("button", { name: "Add " + name, exact: true }).click();
+    await expect(
+      storefrontDialog.getByRole("button", { name: "Add " + name, exact: true }),
+    ).toBeDisabled();
+    await storefrontDialog.getByRole("button", { name: "Done", exact: true }).click();
+    await agent.getByText("Photo (optional)", { exact: true }).click();
+    await agent.getByLabel("Storefront photo", { exact: true }).setInputFiles({
+      name: "agent.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+    await expect(agent.getByRole("button", { name: "Remove photo", exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Publish storefront", exact: true }).click();
+    await expect(agent.getByText("Published", { exact: true })).toBeVisible();
+    await agent.reload();
+    await expect(
+      agent.getByRole("table", { name: "Selected products", exact: true }),
+    ).toContainText(name);
+    await checkAccessibility(agent);
+    await guest.goto(collection);
+    await expect(
+      guest.getByRole("heading", { name: "Curated by Pilot " + id, exact: true }),
+    ).toBeVisible();
+    await expect(guest.getByText("Sold by " + business, { exact: true })).toBeVisible();
+    await checkAccessibility(guest);
+    expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await guest.screenshot({
+      path: test.info().outputPath("agent-storefront-mobile.png"),
+      fullPage: true,
+    });
+    await guest.getByRole("button", { name: "FR", exact: true }).click();
+    await expect(guest.getByText("Vendu par " + business, { exact: true })).toBeVisible();
+    await guest.getByRole("button", { name: "EN", exact: true }).click();
+    await guest.getByRole("link", { name: "View product · " + name, exact: true }).click();
+    await expect(guest).toHaveURL(/\/store\/[^/]+\/p\//);
     await expect(guest.getByRole("heading", { name, exact: true })).toBeVisible();
     await checkAccessibility(guest);
     const gallery = guest.getByRole("region", { name: "Product photos", exact: true });
