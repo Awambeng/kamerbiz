@@ -10,6 +10,12 @@ The API issues a separate random browser bearer in a Secure, HttpOnly, SameSite=
 
 Pausing a promotion blocks new links and clicks. A prior valid click retains the terms in force at the click until expiry. An archived or moderated product cannot be ordered. Suspended agents and members of the selling business cannot earn on a new order. Checkout excludes a signed-in buyer matching the agent and guest contacts matching the normalized agent payout number. A guest using another telephone number cannot be reliably identified by these checks.
 
+## Physical sale attribution
+
+An enrolled agent also has a stable sales code. An owner or manager may enter it while recording a completed shop sale. The preview identifies the agent and earnings before confirmation. The server rechecks that the agent is active and not a shop member, rejects known self-purchases based on the supplied customer phone, and applies current enabled, valid product promotions. Nonparticipating lines earn nothing and a basket with no participating lines rejects the code. Missing customer identity prevents reliable self-purchase detection.
+
+Physical sales snapshot terms at confirmation. They do not create browser attributions, referral clicks or click conversions. The shared ledger keeps the original terms and initial earnings, with a SHOP_SALE event identifying the source. Payout and refund rules below also apply. Online attribution retains the existing 30-day click policy.
+
 ## Calculation
 
 The vendor chooses a whole-XAF fixed amount per unit or a percentage with up to two decimal places. The percentage basis is the charged merchandise subtotal after product discounts. The current checkout has no separate discount or tax fields. Delivery fees and separately collected taxes are excluded. The backend rounds once per line to the nearest whole franc, with half francs rounding up. Earnings are capped at the merchandise value rounded down to whole francs. A price decrease below a fixed commission removes that product from discovery until its terms fit the price again. Existing attributions still use their original terms and the merchandise-value cap.

@@ -34,6 +34,7 @@ The agent network is an additional acquisition channel. It is not a prerequisite
 | Customer             | A business-scoped customer record. Guest checkout is supported; a customer account is not required.         |
 | Order                | A checkout belonging to exactly one business in the first release.                                          |
 | Order item           | A product and quantity within an order. Optional agent attribution and commission snapshot are stored here. |
+| Shop sale receipt    | Original payment method, reference, recorder and retry identity for a completed physical purchase.          |
 | Payment submission   | Customer-provided transaction reference and optional private evidence.                                      |
 | Payment review       | Vendor's recorded decision after checking its actual payment account.                                       |
 | Fulfilment           | Vendor's preparation, pickup or delivery progress.                                                          |
@@ -68,6 +69,8 @@ erDiagram
     ORDER_ITEM ||--o| AGENT_COMMISSION : may_generate
     AGENT_PROFILE ||--o{ AGENT_COMMISSION : earns
     AGENT_COMMISSION ||--o{ COMMISSION_EVENT : history
+    CUSTOMER_ORDER ||--o| SHOP_SALE_RECEIPT : may_have
+    USER ||--o{ SHOP_SALE_RECEIPT : records
     CUSTOMER_ORDER ||--o{ PAYMENT_SUBMISSION : has
     PAYMENT_SUBMISSION ||--o{ PAYMENT_REVIEW : reviewed_by
     CUSTOMER_ORDER ||--o{ FULFILMENT : fulfilled_through
@@ -115,8 +118,10 @@ erDiagram
 4. A customer can return and buy again within that window without clicking the link again.
 5. The latest valid agent referral wins when multiple agents refer the same product for the same browser/customer context.
 6. A direct visit does not erase an unexpired valid referral.
-7. A direct order with no valid attribution remains a direct sale and generates no agent commission.
+7. A direct online order with no valid attribution remains a direct sale and generates no agent commission.
 8. Attribution is copied onto the relevant order item at checkout. Historical order items must not change when a referral link or promotion is later disabled.
+
+Physical sales can instead use an agent sales code. The owner or manager reviews current eligible terms and confirms payment and handover; the resulting commission enters the existing ledger without creating a referral click. See the [physical-sale rules](../05-delivery/shop-sales-plan.md).
 
 ### First-release technical behaviour
 

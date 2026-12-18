@@ -29,6 +29,8 @@ UNION ALL SELECT 'follow_ups',count(*),count(*) FILTER (WHERE action='CONTACTED'
 UNION ALL SELECT 'customer_totals',count(*),coalesce(sum(purchases),0),coalesce(sum(spend),0) FROM crm_customer
 UNION ALL SELECT 'whatsapp_messages',count(*),count(*) FILTER (WHERE status='DELIVERED'),count(*) FILTER (WHERE contact_recorded) FROM whatsapp_message
 UNION ALL SELECT 'whatsapp_consent',count(*),0,0 FROM whatsapp_order_consent
+UNION ALL SELECT 'shop_sales',count(*),count(*) FILTER (WHERE payment_method='CASH'),count(recorded_by) FROM shop_sale
+UNION ALL SELECT 'agent_codes',count(*),count(distinct sales_code),0 FROM agent_profile
 UNION ALL SELECT 'product_photos',count(*),count(distinct product_id),coalesce(sum(position),0) FROM product_photo
 UNION ALL SELECT 'migrations',count(*),count(*) FILTER (WHERE success),0 FROM flyway_schema_history
 ORDER BY 1"

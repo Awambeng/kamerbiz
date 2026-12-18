@@ -60,7 +60,11 @@ public class AgentNetworkService {
   }
 
   public record Profile(
-      boolean enrolled, String payoutPhone, String payoutName, boolean canEnroll) {}
+      boolean enrolled,
+      String payoutPhone,
+      String payoutName,
+      boolean canEnroll,
+      String salesCode) {}
 
   public record ProfileUpdate(
       @NotBlank @Pattern(regexp = "(?:\\+237)?6[0-9]{8}") String payoutPhone,
@@ -115,11 +119,11 @@ public class AgentNetworkService {
   public Profile profile(Jwt jwt) {
     UUID id = userId(jwt);
     return db.sql(
-            "SELECT true AS enrolled, payout_phone, payout_name, true AS can_enroll FROM agent_profile WHERE user_id=?")
+            "SELECT true AS enrolled, payout_phone, payout_name, true AS can_enroll, sales_code FROM agent_profile WHERE user_id=?")
         .param(id)
         .query(Profile.class)
         .optional()
-        .orElseGet(() -> new Profile(false, null, null, !hasBusinessMembership(id)));
+        .orElseGet(() -> new Profile(false, null, null, !hasBusinessMembership(id), null));
   }
 
   private boolean hasBusinessMembership(UUID id) {
@@ -158,7 +162,7 @@ public class AgentNetworkService {
             """)
         .param(id)
         .update();
-    return new Profile(true, phone, payoutName, true);
+    return profile(jwt);
   }
 
   public Terms promotion(Jwt jwt, UUID business, UUID product) {

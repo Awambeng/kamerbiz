@@ -16,6 +16,7 @@ type Profile = {
   payoutPhone: string | null;
   payoutName: string | null;
   canEnroll: boolean;
+  salesCode?: string | null;
 };
 type Offer = {
   productId: string;
@@ -304,6 +305,47 @@ function Offers({ language }: { language: Language }) {
     </section>
   );
 }
+function AgentSalesCode({ code, language }: { code: string; language: Language }) {
+  const [message, setMessage] = useState("");
+  const fr = language === "fr";
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setMessage(fr ? "Code copié." : "Code copied.");
+    } catch {
+      setMessage(fr ? "Sélectionnez et copiez le code." : "Select and copy the code.");
+    }
+  }
+  return (
+    <Card className="max-w-xl space-y-2 p-4">
+      <div className="flex flex-wrap items-end gap-2">
+        <Label className="min-w-0 flex-1">
+          {fr ? "Votre code agent" : "Your agent code"}
+          <Input
+            readOnly
+            value={code}
+            className="font-mono"
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </Label>
+        <Button variant="outline" onClick={() => void copy()}>
+          {fr ? "Copier le code" : "Copy code"}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {fr
+          ? "Partagez ce code pour les achats effectués en boutique."
+          : "Share this code for purchases made in a shop."}
+      </p>
+      {message && (
+        <p role="status" className="text-xs">
+          {message}
+        </p>
+      )}
+    </Card>
+  );
+}
+
 export default function AgentPage({
   language,
   focus,
@@ -368,6 +410,11 @@ export default function AgentPage({
           ))}
         </div>
       )}
+      {profile?.value?.enrolled &&
+        profile.value.salesCode &&
+        (tab === "offers" || tab === "profile") && (
+          <AgentSalesCode code={profile.value.salesCode} language={language} />
+        )}
       {profile?.value && !profile.value.canEnroll && (
         <Card className="space-y-3 p-5">
           <p>{t.separate}</p>

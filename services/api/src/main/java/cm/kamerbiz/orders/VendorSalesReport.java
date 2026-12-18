@@ -204,6 +204,7 @@ public class VendorSalesReport {
           out,
           "Order reference",
           "Order date (Cameroon time)",
+          "Sales channel",
           "Order status",
           "Payment status",
           "Order total (XAF)",
@@ -214,7 +215,7 @@ public class VendorSalesReport {
             var stmt =
                 connection.prepareStatement(
                     """
-                    select reference,created_at,order_status,payment_status,fulfilment_status,total_amount,refunded_amount
+                    select reference,created_at,order_status,payment_status,fulfilment_status,total_amount,refunded_amount,sales_channel
                     from customer_order where business_id=? and created_at>=? and created_at<? order by created_at,id
                     """);
             stmt.setObject(1, businessId);
@@ -234,6 +235,7 @@ public class VendorSalesReport {
                         .toInstant()
                         .atZone(SALES_ZONE)
                         .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
+                    "SHOP".equals(rs.getString(8)) ? "Shop" : "Online",
                     displayStatus(rs.getString(3)),
                     displayStatus(rs.getString(4)),
                     total,

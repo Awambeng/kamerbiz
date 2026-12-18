@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, MapPin, Phone, Truck, X } from "lucide-react";
 import ShareOrder from "../orders/ShareOrder";
 import Refunds from "./Refunds";
+import ShopSale, { ShopSaleReceipt } from "./ShopSale";
 import { useApi } from "../auth/api";
 import { nextFulfilmentStatuses, orderStatusLabel } from "./orderStatus";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ type Order = {
   status: string;
   fulfilmentStatus: string;
   paymentStatus: string;
+  channel?: string;
   reservedCheckout?: boolean;
   total: number;
   refundedAmount?: number;
@@ -55,6 +57,8 @@ type Props = {
   focus?: string | null;
   businessId: string;
   storeName: string;
+  canRecord?: boolean;
+  onRecorded?: (orderId: string) => void;
   canRefund?: boolean;
   language: "en" | "fr";
 };
@@ -120,7 +124,15 @@ function queueStatus(order: Order) {
   return order.status === "ACCEPTED" ? order.fulfilmentStatus : order.status;
 }
 
-export default function OrdersPage({ businessId, storeName, language, canRefund, focus }: Props) {
+export default function OrdersPage({
+  businessId,
+  storeName,
+  language,
+  canRefund,
+  focus,
+  canRecord,
+  onRecorded,
+}: Props) {
   const api = useApi();
   const t = words[language];
   const [orders, setOrders] = useState<Order[]>([]);
@@ -133,6 +145,7 @@ export default function OrdersPage({ businessId, storeName, language, canRefund,
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [saleOpen, setSaleOpen] = useState(false);
   const rowTrigger = useRef<HTMLButtonElement | null>(null);
   const queueHeading = useRef<HTMLHeadingElement>(null);
   const order = orders.find((entry) => entry.id === selectedId);
@@ -225,7 +238,24 @@ export default function OrdersPage({ businessId, storeName, language, canRefund,
           </h1>
           <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">{t.intro}</p>
         </div>
+        {canRecord && (
+          <Button onClick={() => setSaleOpen(true)}>
+            {fr ? "Enregistrer une vente" : "Record a sale"}
+          </Button>
+        )}
       </header>
+      {saleOpen && canRecord && (
+        <ShopSale
+          businessId={businessId}
+          language={language}
+          onClose={() => setSaleOpen(false)}
+          onRecorded={(id) => {
+            setSaleOpen(false);
+            onRecorded?.(id);
+            if (!onRecorded) void load();
+          }}
+        />
+      )}
 
       {!focus && (
         <QueueFilters
@@ -315,10 +345,11 @@ export default function OrdersPage({ businessId, storeName, language, canRefund,
                       {entry.reference}
                     </button>
                     <p className="text-sm font-medium [overflow-wrap:anywhere]">
-                      {entry.customerName}
+                      {entry.customerName || (fr ? "Client de passage" : "Walk-in customer")}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {new Date(entry.createdAt).toLocaleDateString(fr ? "fr-FR" : "en-GB")}
+                      {entry.channel === "SHOP" ? (fr ? " · Boutique" : " · Shop sale") : ""}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground lg:hidden">
                       {orderStatusLabel(language, queueStatus(entry))}
@@ -380,18 +411,25 @@ export default function OrdersPage({ businessId, storeName, language, canRefund,
             )}
             <div className="grid gap-5 px-5 py-4 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
               <div className="space-y-2">
-                <p className="text-sm font-semibold">{order.customerName}</p>
-                <a
-                  href={`tel:${order.phone}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-                >
-                  <Phone className="size-3.5" aria-hidden="true" />
-                  {order.phone}
-                </a>
+                <p className="text-sm font-semibold">
+                  {order.customerName || (fr ? "Client de passage" : "Walk-in customer")}
+                </p>
+                {order.phone && (
+                  <a
+                    href={`tel:${order.phone}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                  >
+                    <Phone className="size-3.5" aria-hidden="true" />
+                    {order.phone}
+                  </a>
+                )}
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <MapPin className="size-3.5" aria-hidden="true" />
                   {order.fulfilmentMethod === "DELIVERY" ? t.delivery : t.pickup}
                 </p>
+                {order.channel === "SHOP" && (
+                  <ShopSaleReceipt businessId={businessId} orderId={order.id} language={language} />
+                )}
                 {order.statusUrl && (
                   <ShareOrder
                     key={order.id}

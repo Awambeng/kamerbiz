@@ -4,10 +4,13 @@
 
 Owners and managers with the export grant can download **Summary CSV** and **Orders CSV** in Overview for a day, week, month or all time. All shop roles can see the dashboard summary. Dates use Africa/Douala and weeks start on Monday. The summary reports the shop, date range, order counts, verified sales, refunds and net sales in XAF. The detail file includes all matching orders. A later refund adjusts the original order period. See the [commerce API guide](../04-technical/vendor-commerce.md).
 
+Owners and managers can also record paid physical purchases through **Orders → Record a sale**. These use the same inventory, reports and refund ledger. The Orders CSV identifies the sales channel. Identified shop customers appear in CRM; anonymous physical purchases remain only in financial totals. See [shop-sales rules](shop-sales-plan.md).
+
 ## Team access
 
 | Action                                                     | Owner | Manager        | Staff |
 | ---------------------------------------------------------- | ----- | -------------- | ----- |
+| Record a paid physical shop sale                           | Yes   | Yes            | No    |
 | View commerce records and handle orders                    | Yes   | Yes            | Yes   |
 | Change products, stock, business profile and delivery fee  | Yes   | Yes            | No    |
 | Verify or reject payment evidence                          | Yes   | Yes            | No    |

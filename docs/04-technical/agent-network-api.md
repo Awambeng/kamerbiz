@@ -4,6 +4,8 @@
 
 Choose **Register as a sales agent** and use a separate account from your business workspace. Set a payout number in Cameroon mobile format, for example `+2376XXXXXXXX`, and enter the name registered on that Mobile Money account. This registers an independent agent profile. Existing accounts with both roles retain their historical records and agent functions.
 
+Your agent code is displayed on Products to promote and Payout profile. Share it for purchases recorded by a shop owner or manager. Eligible physical sales snapshot the current enabled terms at confirmation and enter the same commission ledger, without recording referral clicks. Keep using product referral links for online purchases.
+
 Search the marketplace by product or business name or choose a category. Review the displayed unit price, commission kind, value and vendor conditions. Generate a link for the selected product. Copy that link into WhatsApp, Facebook, TikTok or another channel. Use the link the platform returns to preserve the referral. Opening the public link sends a buyer to the product in the vendor's store.
 
 A referral click by itself creates no earnings. On an attributed checkout, the line appears as pending. Payment verification and completed fulfilment make it payable. Each payout names the business, transfer method, external reference, payment date and covered commission IDs. Compare the receipt with the money you received. Open a dispute from an affected commission and give a reason if they differ. Changing your payout details affects the name and number shown for future payments. On a payable commission, **Contact business about payment** displays the vendor’s configured public number for copying or calling when available.
@@ -26,7 +28,7 @@ All paths below are relative to `/api/v1`. Authenticated routes require a bearer
 
 | Method and path                                         | Request or response                                                                                                      |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| GET /agent/profile                                      | Returns enrolled and payoutPhone.                                                                                        |
+| GET /agent/profile                                      | Returns enrolled, payoutPhone, payoutName, canEnroll and stable salesCode.                                               |
 | PUT /agent/profile                                      | Send payoutPhone and payoutName to register or update.                                                                   |
 | GET /agent/offers                                       | Optional q, category and page. Returns product information, current terms and vendor name.                               |
 | POST /agent/links/{productId}                           | Returns a reusable relative url.                                                                                         |
@@ -44,7 +46,7 @@ All paths below are relative to `/api/v1`. Authenticated routes require a bearer
 | GET /businesses/{business}/payouts                      | Returns receipts for the selected business.                                                                              |
 | POST /businesses/{business}/payouts                     | Send agentId, commissionIds (1–100 unique IDs), integer XAF amount, method, reference, paidOn and requestKey (UUID).     |
 | POST /agent/commissions/{id}/disputes                   | Send reason. Returns 204 on success.                                                                                     |
-| POST /businesses/{business}/commissions/{id}/disputes   | Vendor owner or manager opens a dispute with a reason.                                                                   |
+| POST /businesses/{business}/commissions/{id}/disputes   | Vendor owner opens a dispute with a reason.                                                                              |
 | GET /admin/commissions/{id}/events                      | Administrator reads the dispute reason and prior events before resolving.                                                |
 | PUT /admin/commissions/{id}/resolution                  | Send reason. Returns 204 on success. Requires the persisted PLATFORM_ADMIN role.                                         |
 

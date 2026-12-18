@@ -345,7 +345,10 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
                     className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-secondary/25 sm:px-6"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold">{order.customerName}</p>
+                      <p className="truncate text-sm font-semibold">
+                        {order.customerName ||
+                          (language === "fr" ? "Client de passage" : "Walk-in customer")}
+                      </p>
                       <p className="mt-0.5 truncate font-mono text-[10.5px] text-muted-foreground">
                         {order.reference} · {dateLabel(order.createdAt, language)}
                       </p>

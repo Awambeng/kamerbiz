@@ -512,7 +512,7 @@ function BusinessWorkspace() {
     setProfile((current) => ({ ...current, [field]: value }));
   }
 
-  function navigate(section: Section, businessId = selected?.id, product?: string) {
+  function navigate(section: Section, businessId = selected?.id, product?: string, focus?: string) {
     const path = agentScope
       ? section === "notifications"
         ? "/agent/notifications"
@@ -521,6 +521,7 @@ function BusinessWorkspace() {
     const search = new URLSearchParams();
     if (businessId && !agentScope) search.set("business", businessId);
     if (product) search.set("product", product);
+    if (focus) search.set("focus", focus);
     const next = path + (search.size ? "?" + search : "");
     if (next !== window.location.pathname + window.location.search)
       window.history.pushState(null, "", next);
@@ -576,7 +577,11 @@ function BusinessWorkspace() {
     <div className="on-forest flex h-full min-h-0 w-full flex-col overflow-hidden overscroll-y-none bg-[linear-gradient(180deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground shadow-[inset_-1px_0_0_rgb(255_255_255/0.06)]">
       <div className="shrink-0 px-5 pb-3 pt-5">
         <div className="flex items-center justify-between gap-2">
-          <a href="/" className="rounded-lg focus-visible:outline-none" aria-label="KamerBiz home">
+          <a
+            href="/"
+            className="rounded-lg focus-visible:outline-none"
+            aria-description={language === "fr" ? "Accueil KamerBiz" : "KamerBiz home"}
+          >
             <Logo inverted />
           </a>
           <Button
@@ -713,37 +718,40 @@ function BusinessWorkspace() {
             const Icon = item.icon;
             const active = activeSection === item.id;
             return (
-              <button
-                key={item.id}
-                type="button"
-                disabled={!selected && !["agent", "notifications", "admin"].includes(item.id)}
-                onClick={() => navigate(item.id)}
-                aria-current={active ? "page" : undefined}
-                aria-label={item.label}
-                aria-description={(counts[item.id] ?? 0) > 0 ? String(counts[item.id]) : undefined}
-                className={`group relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors disabled:opacity-40 ${
-                  active
-                    ? "bg-white/12 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] ring-1 ring-inset ring-white/10"
-                    : "text-primary-foreground/70 hover:bg-white/[0.07] hover:text-primary-foreground"
-                }`}
-              >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-brand-sage"
-                  />
-                )}
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
+              <div key={item.id} className="relative">
+                <button
+                  type="button"
+                  disabled={!selected && !["agent", "notifications", "admin"].includes(item.id)}
+                  onClick={() => navigate(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  aria-label={item.label}
+                  aria-description={
+                    (counts[item.id] ?? 0) > 0 ? String(counts[item.id]) : undefined
+                  }
+                  className={`group relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 pr-12 text-[13px] font-medium transition-colors disabled:opacity-40 ${
+                    active
+                      ? "bg-white/12 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] ring-1 ring-inset ring-white/10"
+                      : "text-primary-foreground/70 hover:bg-white/[0.07] hover:text-primary-foreground"
+                  }`}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-brand-sage"
+                    />
+                  )}
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{item.label}</span>
+                </button>
                 {(counts[item.id] ?? 0) > 0 && (
                   <span
-                    className="ml-auto rounded-full bg-accent px-2 text-xs font-semibold text-accent-foreground tabular-nums"
+                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-accent px-2 text-xs font-semibold text-accent-foreground tabular-nums"
                     role="status"
                   >
                     {counts[item.id]! > 99 ? "99+" : counts[item.id]}
                   </span>
                 )}
-              </button>
+              </div>
             );
           })}
         </div>
@@ -1140,6 +1148,12 @@ function BusinessWorkspace() {
                   language={language}
                   focus={location.focus}
                   canRefund={selected.canRefund}
+                  canRecord={selected.role === "OWNER" || selected.role === "MANAGER"}
+                  onRecorded={(orderId) => {
+                    setNotice(language === "fr" ? "Vente enregistrée." : "Sale recorded.");
+                    refreshCounts();
+                    navigate("orders", selected.id, undefined, orderId);
+                  }}
                 />
               )}
               {activeSection === "whatsapp" && selected.role === "OWNER" && (

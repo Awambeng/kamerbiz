@@ -128,6 +128,10 @@ async function loadPage(path, stateValues = []) {
     .replace(/import ShareOrder[^;]+;/, "const ShareOrder = () => null;")
     .replace('import OrderHistory from "./OrderHistory";', "const OrderHistory = () => null;")
     .replace('import Refunds from "./Refunds";', "const Refunds = () => null;")
+    .replace(
+      'import ShopSale, { ShopSaleReceipt } from "./ShopSale";',
+      "const ShopSale = () => null; const ShopSaleReceipt = () => null;",
+    )
     .replace('import { QueueFilters } from "./QueueControls";', "const QueueFilters = () => null;")
     .replace(
       'import { useLanguage } from "../lib/language";',

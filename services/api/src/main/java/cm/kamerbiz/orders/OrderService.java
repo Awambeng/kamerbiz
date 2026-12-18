@@ -480,7 +480,8 @@ public class OrderService {
         order.getCreatedAt(),
         orderItems,
         order.publicStatusUrl(),
-        order.getRefundedAmount());
+        order.getRefundedAmount(),
+        order.getSalesChannel());
   }
 
   private String hashToken(String token) {
@@ -567,5 +568,6 @@ public class OrderService {
       Instant createdAt,
       List<OrderItemResponse> items,
       String statusUrl,
-      BigDecimal refundedAmount) {}
+      BigDecimal refundedAmount,
+      String channel) {}
 }

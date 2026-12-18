@@ -11,7 +11,7 @@
 
 ## Payment review
 
-Payment methods and payments are under `/api/v1/businesses/{businessId}`. Bearer authentication and a business membership are required. Owners and managers configure payment methods and review payments. Staff can view payment history and receipts for their business.
+Payment methods and payments are under `/api/v1/businesses/{businessId}`. Bearer authentication and a business membership are required. Owners configure payment methods. Owners and managers review payments. Staff can view payment history and receipts for their business.
 
 | Request                                         | Purpose                                                                                          |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -76,7 +76,7 @@ The shared page reads `GET /api/v1/public/orders/status/{key}`. Anyone holding t
 
 ### Sales CSV downloads
 
-Owners and managers with the export grant can call `GET /api/v1/businesses/{businessId}/sales-report.csv` with `period=DAY|WEEK|MONTH|ALL`, optional ISO `date`, and `type=SUMMARY|ORDERS`. Summary includes the business, inclusive date range, order counts, verified sales, refunds and net sales in XAF. Orders includes every matching order in creation order, without customer contact details. Both use a repeatable-read snapshot. Revenue is verified sales, including delivery, less recorded refunds allocated to the original order date. Dates follow Africa/Douala and weeks start on Monday.
+Owners and managers with the export grant can call `GET /api/v1/businesses/{businessId}/sales-report.csv` with `period=DAY|WEEK|MONTH|ALL`, optional ISO `date`, and `type=SUMMARY|ORDERS`. Summary includes the business, inclusive date range, order counts, verified sales, refunds and net sales in XAF. Orders includes every matching order in creation order and its Online or Shop sales channel, without customer contact details. Both use a repeatable-read snapshot. Revenue is verified sales, including delivery, less recorded refunds allocated to the original order date. Dates follow Africa/Douala and weeks start on Monday.
 
 ### Optional WhatsApp automation
 
@@ -91,3 +91,24 @@ Product mutations lock the product. Unchanged gallery entries survive normal pro
 ## Owner setup checklist
 
 `GET /api/v1/businesses/{businessId}/setup` requires an active OWNER membership and returns `profileReady`, `productReady`, `paymentReady` and `saleCompleted` booleans from a consistent read snapshot. Profile readiness requires a nonblank city and phone or WhatsApp number. Product readiness requires an in-stock, nonarchived, unmoderated product. Payment readiness requires an enabled vendor payment method. Sale completion requires a completed, verified order whose total exceeds its recorded refunds. All checks are scoped to the requested shop. This read-only guidance does not change checkout rules or persist onboarding flags. See the [first-sale manual cases](../05-delivery/manual-pilot-testing.md#first-sale-setup-checklist).
+
+## Physical shop sales
+
+Owners and managers use **Orders → Record a sale** for paid purchases already handed over in the shop. These orders use `channel=SHOP`; historical and public checkouts use `ONLINE`. A shop sale is immediately payment-verified and completed, with pickup fulfilment and no delivery charge or reservation. Recording confirms the merchant's assertion about payment and handover. Online payment evidence remains in the existing Payments review queue. Shop payment receipts are available through Orders.
+
+All endpoints below are under `/api/v1/businesses/{businessId}/shop-sales`:
+
+| Endpoint                       | Purpose                                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /products?search=&page=0` | Owner/manager picker of available, nonarchived, unmoderated shop products; 25 rows and `hasNext`.                                           |
+| `POST /preview`                | Validate a basket and return current totals, per-line commission, agent display identity and `quoteKey`.                                    |
+| `POST /`                       | Record `{sale,requestKey,quoteKey,paymentReceived:true}` atomically. A matching key replays its original receipt; changed data returns 409. |
+| `GET /{orderId}`               | Members can inspect their shop's original payment receipt, recorder and commission amount.                                                  |
+
+The sale object contains `items:[{productId,quantity}]`, `paymentMethod` (`CASH`, `MTN_MOMO`, `ORANGE_MONEY`), `paymentReference`, optional `customerName`, `phone`, `note` and `agentCode`. There are at most 50 distinct products and 1–100 units per line. Mobile Money references are required and unique, case-insensitively, among physical sales in the same shop and payment method. This uniqueness does not establish provider authenticity or cross-channel duplicate detection. Prices and commissions are calculated on the server. New picker, quote and receipt monetary fields are decimal strings to preserve exact values in the browser.
+
+A quote fingerprint covers normalized inputs, product prices, line totals, commission terms and agent identity. Saving locks products in the online checkout lock order and rechecks availability, current eligibility and the fingerprint. It snapshots catalogue prices and terms, decrements stock, writes the completed order, immutable receipt data, actor events and payable commissions in one transaction. It creates no browser referral or measured click. Existing refund, stock-return, payout and dispute rules apply. There is no completed-sale edit/delete endpoint. Correct an error with recorded refunds/returns and a replacement sale.
+
+The browser keeps an uncertain request and its quote in the current tab's session storage until a definitive response. Retrying preserves its key across dialog reopening and same-tab reload. Customer details in that pending request remain in session storage until resolved or the tab is closed. With session storage disabled, in-memory retries remain available while the dialog stays open. Anonymous physical sales stay in sales reports but enter the CRM only when both name and recognizable phone are supplied; no marketing consent is inferred.
+
+See the [workflow and rules](../05-delivery/shop-sales-plan.md) and [manual acceptance cases](../05-delivery/manual-pilot-testing.md#record-a-physical-shop-sale).

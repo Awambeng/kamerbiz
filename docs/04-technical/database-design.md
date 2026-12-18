@@ -20,21 +20,23 @@ This document translates the domain model into a practical first-release databas
 
 ## 2. Current physical MVP schema
 
-The following tables and columns reflect the current implementation. The proposed target model in section 3 is broader and includes planned agent, payment, fulfilment and commission capabilities.
+The following table lists core implemented records. Flyway migrations define the complete current schema; the commerce and agent API guides describe current behavior. Section 3 preserves the original target design and uses conceptual names that can differ from the implemented tables.
 
-| Implemented table     | Current responsibility                   | Important details                                                                                                                          |
-| --------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `user_account`        | Global identity profile                  | Identity issuer and subject, email, display name and verification state.                                                                   |
-| `business_account`    | Business tenant and public store profile | Business name, unique slug, description, logo, contact details, address, city and region. There is no separate physical `store` table yet. |
-| `business_membership` | Vendor team access                       | Business, user and role with a unique business and user pair.                                                                              |
-| `product`             | Business catalogue                       | Business scoped product code, name, description, category, price, stock, image URL and archive flag.                                       |
-| `customer_order`      | Guest order and tracking                 | Business, reference, tracking token hash, customer and delivery snapshots, order and fulfilment statuses, total and timestamps.            |
-| `customer_order_item` | Order line snapshots                     | Product reference, product name, unit price, quantity and line total.                                                                      |
-| `order_status_event`  | Order audit history                      | Business and order, event type, old status, new status, optional actor user and creation timestamp.                                        |
+| Implemented table     | Current responsibility                      | Important details                                                                                                                              |
+| --------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user_account`        | Global identity profile                     | Identity issuer and subject, email, display name and verification state.                                                                       |
+| `business_account`    | Business tenant and public store profile    | Business name, unique slug, description, logo, contact details, address, city and region. There is no separate physical `store` table yet.     |
+| `business_membership` | Vendor team access                          | Business, user and role with a unique business and user pair.                                                                                  |
+| `product`             | Business catalogue                          | Business scoped product code, name, description, category, price, stock, image URL and archive flag.                                           |
+| `customer_order`      | Online orders and physical shop sales       | Business, reference, tracking token hash, customer and delivery snapshots, order and fulfilment statuses, sales channel, total and timestamps. |
+| `customer_order_item` | Order line snapshots                        | Product reference, product name, unit price, quantity and line total.                                                                          |
+| `order_status_event`  | Order audit history                         | Business and order, event type, old status, new status, optional actor user and creation timestamp.                                            |
+| `shop_sale`           | Original shop payment receipt and retry key | One receipt per order; business-scoped request key, payload hash, method, reference, optional agent code and recorder.                         |
+| `agent_profile`       | Independent agent payout identity           | Stable generated sales code for physical purchases, payout phone and registered recipient name.                                                |
 
 Implementation details:
 
-- Flyway V3 adds the public slug and store profile fields directly to `business_account`. A separate `store` table and a `published` flag are not implemented. A store is currently resolved by its business slug, and the public catalogue includes non archived products.
+- Flyway V3 adds the public slug and store profile fields directly to `business_account`. A separate `store` table and a `published` flag are not implemented. A store is currently resolved by its business slug, and the public catalogue includes stocked, nonarchived, unmoderated products.
 - Product prices are stored as `NUMERIC(14,2)`. Order totals, order item unit prices and line totals use `NUMERIC(18,2)` so the maximum supported cart can be represented without overflow.
 - Order tracking tokens are generated as high entropy random values. Only their SHA 256 hexadecimal hashes are stored in `customer_order.tracking_token_hash`. The raw token is returned in the private tracking URL and is not stored.
 - The unique constraint on `tracking_token_hash` already creates its lookup index. There is no additional tracking index.
@@ -67,6 +69,17 @@ Applied Flyway migrations:
 18. `V800__commission_notifications.sql` - in-app commission and payout notifications.
 19. `V801__agent_conversion_measurement.sql` - anonymous click measurement and financial report lookup indexes.
 20. `V802__promotion_and_payout_contact_audit.sql` - promotion history and redacted payout contact audit.
+
+21. `V803__record_stock_only_returns.sql` - stock-only return support.
+22. `V804__workspace_and_notification_updates.sql` - unread indexes and payout-contact auditing.
+23. `V805__order_status_links.sql` - separate read-only public order status links.
+24. `V806__shop_team.sql` - team invitations, access grants and audit events.
+25. `V807__customer_directory.sql` - customer matching, contact preferences and follow-ups.
+26. `V808__restrict_commission_notifications.sql` - owner-only commission notices.
+27. `V809__whatsapp_automation.sql` - optional connection, consent and message state.
+28. `V810__whatsapp_message_previews.sql` - approved message previews.
+29. `V811__product_photo_gallery.sql` - ordered product photos.
+30. `V812__physical_shop_sales.sql` - sales channels, original shop receipts, stable agent codes and physical-sale customer matching.
 
 ## 3. Proposed target tables
 

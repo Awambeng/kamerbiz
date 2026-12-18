@@ -30,6 +30,16 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 - Order reference and private tracking link.
 - Vendor order review, acceptance, rejection and status updates.
 
+### Paid physical shop sales
+
+- Owners and managers record products already paid for and handed over at the shop.
+- Cash, MTN MoMo and Orange Money; Mobile Money requires a transaction reference.
+- Product selection, review, payment/handover confirmation and an original receipt with the recorder.
+- Shared stock, sales reports and refund/return rules with online orders; retry keys prevent duplicate submissions.
+- Optional agent code applies current eligible commissions, reviewed before confirmation.
+- Optional customer contact; anonymous purchases remain in financial reports without fictional CRM identities.
+- No credit, split payments, backdating or full accounting/POS functionality in this flow.
+
 ### Payments and fulfilment
 
 - Vendor payment instructions for supported local payment methods.
@@ -50,7 +60,7 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 - Share product details and links outside KamerBiz.
 - Agent dashboard showing attributed orders and commission status.
 - Vendor view of orders attributed to agents.
-- Agent commission terms captured when an agent link is generated or when a customer order is attributed, so later changes do not silently alter existing orders.
+- Online commission terms captured at the valid referral visit and retained for its 30-day eligibility window. Physical-sale terms captured at confirmation. Later changes do not silently alter recorded earnings.
 
 ### Commission records
 
