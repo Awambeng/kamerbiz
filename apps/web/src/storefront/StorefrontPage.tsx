@@ -1,3 +1,4 @@
+import { PublicVerificationBadge } from "./VerificationBadge";
 import ProductGallery from "./ProductGallery";
 import { decimalAmount, displayAmount, minorUnits } from "./checkoutAmounts.mjs";
 import { useLanguage } from "../lib/language";
@@ -1315,6 +1316,7 @@ export default function StorefrontPage() {
             >
               {store.name}
             </h1>
+            <PublicVerificationBadge slug={store.slug} language={lang} />
             {location && (
               <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
                 <MapPin className="size-4 shrink-0" aria-hidden="true" />

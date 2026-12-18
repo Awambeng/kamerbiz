@@ -25,6 +25,7 @@ import { useLanguage } from "./lib/language";
 import { useApi } from "./auth/api";
 import { Logo } from "./components/brand/logo";
 import { ThemeToggle } from "./components/theme-toggle";
+import { ShopVerification } from "./account/Verification";
 import { ProfileLogoUpload } from "./components/ProfileLogoUpload";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
@@ -1233,6 +1234,13 @@ function BusinessWorkspace() {
                     </div>
                   </header>
 
+                  {selected.role === "OWNER" && (
+                    <ShopVerification
+                      key={selected.id}
+                      business={selected.id}
+                      language={language}
+                    />
+                  )}
                   <Card>
                     <CardContent className="p-5 sm:p-7">
                       <form onSubmit={saveProfile} className="space-y-6">

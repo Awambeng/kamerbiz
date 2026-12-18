@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/utils";
 import type { Language } from "@/lib/language";
+import { VerificationReview } from "./Verification";
 import Oversight, { displayState } from "./Oversight";
 import { orderStatusLabel } from "@/orders/orderStatus";
 import { Feedback, json, Pager, read, useResource, useMutation } from "../network/data";
@@ -53,6 +54,7 @@ const words = {
     open: "Open record",
     none: "No notifications on this page.",
     events: {
+      VERIFICATION_UPDATED: "Shop verification updated",
       NEW_ORDER: "New order",
       PAYMENT_SUBMITTED: "Payment submitted",
       PAYMENT_VERIFIED: "Payment verified",
@@ -92,6 +94,7 @@ const words = {
     open: "Ouvrir le dossier",
     none: "Aucune notification sur cette page.",
     events: {
+      VERIFICATION_UPDATED: "Vérification de la boutique mise à jour",
       NEW_ORDER: "Nouvelle commande",
       PAYMENT_SUBMITTED: "Paiement soumis",
       PAYMENT_VERIFIED: "Paiement vérifié",
@@ -163,6 +166,7 @@ export function Administration({ language }: { language: Language }) {
           ))}
         </div>
       )}
+      <VerificationReview language={language} />
       <Oversight language={language} />
       <h2 className="font-semibold">{t.users}</h2>
       {list?.value?.map((user) => (

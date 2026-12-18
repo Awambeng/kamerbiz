@@ -78,6 +78,7 @@ This branch adds agent enrollment, personal agent storefronts, product promotion
 - [Implementation checklist, test evidence and launch gates](docs/05-delivery/pilot-readiness.md)
 - [14 December regression results, blockers and remaining requirements](docs/05-delivery/regression-2026-12-14.md)
 - [Vendor orders, payments and refunds](docs/04-technical/vendor-commerce.md)
+- [Google sign-in and private owner/shop verification setup](docs/05-delivery/google-and-verification-setup.md)
 - [Agent and vendor network workflows](docs/04-technical/agent-network-api.md)
 - [Commission and attribution rules](docs/06-decisions/ADR-0005-agent-attribution-and-settlement.md)
 - [Local testing, deployment, administration, backup and rollback](docs/05-delivery/pilot-operations.md)

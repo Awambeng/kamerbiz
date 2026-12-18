@@ -96,3 +96,7 @@ An enrolled agent opens **My storefront**, creates a draft, adds and orders elig
 Writes serialize per agent and require the current revision (0 for creation); stale requests and slug conflicts return 409. Invalid selections return 400 or 404 and leave the collection intact. Unpublished, missing or suspended-agent public resources return 404. Public queries hide disabled promotions, invalid fixed commissions, out-of-stock, archived/moderated products, agent-associated shops and unavailable seller owners. Referral visits recheck eligibility; earlier qualifying attribution follows the existing snapshot rules.
 
 V814 stores the bounded profile image in PostgreSQL with the storefront, so normal database backup includes it. Product selections reference that agent's existing reusable referral link with a composite foreign key. No public API accepts an authoritative agent identity from checkout input. See [guided cases AS01–AS20](../05-delivery/manual-pilot-testing.md#personal-agent-storefront).
+
+## Verified-shop eligibility
+
+When the operator enables `APP_VERIFICATION_REQUIRE_APPROVED_FOR_PROMOTION`, offers, new referral links/visits and public curated selections additionally require a live approved owner/shop verification and active current owner membership. Test approvals never qualify. Prior attribution snapshots retain their existing rules. Owners prepare their shop first and submit through Business profile. See [verification setup](../05-delivery/google-and-verification-setup.md).

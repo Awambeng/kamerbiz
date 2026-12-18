@@ -8,7 +8,8 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 
 ### Business account and store
 
-- Business owner registration and login.
+- Business owner registration and login, including configured Google authentication through Keycloak.
+- Private owner ID and shop-connection evidence, designated administrator review, public live-verification badge and owner withdrawal. Live collection requires operator privacy/security configuration.
 - Basic business profile and public store link.
 - Store contact, delivery and payment information.
 

@@ -29,4 +29,8 @@ WITH fixture AS (
 )
 INSERT INTO user_platform_role(id,user_id,role)
     SELECT gen_random_uuid(),id,'PLATFORM_ADMIN' FROM fixture ON CONFLICT DO NOTHING;
+INSERT INTO user_platform_role(id,user_id,role)
+    SELECT gen_random_uuid(),id,'IDENTITY_REVIEWER' FROM user_account
+    WHERE identity_issuer='http://localhost:18081/realms/kamerbiz' AND identity_subject=:'subject'
+    ON CONFLICT DO NOTHING;
 SQL

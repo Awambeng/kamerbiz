@@ -180,3 +180,7 @@ See `docs/06-decisions/open-questions.md` for decisions still needed, including 
 ## Personal agent storefront
 
 An enrolled agent owns at most one draft/published storefront with a stable public slug, name, introduction and optional bounded photo. Its ordered product selections can span businesses and reference the same agent's reusable product referral links. Public visibility depends on current agent, seller and product eligibility. The storefront organizes discovery; each business remains the seller and owns checkout, payment, fulfilment and financial records. See the [HTTP contract](agent-network-api.md#personal-storefront) and [schema](database-design.md#personal-agent-collections-v814).
+
+## Owner identity and shop verification
+
+A shop has one current verification application submitted by its owner, with replacement submissions and review history. Its private evidence establishes an identity and a connection to that shop; Google authentication remains a separate identity-provider concern. Designated administrators review current documents, attest to both checks and record a reason. The public badge reveals only a qualifying live outcome. Evidence access and decisions are audited, retention is snapshotted per submission, profile identity changes invalidate review and owner withdrawal removes verification/evidence. See [ADR 0006](../06-decisions/ADR-0006-google-and-shop-verification.md).

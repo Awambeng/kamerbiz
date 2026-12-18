@@ -3,13 +3,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p target/pilot-test
-infra/test/stack.sh up -d --wait postgres minio keycloak
+infra/test/stack.sh up -d --wait postgres minio keycloak identity-fixture
 infra/test/stack.sh run --rm minio-init
+# Verification tests use a fixed synthetic-only key; never use this key outside this stack.
+export APP_VERIFICATION_MODE=TEST APP_VERIFICATION_NOTICE_VERSION=synthetic-v1
+export APP_VERIFICATION_REQUIRE_APPROVED_FOR_PROMOTION=false
+export APP_VERIFICATION_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 export DB_URL=jdbc:postgresql://127.0.0.1:25434/kamerbiz
 export S3_ENDPOINT=http://127.0.0.1:29000 S3_PUBLIC_BASE_URL=http://localhost:29000/kamerbiz-products
 export KEYCLOAK_ISSUER_URI=http://localhost:18081/realms/kamerbiz
 export KEYCLOAK_JWK_SET_URI=$KEYCLOAK_ISSUER_URI/protocol/openid-connect/certs
 export WEB_ORIGIN=http://localhost:15173 SERVER_PORT=18080
+export E2E_BASE_URL=$WEB_ORIGIN
 export VITE_API_PROXY_TARGET=http://127.0.0.1:18080 VITE_KEYCLOAK_URL=http://localhost:18081 VITE_KEYCLOAK_REALM=kamerbiz VITE_KEYCLOAK_CLIENT_ID=kamerbiz-web
 mvn -B --no-transfer-progress -f services/api/pom.xml -Dmaven.test.skip=true package
 java -jar services/api/target/kamerbiz-api-0.1.0-SNAPSHOT.jar >target/pilot-test/api.log 2>&1 &
@@ -17,6 +22,7 @@ api_pid=$!
 web_pid=
 cleanup() {
     result=$?
+    bash infra/test/google-fixture.sh disable >/dev/null 2>&1 || true
     kill "$api_pid" ${web_pid:+"$web_pid"} 2>/dev/null || true
     if [[ "$result" -ne 0 ]]; then
         tail -n 80 target/pilot-test/api.log target/pilot-test/web.log >&2 || true
@@ -31,8 +37,9 @@ for url in "$KEYCLOAK_ISSUER_URI/.well-known/openid-configuration" http://localh
     curl -fsS --retry 60 --retry-all-errors --retry-delay 2 --max-time 5 "$url" -o /dev/null
 done
 infra/test/admin.sh
+bash infra/test/google-fixture.sh disable
 export E2E_ADMIN_EMAIL=test-user@kamerbiz.local E2E_ADMIN_PASSWORD=TestUser123!
-(cd apps/web && npx --no-install playwright test)
+(cd apps/web && npx --no-install playwright test "$@")
 if [[ "${RUN_COMMERCE_WORKLOAD:-false}" == true ]]; then
     mvn -B --no-transfer-progress -f services/api/pom.xml -Dtest=CommerceWorkloadIT test
     bash infra/test/rehearse-recovery.sh

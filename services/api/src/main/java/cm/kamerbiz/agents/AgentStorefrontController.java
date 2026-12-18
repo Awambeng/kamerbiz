@@ -29,6 +29,15 @@ import org.springframework.web.server.ResponseStatusException;
 public class AgentStorefrontController {
   private final JdbcTemplate db;
   private final AgentNetworkService agents;
+  private final cm.kamerbiz.verification.VerificationService verification;
+
+  private String eligible() {
+    return ELIGIBLE
+        + (verification.promotionRequired()
+            ? " AND " + cm.kamerbiz.verification.VerificationService.VERIFIED_SQL
+            : "");
+  }
+
   private static final String ELIGIBLE =
       """
       not p.archived and not p.moderated and p.stock_quantity>0 and coalesce(pr.enabled,false)
@@ -40,7 +49,11 @@ public class AgentStorefrontController {
         where m.business_id=p.business_id and m.role='OWNER' and owner.status<>'ACTIVE')
       """;
 
-  public AgentStorefrontController(JdbcTemplate db, AgentNetworkService agents) {
+  public AgentStorefrontController(
+      JdbcTemplate db,
+      AgentNetworkService agents,
+      cm.kamerbiz.verification.VerificationService verification) {
+    this.verification = verification;
     this.db = db;
     this.agents = agents;
   }
@@ -141,7 +154,7 @@ public class AgentStorefrontController {
             """
             select p.id,p.name,b.name,p.price,p.image_url,(
             """
-                + ELIGIBLE
+                + eligible()
                 + """
                 ) as eligible from agent_storefront_product s join product p on p.id=s.product_id
                 join business_account b on b.id=p.business_id left join product_promotion pr on pr.product_id=p.id
@@ -356,7 +369,7 @@ public class AgentStorefrontController {
             join referral_link l on l.agent_id=s.agent_id and l.product_id=s.product_id
             where s.agent_id=? and (
             """
-                + ELIGIBLE
+                + eligible()
                 + """
                 ) and strpos(lower(p.name||' '||b.name||' '||coalesce(p.category,'')||' '||coalesce(b.city,'')),lower(?))>0
                 order by s.position limit 25 offset ?

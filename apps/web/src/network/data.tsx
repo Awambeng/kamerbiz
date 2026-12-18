@@ -64,7 +64,16 @@ export function useMutation() {
       setBusy(false);
     }
   }
-  return { revision, busy, status, run, refresh: () => setRevision((v) => v + 1) };
+  return {
+    revision,
+    busy,
+    status,
+    run,
+    refresh: () => {
+      setStatus(undefined);
+      setRevision((v) => v + 1);
+    },
+  };
 }
 const words = {
   en: {

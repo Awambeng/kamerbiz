@@ -44,6 +44,8 @@ public class NotificationController {
         )
         select n.id,n.kind,n.reference,n.created_at as "createdAt",n.read_at as "readAt",
           case
+            when n.kind='VERIFICATION_UPDATED' and exists(select 1 from business_membership vm where vm.business_id=n.target_id and vm.user_id=n.user_id and vm.role='OWNER')
+              then '/workspace/profile?business=' || n.target_id
             when o.id is not null then '/workspace/' ||
               case when starts_with(n.kind,'PAYMENT_') then 'payments' else 'orders' end ||
               '?business=' || o.business_id || '&focus=' || o.id

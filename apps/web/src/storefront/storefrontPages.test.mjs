@@ -120,6 +120,10 @@ function mockReact(stateValues = []) {
 async function loadPage(path, stateValues = []) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
   const importsRemoved = source
+    .replace(
+      'import { PublicVerificationBadge } from "./VerificationBadge";',
+      "const PublicVerificationBadge = () => null;",
+    )
     .replace('import ProductGallery from "./ProductGallery";', "const ProductGallery = () => null;")
     .replace(
       '"./checkoutAmounts.mjs"',

@@ -38,6 +38,9 @@ UNION ALL SELECT 'product_photos',count(*),count(distinct product_id),coalesce(s
 UNION ALL SELECT 'agent_storefronts',count(*),count(*) FILTER (WHERE published),coalesce(sum(revision),0) FROM agent_storefront
 UNION ALL SELECT 'agent_storefront_products',count(*),count(distinct agent_id),coalesce(sum(position),0) FROM agent_storefront_product
 UNION ALL SELECT 'agent_photos',count(photo),coalesce(sum(octet_length(photo)),0),coalesce(sum(photo_revision),0) FROM agent_storefront
+UNION ALL SELECT 'verifications',count(*),count(*) FILTER (WHERE status='VERIFIED'),coalesce(sum(revision),0) FROM shop_verification
+UNION ALL SELECT 'verification_documents',count(*),coalesce(sum(octet_length(encrypted_bytes)),0),0 FROM verification_document
+UNION ALL SELECT 'verification_events',count(*),count(*) FILTER (WHERE action='DOCUMENT_VIEWED'),0 FROM verification_event
 UNION ALL SELECT 'migrations',count(*),count(*) FILTER (WHERE success),0 FROM flyway_schema_history
 ORDER BY 1"
 original_summary=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d kamerbiz -Atc "$summary")
@@ -46,11 +49,11 @@ restored_summary=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP
     echo 'Restored financial or migration totals differ from the synthetic source.' >&2
     exit 1
 }
-photo_checksum="SELECT agent_id,md5(photo) FROM agent_storefront WHERE photo IS NOT NULL ORDER BY agent_id"
+photo_checksum="SELECT agent_id::text,md5(photo) FROM agent_storefront WHERE photo IS NOT NULL UNION ALL SELECT business_id::text||kind,md5(encrypted_bytes) FROM verification_document ORDER BY 1"
 original_photos=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d kamerbiz -Atc "$photo_checksum")
 restored_photos=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d "$recovery_database" -Atc "$photo_checksum")
 [[ "$original_photos" == "$restored_photos" ]] || {
-    echo 'Restored agent photo checksums differ from the synthetic source.' >&2
+    echo 'Restored photo or encrypted verification checksums differ from the synthetic source.' >&2
     exit 1
 }
 echo "$restored_summary"

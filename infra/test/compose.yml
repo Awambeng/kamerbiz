@@ -14,3 +14,22 @@ services:
   minio:
     ports: !override
       - "127.0.0.1:29000:9000"
+
+  identity-fixture:
+    image: node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+    command: ["node", "/fixture/identity-fixture.mjs"]
+    volumes:
+      - ./infra/test/identity-fixture.mjs:/fixture/identity-fixture.mjs:ro
+    ports:
+      - "127.0.0.1:18999:18999"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:18999/health').then(r=>{if(!r.ok)process.exit(1)})",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 10

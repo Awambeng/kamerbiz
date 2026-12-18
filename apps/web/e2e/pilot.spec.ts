@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
 import { randomBytes, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 
 async function checkAccessibility(page: Page) {
   const scan = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
@@ -65,14 +66,14 @@ async function register(page: Page, path: string, role: string, id: string) {
   await checkIdentityLayout(page, "firstName");
   await page.locator('input[name="firstName"]').fill(role);
   await page.locator('input[name="lastName"]').fill("Pilot");
-  await page
-    .locator('input[name="email"]')
-    .fill(role.toLowerCase() + "-" + id + "@example.invalid");
+  const email = role.toLowerCase() + "-" + id + "@example.invalid";
+  await page.locator('input[name="email"]').fill(email);
   const password = "Synthetic-" + randomUUID() + "9a";
   await page.locator('input[name="password"]').fill(password);
   await page.locator('input[name="password-confirm"]').fill(password);
   await page.getByRole("button", { name: /Register|Sign up/i }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  return { email, password };
 }
 async function setupStore(vendor: Page, business: string, name: string) {
   await vendor.getByRole("button", { name: "New business", exact: true }).click();
@@ -1167,6 +1168,188 @@ test("settlement schedules and agent receipt responses preserve separate financi
     await owner.getByLabel("Jour du mois", { exact: true }).fill("31");
     await owner.getByRole("button", { name: "Enregistrer le calendrier", exact: true }).click();
     await expect(owner.getByText("Calendrier enregistré.", { exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+// The isolated fixture exercises Keycloak brokering; it does not contact Google.
+function googleFixture(action: "enable" | "disable") {
+  execFileSync("bash", ["../../infra/test/google-fixture.sh", action], { stdio: "pipe" });
+}
+async function chooseGoogle(page: Page, email: string) {
+  await page.locator("#social-google").click();
+  await expect(page.getByRole("heading", { name: "Test identity provider" })).toBeVisible();
+  await page.getByLabel("Test email").fill(email);
+  await page.getByRole("button", { name: "Continue with test identity" }).click();
+}
+test("Google broker signup preserves business and agent onboarding and protects existing account linking", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  googleFixture("enable");
+  const id = runId();
+  const agentContext = await browser.newContext({ baseURL });
+  try {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Register a business", exact: true }).click();
+    await expect(page.locator("#social-google")).toBeVisible();
+    await checkAccessibility(page);
+    await chooseGoogle(page, "google-owner-" + id + "@example.invalid");
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await setupStore(page, "Google shop " + id, "Google cocoa " + id);
+    const agent = await agentContext.newPage();
+    await agent.goto("/agent");
+    await agent.getByRole("button", { name: "Register as a sales agent", exact: true }).click();
+    await chooseGoogle(agent, "google-agent-" + id + "@example.invalid");
+    await expect(agent.getByLabel("Payout phone number")).toBeVisible();
+    await expect(agent.getByRole("button", { name: /Add business|New business/ })).toHaveCount(0);
+    await agent.getByLabel("Payout phone number").fill("677000008");
+    await agent.getByLabel("Name registered on the Mobile Money account").fill("Google Pilot");
+    await agent.getByRole("button", { name: "Become a sales agent", exact: true }).click();
+    await expect(agent.getByRole("button", { name: "My storefront", exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Sign out", exact: true }).click();
+    const existing = await register(agent, "/agent", "LinkAgent", id);
+    await agent.getByRole("button", { name: "Sign out", exact: true }).click();
+    await agent.goto("/agent");
+    await agent.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
+    await chooseGoogle(agent, existing.email);
+    // An email match cannot authenticate or merge before confirmation and proof.
+    await expect(agent.locator("#linkAccount")).toBeVisible();
+    await expect(agent.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
+    await agent.locator("#linkAccount").click();
+    await expect(agent.locator('input[name="password"]')).toBeVisible();
+    const username = agent.locator('input[name="username"]');
+    if (await username.isEditable()) await username.fill(existing.email);
+    await agent.locator('input[name="password"]').fill("Wrong-password-123!");
+    await agent.locator('button[type="submit"],input[type="submit"]').first().click();
+    await expect(agent.locator('input[name="password"]')).toBeVisible();
+    await agent.locator('input[name="password"]').fill(existing.password);
+    await agent.locator('button[type="submit"],input[type="submit"]').first().click();
+    await expect(agent.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Sign out", exact: true }).click();
+    await agent.goto("/agent");
+    await agent.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
+    await agent.locator("#social-google").click();
+    await agent.getByRole("button", { name: "Cancel test login", exact: true }).click();
+    await expect(agent.locator("#social-google")).toBeVisible();
+  } finally {
+    await agentContext.close();
+    googleFixture("disable");
+  }
+});
+
+test("owner submits fictional ID and shop evidence, administrator reviews it and owner can withdraw", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  const id = runId();
+  const context = await browser.newContext({ baseURL });
+  try {
+    await register(owner, "/", "VerifyOwner", id);
+    await setupStore(owner, "Verification shop " + id, "Verification cocoa " + id);
+    await owner.getByRole("button", { name: "Business profile", exact: true }).first().click();
+    await owner.getByLabel("Phone number", { exact: true }).fill("677000009");
+    await owner.getByLabel("Street address", { exact: true }).fill("Fictional street");
+    await owner.getByLabel("City", { exact: true }).fill("Douala");
+    await owner.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(owner.getByText("Your changes have been saved.", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Verify my shop", exact: true }).click();
+    await owner
+      .getByLabel("Full name on your ID", { exact: true })
+      .fill("Fictional Verification Owner");
+    const fake = {
+      name: "fictional-id.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
+        "base64",
+      ),
+    };
+    for (const label of ["ID card — front", "ID card — back", "Proof of shop ownership"])
+      await owner.getByLabel(label, { exact: true }).setInputFiles(fake);
+    await owner
+      .getByLabel("I have read the notice and agree to the review of these documents.", {
+        exact: true,
+      })
+      .check();
+    await owner.getByLabel("I confirm these documents are fictional.", { exact: true }).check();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await checkAccessibility(owner);
+    await owner.getByRole("button", { name: "Submit for review", exact: true }).click();
+    await expect(owner.getByText("Pending review · test", { exact: true })).toBeVisible();
+    await owner.reload();
+    await expect(owner.getByText("Pending review · test", { exact: true })).toBeVisible();
+    const admin = await context.newPage();
+    await admin.goto("/");
+    await admin.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
+    await admin.locator('input[name="username"]').fill(process.env.E2E_ADMIN_EMAIL!);
+    await admin.locator('input[name="password"]').fill(process.env.E2E_ADMIN_PASSWORD!);
+    await admin.getByRole("button", { name: "Sign In", exact: true }).click();
+    await admin.getByRole("button", { name: "Administration", exact: true }).click();
+    await admin
+      .getByRole("table", { name: "Verification applications", exact: true })
+      .getByRole("button", { name: "Verification shop " + id, exact: true })
+      .click();
+    const dialog = admin.getByRole("dialog", { name: "Review application", exact: true });
+    await expect(dialog).toContainText("Fictional Verification Owner");
+    await expect(dialog).toContainText("Fictional street");
+    for (const label of ["ID card — front", "ID card — back", "Proof of shop ownership"]) {
+      await dialog.getByRole("button", { name: label, exact: true }).click();
+      const preview = admin.getByRole("dialog", { name: label, exact: true });
+      await expect(preview.getByRole("img")).toBeVisible();
+      await admin.keyboard.press("Escape");
+    }
+    await dialog
+      .getByLabel("I reviewed both sides of the ID and the name matches.", { exact: true })
+      .check();
+    await dialog
+      .getByLabel("I reviewed the evidence connecting the owner to the shop.", { exact: true })
+      .check();
+    await dialog
+      .getByLabel("Reason shared with the owner", { exact: true })
+      .fill("Fictional documents reviewed for test only.");
+    await checkAccessibility(admin);
+    await dialog.getByRole("button", { name: "Save review decision", exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    await owner.reload();
+    await expect(owner.getByText("Verified · test", { exact: true })).toBeVisible();
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    await owner.getByRole("button", { name: "FR", exact: true }).click();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await expect(owner.getByText("Vérifiée · test", { exact: true })).toBeVisible();
+    await checkAccessibility(owner);
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await owner.screenshot({
+      path: test.info().outputPath("owner-verification-mobile.png"),
+      fullPage: true,
+    });
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    await owner.getByRole("button", { name: "EN", exact: true }).click();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await owner
+      .getByRole("button", { name: "Withdraw verification and delete documents", exact: true })
+      .click();
+    await owner.getByRole("button", { name: "Confirm withdrawal", exact: true }).click();
+    await expect(owner.getByText("Verification withdrawn · test", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Submit updated documents", exact: true }).click();
+    await owner
+      .getByLabel("Full name on your ID", { exact: true })
+      .fill("Fictional Verification Owner");
+    for (const label of ["ID card — front", "ID card — back", "Proof of shop ownership"])
+      await owner.getByLabel(label, { exact: true }).setInputFiles(fake);
+    await owner
+      .getByLabel("I have read the notice and agree to the review of these documents.", {
+        exact: true,
+      })
+      .check();
+    await owner.getByLabel("I confirm these documents are fictional.", { exact: true }).check();
+    await owner.getByRole("button", { name: "Submit for review", exact: true }).click();
+    await expect(owner.getByText("Pending review · test", { exact: true })).toBeVisible();
   } finally {
     await context.close();
   }

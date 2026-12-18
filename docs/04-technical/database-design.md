@@ -85,6 +85,10 @@ Applied Flyway migrations:
 
 31. `V813__commission_settlement.sql` - scheduled payment deadlines, first-payable timestamps and separately audited payee receipt responses.
 32. `V814__agent_storefronts.sql` - private/published agent profiles, bounded profile photo and ordered referral-linked product selections.
+33. `V815__owner_shop_verification.sql` - shop/owner review state, encrypted bounded image evidence, document access/review history, expiry and profile-change invalidation.
+34. `V816__verification_review_safeguards.sql` - per-submission retention snapshots and current-revision reviewer document access.
+
+The private verification tables are `shop_verification` (owner, decision, revision, notice and snapshotted retention), `verification_document` (bounded authenticated ciphertext per document kind) and `verification_event` (actor, action and application revision). See the [verification API](verification-api.md) for authorization and deletion behavior.
 
 ## 3. Proposed target tables
 

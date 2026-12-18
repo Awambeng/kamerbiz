@@ -36,6 +36,15 @@ import org.springframework.web.server.ResponseStatusException;
 public class AgentNetworkService {
   static final Set<BusinessRole> COMMISSION_OWNERS = Set.of(BusinessRole.OWNER);
   private static final SecureRandom RANDOM = new SecureRandom();
+  private final cm.kamerbiz.verification.VerificationService verification;
+
+  private String eligible() {
+    return ELIGIBLE
+        + (verification.promotionRequired()
+            ? " AND " + cm.kamerbiz.verification.VerificationService.VERIFIED_SQL
+            : "");
+  }
+
   private static final String ELIGIBLE =
       """
       pr.enabled AND NOT p.archived AND NOT p.moderated AND p.stock_quantity > 0
@@ -56,7 +65,9 @@ public class AgentNetworkService {
       JdbcClient db,
       IdentityService identities,
       EntityManager entities,
-      BusinessMembershipAuthorizationService memberships) {
+      BusinessMembershipAuthorizationService memberships,
+      cm.kamerbiz.verification.VerificationService verification) {
+    this.verification = verification;
     this.db = db;
     this.identities = identities;
     this.entities = entities;
@@ -234,7 +245,7 @@ public class AgentNetworkService {
             FROM product p JOIN product_promotion pr ON pr.product_id=p.id
             JOIN business_account b ON b.id=p.business_id WHERE
             """
-                + ELIGIBLE
+                + eligible()
                 + """
                  AND strpos(lower(p.name || ' ' || b.name),lower(:q))>0
                  AND (:cat='' OR lower(p.category)=lower(:cat))
@@ -257,7 +268,7 @@ public class AgentNetworkService {
                 SELECT :agent,p.id,:token FROM product p JOIN product_promotion pr ON pr.product_id=p.id
                 WHERE p.id=:id AND
                 """
-                    + ELIGIBLE
+                    + eligible()
                     + """
                     ON CONFLICT (agent_id,product_id) DO UPDATE SET product_id=excluded.product_id
                     RETURNING token
@@ -283,7 +294,7 @@ public class AgentNetworkService {
                 JOIN user_account u ON u.id=l.agent_id AND u.status='ACTIVE'
                 WHERE l.token=:token AND
                 """
-                    + ELIGIBLE.replace(":agent", "l.agent_id")
+                    + eligible().replace(":agent", "l.agent_id")
                     + " FOR SHARE OF p,pr,u")
             .param("token", referral)
             .query(Referral.class)

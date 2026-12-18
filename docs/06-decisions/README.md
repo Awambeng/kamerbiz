@@ -14,3 +14,5 @@ Create or update an ADR when a decision materially affects architecture, securit
 4. Link the ADR from the relevant technical documentation and PR.
 
 See [template](ADR-TEMPLATE.md), [decision log](decision-log.md), [ADR 0003](ADR-0003-identity-provider.md), and [ADR-0004](ADR-0004-ui-system.md).
+
+- [ADR 0006: Google brokering and private owner/shop verification](ADR-0006-google-and-shop-verification.md)
