@@ -151,3 +151,5 @@ The manual guide contains **332 distinct cases**, adding AT01–AT15, WR01–WR1
 ### French homepage action layout follow-up
 
 The agent-registration button and workspace link now sit in a wrapping action row. Each link stays intact instead of splitting its words across the registration button's line boundary. The longer French registration button can grow vertically on narrow phones. The existing landing browser journey verifies English/French at 320, 360, 390, 768, 1024 and 1280 pixels: the workspace link has one text line and the page has no horizontal overflow. Its identity-navigation/accessibility checks, all 46 frontend tests, TypeScript, production build, formatting and Markdown checks pass locally. Manual case UX01 includes the homepage language/layout check; the guide still contains 332 distinct cases. No backend functionality changed.
+
+The first follow-up CodeQL run encountered a base-branch Dependabot update split between setup and analysis versions. Both steps are now pinned together to verified v4.39.7, with future CodeQL action updates grouped into one Dependabot PR. This preserves both security analyses.
