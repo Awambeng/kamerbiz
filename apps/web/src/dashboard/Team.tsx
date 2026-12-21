@@ -314,8 +314,21 @@ export default function Team({ businessId, language }: { businessId: string; lan
 }
 
 const tokenKey = "kamerbiz-team-invite";
+let initialInvite: string | null = null;
+function storedInvite(): string | null {
+  try {
+    return sessionStorage.getItem(tokenKey) ?? initialInvite;
+  } catch {
+    return initialInvite;
+  }
+}
 if (window.location.pathname === "/join-team" && /^#[a-f0-9-]{72}$/.test(window.location.hash)) {
-  sessionStorage.setItem(tokenKey, window.location.hash.slice(1));
+  initialInvite = window.location.hash.slice(1);
+  try {
+    sessionStorage.setItem(tokenKey, initialInvite);
+  } catch {
+    // Storage can be blocked; the in-memory token still supports this visit.
+  }
   window.history.replaceState(null, "", "/join-team");
 }
 export function JoinTeam() {
@@ -332,9 +345,14 @@ export function JoinTeam() {
       const business = await read<string>(
         api,
         "/team/accept",
-        json("POST", { token: sessionStorage.getItem(tokenKey) }),
+        json("POST", { token: storedInvite() }),
       );
-      sessionStorage.removeItem(tokenKey);
+      try {
+        sessionStorage.removeItem(tokenKey);
+      } catch {
+        // Nothing to clear when storage is unavailable.
+      }
+      initialInvite = null;
       window.location.replace("/workspace/overview?business=" + encodeURIComponent(business));
     } catch {
       setError(true);

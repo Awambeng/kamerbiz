@@ -455,24 +455,25 @@ export default function OrderTrackingPage() {
                       </form>
                     )}
 
-                    {payment.status === "UNPAID" && data.reservationExpiresAt && (
-                      <div>
-                        <p className="mb-2 text-xs text-muted-foreground">{t.cancelHelp}</p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => void cancel()}
-                        >
-                          {t.cancel}
-                        </Button>
-                        {error && !methods.length && (
-                          <p role="alert" className="mt-2 text-xs text-destructive">
-                            {error}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                    {(payment.status === "UNPAID" || payment.status === "REJECTED") &&
+                      data.reservationExpiresAt && (
+                        <div>
+                          <p className="mb-2 text-xs text-muted-foreground">{t.cancelHelp}</p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void cancel()}
+                          >
+                            {t.cancel}
+                          </Button>
+                          {error && !methods.length && (
+                            <p role="alert" className="mt-2 text-xs text-destructive">
+                              {error}
+                            </p>
+                          )}
+                        </div>
+                      )}
                   </CardContent>
                 </Card>
               )}
