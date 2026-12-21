@@ -111,8 +111,28 @@ async function configurePayments(vendor: Page, business: string) {
 test("French landing, accessible names, mobile layout and identity navigation", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
+  for (const language of ["en", "fr"]) {
+    await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
+    const workspace = page.getByRole("link", {
+      name: language === "fr" ? "Espace agent commercial" : "Sales agent workspace",
+      exact: true,
+    });
+    for (const width of [320, 360, 390, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(workspace).toBeVisible();
+      const lines = await workspace.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      });
+      expect(lines).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    }
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole("button", { name: "FR", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect(page.getByRole("button", { name: "Inscrire une entreprise" })).toBeVisible();

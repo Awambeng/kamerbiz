@@ -952,15 +952,24 @@ function BusinessWorkspace() {
             <ShoppingBag className="mb-6 size-10 text-accent" aria-hidden="true" />
             <h2 className="display-title text-4xl">{t.agentTitle}</h2>
             <p className="my-5 max-w-md text-base leading-relaxed">{t.agentIntro}</p>
-            {!location.agent && (
-              <Button variant="accent" onClick={() => auth.register(language, "/agent")}>
-                {t.registerAgent}
-                <ArrowUpRight aria-hidden="true" />
-              </Button>
-            )}
-            <a href={location.agent ? "/" : "/agent"} className="ml-3 text-sm underline">
-              {location.agent ? t.registerBusiness : t.agentWorkspace}
-            </a>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              {!location.agent && (
+                <Button
+                  variant="accent"
+                  className="h-auto min-h-11 max-w-full whitespace-normal py-2.5 text-left"
+                  onClick={() => auth.register(language, "/agent")}
+                >
+                  {t.registerAgent}
+                  <ArrowUpRight aria-hidden="true" />
+                </Button>
+              )}
+              <a
+                href={location.agent ? "/" : "/agent"}
+                className="inline-flex shrink-0 whitespace-nowrap text-sm underline underline-offset-4"
+              >
+                {location.agent ? t.registerBusiness : t.agentWorkspace}
+              </a>
+            </div>
           </section>
         </main>
 
