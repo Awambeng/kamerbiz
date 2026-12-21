@@ -13,7 +13,7 @@ async function checkAccessibility(page: Page) {
   ).toEqual([]);
 }
 
-async function checkIdentityLayout(page: Page, field: string) {
+async function checkIdentityLayout(page: Page, field: string, passwordOnRegistration = true) {
   const brand = page.locator("#kc-header-wrapper");
   await expect(brand).toHaveText("KamerBiz");
   await expect(brand).toHaveCSS("flex-direction", "row");
@@ -33,9 +33,11 @@ async function checkIdentityLayout(page: Page, field: string) {
   expect(locale.y + locale.height).toBeLessThanOrEqual(logo.y + 1);
   expect(locale.x + locale.width).toBeGreaterThanOrEqual(width - 20);
   if (field === "firstName") {
-    const password = (await page.locator("#password").boundingBox())!;
-    const confirmation = (await page.locator("#password-confirm").boundingBox())!;
-    expect(confirmation.y).toBeGreaterThan(password.y + password.height);
+    if (passwordOnRegistration) {
+      const password = (await page.locator("#password").boundingBox())!;
+      const confirmation = (await page.locator("#password-confirm").boundingBox())!;
+      expect(confirmation.y).toBeGreaterThan(password.y + password.height);
+    }
     await expect(page.locator(".kb-auth-footer")).toHaveCount(0);
     const signInLink = (await page.locator("#kc-register-form #kc-form-options a").boundingBox())!;
     const submit = (await page.locator("#kc-register-form .pf-m-primary").boundingBox())!;
@@ -54,25 +56,122 @@ async function checkIdentityLayout(page: Page, field: string) {
 }
 
 const runId = () => randomUUID().slice(0, 8);
-async function register(page: Page, path: string, role: string, id: string) {
+type CapturedMail = { ID: string; Subject: string; Text: string; HTML: string };
+async function capturedMail(page: Page, email: string, subject: RegExp) {
+  let id = "";
+  await expect
+    .poll(
+      async () => {
+        const result = await page.request.get(
+          "http://localhost:18025/api/v1/search?query=" + encodeURIComponent("to:" + email),
+        );
+        expect(result.ok()).toBe(true);
+        const body = await result.json();
+        id =
+          (body.messages ?? []).find((mail: { ID: string; Subject: string }) =>
+            subject.test(mail.Subject),
+          )?.ID ?? "";
+        return id.length > 0;
+      },
+      { timeout: 20000 },
+    )
+    .toBe(true);
+  return (await (
+    await page.request.get("http://localhost:18025/api/v1/message/" + encodeURIComponent(id))
+  ).json()) as CapturedMail;
+}
+function identityEmailLink(mail: CapturedMail) {
+  const links = mail.Text.match(/https?:\/\/[^\s<>"]+/g) ?? [];
+  const match = links.find((link) => {
+    const url = new URL(link);
+    return (
+      url.origin === "http://localhost:18081" &&
+      url.pathname === "/realms/kamerbiz/login-actions/action-token"
+    );
+  });
+  expect(Boolean(match)).toBe(true);
+  return match!;
+}
+async function finishBrokerEmailVerification(page: Page, email: string) {
+  const verified = page.getByRole("button", { name: "Sign out", exact: true });
+  const challenge = page.getByRole("heading", {
+    name: "Verify your email for KamerBiz",
+    exact: true,
+  });
+  await expect(verified.or(challenge)).toBeVisible();
+  if (await challenge.isVisible()) {
+    const mail = await capturedMail(page, email, /^Verify your KamerBiz email$/);
+    await page.goto(identityEmailLink(mail));
+  }
+  await expect(verified).toBeVisible();
+}
+async function smtpFailure(page: Page, enabled: boolean) {
+  const result = await page.request.put("http://localhost:18025/api/v1/chaos", {
+    data: enabled ? { Sender: { ErrorCode: 451, Probability: 100 } } : {},
+  });
+  expect(result.ok()).toBe(true);
+}
+async function register(
+  page: Page,
+  path: string,
+  role: string,
+  id: string,
+  verifyEmail = false,
+  language: "en" | "fr" = "en",
+) {
+  const fr = language === "fr";
   await page.goto(path);
+  if (fr) await page.getByRole("button", { name: "FR", exact: true }).click();
   await page
     .getByRole("button", {
-      name: path === "/agent" ? "Register as a sales agent" : "Register a business",
+      name:
+        path === "/agent"
+          ? fr
+            ? "S’inscrire comme agent commercial"
+            : "Register as a sales agent"
+          : fr
+            ? "Inscrire une entreprise"
+            : "Register a business",
       exact: true,
     })
     .click();
-  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
-  await checkIdentityLayout(page, "firstName");
+  await expect(
+    page.getByRole("heading", { name: fr ? "Créez votre compte" : "Create your account" }),
+  ).toBeVisible();
+  await checkIdentityLayout(page, "firstName", !verifyEmail);
   await page.locator('input[name="firstName"]').fill(role);
   await page.locator('input[name="lastName"]').fill("Pilot");
   const email = role.toLowerCase() + "-" + id + "@example.invalid";
   await page.locator('input[name="email"]').fill(email);
   const password = "Synthetic-" + randomUUID() + "9a";
-  await page.locator('input[name="password"]').fill(password);
-  await page.locator('input[name="password-confirm"]').fill(password);
-  await page.getByRole("button", { name: /Register|Sign up/i }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  if (!verifyEmail) {
+    await page.locator('input[name="password"]').fill(password);
+    await page.locator('input[name="password-confirm"]').fill(password);
+  }
+  await page
+    .locator('#kc-register-form button[type="submit"], #kc-register-form input[type="submit"]')
+    .click();
+  if (verifyEmail) {
+    await expect(
+      page.getByRole("heading", {
+        name: fr ? "Vérifiez votre adresse e-mail pour KamerBiz" : "Verify your email for KamerBiz",
+        exact: true,
+      }),
+    ).toBeVisible();
+    const mail = await capturedMail(
+      page,
+      email,
+      fr ? /^Vérifiez votre adresse e-mail KamerBiz$/ : /^Verify your KamerBiz email$/,
+    );
+    expect(mail.Text).toContain("KamerBiz");
+    await page.goto(identityEmailLink(mail));
+    await page.locator("#password-new").fill(password);
+    await page.locator("#password-confirm").fill(password);
+    await page.locator('button[type="submit"], input[type="submit"]').click();
+  }
+  await expect(
+    page.getByRole("button", { name: fr ? "Se déconnecter" : "Sign out" }),
+  ).toBeVisible();
   return { email, password };
 }
 async function setupStore(vendor: Page, business: string, name: string) {
@@ -1320,6 +1419,8 @@ test("Google broker signup preserves business and agent onboarding and protects 
     await expect(agent.locator("#linkAccount")).toBeVisible();
     await expect(agent.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
     await agent.locator("#linkAccount").click();
+    await agent.getByRole("link", { name: "Try Another Way", exact: true }).click();
+    await agent.getByRole("button", { name: /password/i }).click();
     await expect(agent.locator('input[name="password"]')).toBeVisible();
     const username = agent.locator('input[name="username"]');
     if (await username.isEditable()) await username.fill(existing.email);
@@ -1328,7 +1429,18 @@ test("Google broker signup preserves business and agent onboarding and protects 
     await expect(agent.locator('input[name="password"]')).toBeVisible();
     await agent.locator('input[name="password"]').fill(existing.password);
     await agent.locator('button[type="submit"],input[type="submit"]').first().click();
-    await expect(agent.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await finishBrokerEmailVerification(agent, existing.email);
+    await agent.getByRole("button", { name: "Sign out", exact: true }).click();
+    const emailLinked = await register(agent, "/agent", "EmailLinkAgent", id);
+    await agent.getByRole("button", { name: "Sign out", exact: true }).click();
+    await agent.goto("/agent");
+    await agent.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
+    await chooseGoogle(agent, emailLinked.email);
+    await agent.locator("#linkAccount").click();
+    await expect(agent.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
+    const linking = await capturedMail(agent, emailLinked.email, /Google/);
+    await agent.goto(identityEmailLink(linking));
+    await finishBrokerEmailVerification(agent, emailLinked.email);
     await agent.getByRole("button", { name: "Sign out", exact: true }).click();
     await agent.goto("/agent");
     await agent.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
@@ -1453,5 +1565,194 @@ test("owner submits fictional ID and shop evidence, administrator reviews it and
     await expect(owner.getByText("Pending review · test", { exact: true })).toBeVisible();
   } finally {
     await context.close();
+  }
+});
+
+test("verified signup, password recovery and email delivery survive SMTP failure", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(240000);
+  const id = runId(),
+    product = "Email cocoa " + id;
+  const adminContext = await browser.newContext({ baseURL });
+  const teammateContext = await browser.newContext({ baseURL });
+  const rejectedContext = await browser.newContext({ baseURL });
+  try {
+    execFileSync("bash", ["../../infra/test/email-fixture.sh", "verify"], { stdio: "pipe" });
+    const account = await register(owner, "/", "MailOwner", id, true, "fr");
+    await owner.getByRole("button", { name: "EN", exact: true }).click();
+    await setupStore(owner, "Email shop " + id, product);
+    await owner.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(
+      owner.getByRole("button", { name: "Sign in to KamerBiz", exact: true }),
+    ).toBeVisible();
+    await owner.getByRole("button", { name: "FR", exact: true }).click();
+    await owner.getByRole("button", { name: "Se connecter à KamerBiz", exact: true }).click();
+    await owner.locator('a[href*="reset-credentials"]').click();
+    await owner.locator('input[name="username"]').fill(account.email);
+    await owner.locator('button[type="submit"], input[type="submit"]').click();
+    const reset = await capturedMail(
+      owner,
+      account.email,
+      /Réinitialisez votre mot de passe KamerBiz/,
+    );
+    const resetUrl = identityEmailLink(reset);
+    await owner.goto(resetUrl);
+    const password = "Recovered-" + randomUUID() + "9a";
+    await owner.locator("#password-new").fill(password);
+    await owner.locator("#password-confirm").fill(password);
+    await owner.locator('button[type="submit"], input[type="submit"]').click();
+    await expect(
+      owner.getByRole("button", { name: /Sign out|Se déconnecter/, exact: true }),
+    ).toBeVisible();
+    const rejected = await rejectedContext.newPage();
+    await rejected.goto(resetUrl);
+    await expect(rejected.locator("#password-new")).toHaveCount(0);
+    await rejected.goto("/");
+    await rejected.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
+    await rejected.locator('input[name="username"]').fill(account.email);
+    await rejected.locator('input[name="password"]').fill(account.password);
+    await rejected.getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(rejected.locator('input[name="username"]')).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    await rejected.locator('input[name="password"]').fill(password);
+    await rejected.getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(rejected.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await rejectedContext.clearCookies();
+    execFileSync("bash", ["../../infra/test/email-fixture.sh", "expire"], { stdio: "pipe" });
+    await rejected.goto("/");
+    await rejected.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
+    await rejected.locator('a[href*="reset-credentials"]').click();
+    await rejected.locator('input[name="username"]').fill(account.email);
+    await rejected.locator('button[type="submit"], input[type="submit"]').click();
+    const expiredReset = await capturedMail(
+      rejected,
+      account.email,
+      /^Réinitialisez votre mot de passe KamerBiz$/,
+    );
+    // The isolated fixture issues a one-second action token; let its real expiry pass.
+    const expiredAfter = Date.now() + 2000;
+    await expect
+      .poll(() => Date.now() > expiredAfter, { intervals: [500], timeout: 5000 })
+      .toBe(true);
+    await rejected.goto(identityEmailLink(expiredReset));
+    await expect(rejected.locator("#password-new")).toHaveCount(0);
+    await expect(rejected.locator("main")).toContainText(
+      /expired|expiré|no longer valid|plus valide/i,
+    );
+    execFileSync("bash", ["../../infra/test/email-fixture.sh", "verify"], { stdio: "pipe" });
+    await owner.goto("/");
+    await owner.getByRole("button", { name: "EN", exact: true }).click();
+    const teammate = await teammateContext.newPage();
+    const member = await register(teammate, "/", "MailStaff", id, true);
+    await owner.getByRole("button", { name: "Team", exact: true }).click();
+    await owner.getByRole("button", { name: "Invite a teammate", exact: true }).click();
+    await owner.getByLabel("Email address", { exact: true }).fill(member.email);
+    await owner.getByRole("button", { name: "Create invitation", exact: true }).click();
+    const invitation = await capturedMail(owner, member.email, /Team invitation/);
+    const inviteUrl = invitation.Text.match(/http:\/\/localhost:15173\/join-team#[^\s]+/)?.[0];
+    expect(Boolean(inviteUrl)).toBe(true);
+    await teammate.goto(inviteUrl!);
+    await teammate.getByRole("button", { name: "Accept invitation", exact: true }).click();
+    await expect(teammate.getByRole("button", { name: "Orders", exact: true })).toBeVisible();
+    const admin = await adminContext.newPage();
+    await admin.goto("/");
+    await admin.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
+    await admin.locator('input[name="username"]').fill(process.env.E2E_ADMIN_EMAIL!);
+    await admin.locator('input[name="password"]').fill(process.env.E2E_ADMIN_PASSWORD!);
+    await admin.getByRole("button", { name: "Sign In", exact: true }).click();
+    await admin.getByRole("button", { name: "Administration", exact: true }).click();
+    await admin.getByText("Email delivery", { exact: true }).click();
+    await admin.getByLabel("Email status", { exact: true }).selectOption("ALL");
+    await expect(admin.getByRole("table", { name: "Application email deliveries" })).toContainText(
+      "Team invitation",
+    );
+    await smtpFailure(owner, true);
+    await owner.getByRole("button", { name: "Orders", exact: true }).click();
+    await owner.getByRole("button", { name: "Record a sale", exact: true }).click();
+    const sale = owner.getByRole("dialog");
+    await sale.getByRole("button", { name: "Add " + product, exact: true }).click();
+    await sale.getByRole("button", { name: "Review sale", exact: true }).click();
+    await sale.getByLabel("Payment received and items handed over").check();
+    await sale.getByRole("button", { name: "Record sale", exact: true }).click();
+    await expect(owner.getByText("Sale recorded.", { exact: true })).toBeVisible();
+    await admin.getByLabel("Email status", { exact: true }).selectOption("RETRYING");
+    await expect
+      .poll(
+        async () => {
+          const updated = admin.waitForResponse(
+            (response) =>
+              response.url().includes("/admin/email-delivery?") &&
+              response.request().method() === "GET",
+          );
+          await admin.getByRole("button", { name: "Refresh deliveries", exact: true }).click();
+          const queue = (await (await updated).json()) as { entries: { failure?: string }[] };
+          return queue.entries.filter((row) => row.failure === "TRANSPORT").length;
+        },
+        { timeout: 15000 },
+      )
+      .toBeGreaterThan(0);
+    await checkAccessibility(admin);
+    await smtpFailure(owner, false);
+    const notification = await capturedMail(owner, account.email, /Account update/);
+    expect(notification.Text).toContain("http://localhost:15173");
+    expect(notification.Text).not.toContain("Email cocoa");
+    await admin.getByLabel("Email status", { exact: true }).selectOption("SENT");
+    await admin.getByRole("button", { name: "Refresh deliveries", exact: true }).click();
+    await expect(admin.getByRole("table", { name: "Application email deliveries" })).toContainText(
+      "Notification",
+    );
+    const failedId = execFileSync(
+      "bash",
+      ["../../infra/test/email-fixture.sh", "failed-alert", account.email],
+      { encoding: "utf8" },
+    ).trim();
+    expect(failedId).toMatch(/^[a-f0-9-]{36}$/);
+    await admin.getByLabel("Email status", { exact: true }).selectOption("FAILED");
+    await admin.getByRole("button", { name: "Refresh deliveries", exact: true }).click();
+    const failedRow = admin.locator('tr[data-email-id="' + failedId + '"]');
+    await failedRow.getByRole("button", { name: "Retry email", exact: true }).click();
+    const retryDialog = admin.getByRole("dialog", { name: "Retry this email?", exact: true });
+    await checkAccessibility(admin);
+    await retryDialog.getByRole("button", { name: "Retry email", exact: true }).click();
+    await expect(retryDialog).toBeHidden();
+    await admin.getByLabel("Email status", { exact: true }).selectOption("SENT");
+    await expect
+      .poll(
+        async () => {
+          const updated = admin.waitForResponse(
+            (response) =>
+              response.url().includes("/admin/email-delivery?") &&
+              response.request().method() === "GET",
+          );
+          await admin.getByRole("button", { name: "Refresh deliveries", exact: true }).click();
+          const queue = (await (await updated).json()) as {
+            entries: { id: string; status: string }[];
+          };
+          return queue.entries.filter((row) => row.id === failedId && row.status === "SENT").length;
+        },
+        { timeout: 15000 },
+      )
+      .toBe(1);
+    await admin.getByRole("button", { name: "FR", exact: true }).click();
+    await admin.setViewportSize({ width: 390, height: 844 });
+    await checkAccessibility(admin);
+    expect(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await admin.screenshot({
+      path: test.info().outputPath("email-delivery-mobile.png"),
+      fullPage: true,
+    });
+  } finally {
+    await smtpFailure(owner, false);
+    execFileSync("bash", ["../../infra/test/email-fixture.sh", "restore"], { stdio: "pipe" });
+    await adminContext.close();
+    await teammateContext.close();
+    await rejectedContext.close();
   }
 });

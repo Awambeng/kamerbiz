@@ -350,7 +350,7 @@ export default function Customers({
     [segment, setSegment] = useState("ALL"),
     [page, setPage] = useState(0),
     [selected, setSelected] = useState(""),
-    [days, setDays] = useState(""),
+    [days, setDays] = useState<string | null>(null),
     [month, setMonth] = useState(() =>
       new Intl.DateTimeFormat("sv-SE", {
         timeZone: "Africa/Douala",
@@ -443,8 +443,12 @@ export default function Customers({
           onSubmit={(e) => {
             e.preventDefault();
             void mutation.run(async () => {
-              await read(api, base + "/follow-up-days", json("PUT", { days: Number(days) }));
-              setDays("");
+              await read(
+                api,
+                base + "/follow-up-days",
+                json("PUT", { days: Number(days ?? stats?.follow_up_days) }),
+              );
+              setDays(null);
             });
           }}
         >
@@ -455,7 +459,7 @@ export default function Customers({
               min={1}
               max={365}
               required
-              value={days || stats?.follow_up_days || ""}
+              value={days ?? String(stats?.follow_up_days ?? "")}
               onChange={(e) => setDays(e.target.value)}
             />
           </label>

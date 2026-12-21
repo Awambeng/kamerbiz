@@ -162,7 +162,8 @@ class AttentionIntegrationTest {
     db.update(
         "update account_notification set email_next_attempt=now()+interval '100 days' where kind not in ('COMMISSION_REMINDER','WEEKLY_SUMMARY')");
     var mailer = org.mockito.Mockito.mock(org.springframework.mail.javamail.JavaMailSender.class);
-    new NotificationMailer(db, mailer, "test@example.invalid").deliverNext();
+    new NotificationMailer(db, mailer, "test@example.invalid", "https://kamerbiz.test", 60)
+        .deliverNext();
     org.mockito.Mockito.verifyNoInteractions(mailer);
     assertThat(count(ownerId, "REMINDER")).isOne();
   }

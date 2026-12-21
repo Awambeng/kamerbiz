@@ -41,7 +41,7 @@ Set JAVA_HOME to the JDK installation root and confirm that `mvn -v` reports Jav
 
 Product images use the local MinIO S3 compatible service. The bucket is created automatically and product images are publicly readable for storefront display. Production must use a managed S3 compatible bucket and configure its public read policy or CDN URL through the S3 environment variables.
 
-The local Keycloak realm enables self registration and password recovery for development. Email verification is disabled locally. Configure SMTP and enable email verification before public launch. Never reuse local credentials outside a local machine.
+The local Keycloak realm enables self registration and password recovery for development. Email verification is disabled locally. Use the optional [local email inbox and setup guide](docs/05-delivery/email-setup.md) to test verification, recovery, invitations and notifications. Configure production SMTP and verify recipient-side delivery before public launch. Never reuse local credentials outside a local machine.
 
 The local Keycloak container uses development mode and an embedded database. Production requires a hardened Keycloak deployment with PostgreSQL persistence, TLS, SMTP, managed secrets, backups, monitoring, and recovery testing.
 
