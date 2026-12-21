@@ -16,6 +16,11 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
       nativeQuery = true)
   void ensureExists(String issuer, String subject);
 
+  @org.springframework.data.jpa.repository.Query(
+      value = "select id from user_account where id=:id for update",
+      nativeQuery = true)
+  UUID lockWorkspace(UUID id);
+
   Optional<UserAccount> findByIdentityIssuerAndIdentitySubject(
       String identityIssuer, String identitySubject);
 }

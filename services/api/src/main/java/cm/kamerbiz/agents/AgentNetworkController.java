@@ -105,30 +105,51 @@ public class AgentNetworkController {
 
   @GetMapping("/agent/commissions")
   public List<CommissionService.Commission> agentClaims(
-      @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {
-    return ledger.agentCommissions(jwt, page);
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(required = false) UUID focus) {
+    return ledger.agentCommissions(jwt, page, focus);
   }
 
   @GetMapping("/businesses/{business}/commissions")
   public List<CommissionService.Commission> vendorClaims(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID business,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(required = false) UUID agent,
+      @RequestParam(required = false) UUID focus) {
+    return ledger.vendorCommissions(jwt, business, page, agent, focus);
+  }
+
+  @GetMapping("/businesses/{business}/agent-balances")
+  public List<CommissionService.AgentBalance> vendorBalances(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID business,
       @RequestParam(defaultValue = "0") int page) {
-    return ledger.vendorCommissions(jwt, business, page);
+    return ledger.vendorBalances(jwt, business, page);
+  }
+
+  @GetMapping("/businesses/{business}/agent-balances/{agent}/payable")
+  public List<CommissionService.Commission> payableBatch(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID business, @PathVariable UUID agent) {
+    return ledger.payableBatch(jwt, business, agent);
   }
 
   @GetMapping("/agent/payouts")
   public List<CommissionService.Payout> agentPayouts(
-      @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {
-    return ledger.agentPayouts(jwt, page);
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(required = false) UUID focus) {
+    return ledger.agentPayouts(jwt, page, focus);
   }
 
   @GetMapping("/businesses/{business}/payouts")
   public List<CommissionService.Payout> vendorPayouts(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID business,
-      @RequestParam(defaultValue = "0") int page) {
-    return ledger.vendorPayouts(jwt, business, page);
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(required = false) UUID focus) {
+    return ledger.vendorPayouts(jwt, business, page, focus);
   }
 
   @PostMapping("/businesses/{business}/payouts")

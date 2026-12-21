@@ -21,6 +21,15 @@ spring:
       max-file-size: 5MB
       max-request-size: 105MB
 app:
+  attention:
+    enabled: ${APP_ATTENTION_ENABLED:true}
+  verification:
+    mode: ${APP_VERIFICATION_MODE:DISABLED}
+    encryption-key: ${APP_VERIFICATION_ENCRYPTION_KEY:}
+    notice-version: ${APP_VERIFICATION_NOTICE_VERSION:}
+    privacy-contact: ${APP_VERIFICATION_PRIVACY_CONTACT:}
+    retention-days: ${APP_VERIFICATION_RETENTION_DAYS:30}
+    require-approved-for-promotion: ${APP_VERIFICATION_REQUIRE_APPROVED_FOR_PROMOTION:false}
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:9000}
     region: ${S3_REGION:us-east-1}

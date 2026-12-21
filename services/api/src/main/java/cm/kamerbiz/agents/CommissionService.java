@@ -59,21 +59,32 @@ public class CommissionService {
       BigDecimal basis,
       BigDecimal originalAmount,
       BigDecimal amount,
+      String amountExact,
       String status,
       String payoutPhone,
+      String payoutName,
+      String businessPhone,
+      boolean settled,
       String currency,
       String conditions,
-      Instant clickedAt) {}
+      Instant clickedAt,
+      LocalDate dueOn,
+      boolean overdue) {}
 
   public record Payout(
       UUID id,
       UUID agentId,
       String businessName,
+      String agentName,
       BigDecimal amount,
       String method,
       String reference,
       LocalDate paidOn,
-      UUID[] commissionIds) {}
+      UUID[] commissionIds,
+      String receiptStatus,
+      String receiptReason,
+      Instant receiptAt,
+      int receiptRevision) {}
 
   public record PayoutRequest(
       @NotNull UUID agentId,
@@ -83,6 +94,17 @@ public class CommissionService {
       @NotBlank @Size(max = 120) String reference,
       @NotNull LocalDate paidOn,
       @NotNull UUID requestKey) {}
+
+  public record AgentBalance(
+      UUID agentId,
+      String agentName,
+      BigDecimal pending,
+      BigDecimal payable,
+      BigDecimal paid,
+      BigDecimal disputed,
+      long payableCount,
+      String overdue,
+      LocalDate dueOn) {}
 
   public record Reason(@NotBlank @Size(max = 500) String reason) {}
 
@@ -100,46 +122,116 @@ public class CommissionService {
   private static final String COMMISSIONS =
       """
       SELECT c.id,c.agent_id,coalesce(u.display_name,'') AS agent_name,i.product_name,o.reference AS order_reference,
-        b.name AS business_name,c.quantity,c.kind,c.value,c.basis,c.original_amount,c.amount,c.status,
-        ag.payout_phone,c.currency,c.conditions,c.clicked_at FROM agent_commission c JOIN customer_order_item i ON i.id=c.order_item_id
+        b.name AS business_name,c.quantity,c.kind,c.value,c.basis,c.original_amount,c.amount,c.amount::text AS amount_exact,c.status,
+        ag.payout_phone,ag.payout_name,coalesce(nullif(b.phone,''),nullif(b.whatsapp,'')) AS business_phone,
+        EXISTS (SELECT 1 FROM payout_item pi WHERE pi.commission_id=c.id) AS settled,c.currency,c.conditions,c.clicked_at,c.due_on,
+        coalesce(c.status='PAYABLE' AND c.due_on<(now() AT TIME ZONE 'Africa/Douala')::date,false) AS overdue FROM agent_commission c JOIN customer_order_item i ON i.id=c.order_item_id
         JOIN customer_order o ON o.id=c.order_id JOIN user_account u ON u.id=c.agent_id
         JOIN business_account b ON b.id=c.business_id JOIN agent_profile ag ON ag.user_id=c.agent_id
       """;
   private static final String PAYOUTS =
       """
-      SELECT p.id,p.agent_id,b.name AS business_name,p.amount,p.method,p.reference,p.paid_on,
-          ARRAY(SELECT i.commission_id FROM payout_item i WHERE i.payout_id=p.id ORDER BY i.commission_id) AS commission_ids
-      FROM agent_payout p JOIN business_account b ON b.id=p.business_id
+      SELECT p.id,p.agent_id,b.name AS business_name,coalesce(u.display_name,'') AS agent_name,p.amount,p.method,p.reference,p.paid_on,
+          ARRAY(SELECT i.commission_id FROM payout_item i WHERE i.payout_id=p.id ORDER BY i.commission_id) AS commission_ids, p.receipt_status,p.receipt_reason,p.receipt_at,p.receipt_revision
+      FROM agent_payout p JOIN business_account b ON b.id=p.business_id JOIN user_account u ON u.id=p.agent_id
       """;
   private static final String PAGE = " ORDER BY c.created_at DESC,c.id LIMIT 50 OFFSET ?";
   private static final String PAYOUT_PAGE = " ORDER BY p.created_at DESC,p.id LIMIT 50 OFFSET ?";
 
   public List<Commission> agentCommissions(Jwt jwt, int page) {
-    return db.sql(COMMISSIONS + " WHERE c.agent_id=?" + PAGE)
-        .params(agents.agentId(jwt), AgentNetworkService.offset(page))
+    return agentCommissions(jwt, page, null);
+  }
+
+  public List<Commission> agentCommissions(Jwt jwt, int page, UUID focus) {
+    return db.sql(
+            COMMISSIONS + " WHERE c.agent_id=? AND c.id=coalesce(cast(? as uuid),c.id)" + PAGE)
+        .params(agents.agentId(jwt), focus, AgentNetworkService.offset(page))
         .query(Commission.class)
         .list();
   }
 
   public List<Commission> vendorCommissions(Jwt jwt, UUID business, int page) {
-    memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
-    return db.sql(COMMISSIONS + " WHERE c.business_id=?" + PAGE)
-        .params(business, AgentNetworkService.offset(page))
+    return vendorCommissions(jwt, business, page, null);
+  }
+
+  public List<Commission> vendorCommissions(Jwt jwt, UUID business, int page, UUID agent) {
+    return vendorCommissions(jwt, business, page, agent, null);
+  }
+
+  public List<Commission> vendorCommissions(
+      Jwt jwt, UUID business, int page, UUID agent, UUID focus) {
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
+    return db.sql(
+            COMMISSIONS
+                + " WHERE c.business_id=:business AND c.agent_id=coalesce(cast(:agent as uuid),c.agent_id) AND c.id=coalesce(cast(:focus as uuid),c.id)"
+                + " ORDER BY c.created_at DESC,c.id LIMIT 50 OFFSET :offset")
+        .param("business", business)
+        .param("agent", agent)
+        .param("focus", focus)
+        .param("offset", AgentNetworkService.offset(page))
+        .query(Commission.class)
+        .list();
+  }
+
+  public List<AgentBalance> vendorBalances(Jwt jwt, UUID business, int page) {
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
+    return db.sql(
+            """
+            SELECT c.agent_id, coalesce(u.display_name,'') AS agent_name,
+              coalesce(sum(c.amount) FILTER (WHERE c.status='PENDING'),0) AS pending,
+              coalesce(sum(c.amount) FILTER (WHERE c.status='PAYABLE'),0) AS payable,
+              coalesce(sum(pi.amount),0) AS paid,
+              coalesce(sum(c.amount) FILTER (WHERE c.status='DISPUTED'),0) AS disputed,
+              count(*) FILTER (WHERE c.status='PAYABLE' AND c.amount>0) AS payable_count,
+              coalesce(sum(c.amount) FILTER (WHERE c.status='PAYABLE' AND c.due_on<(now() AT TIME ZONE 'Africa/Douala')::date),0)::text AS overdue,
+              min(c.due_on) FILTER (WHERE c.status='PAYABLE') AS due_on
+            FROM agent_commission c JOIN user_account u ON u.id=c.agent_id
+            LEFT JOIN payout_item pi ON pi.commission_id=c.id
+            WHERE c.business_id=:business GROUP BY c.agent_id,u.display_name
+            ORDER BY coalesce(sum(c.amount) FILTER (WHERE c.status='PAYABLE' AND c.due_on<(now() AT TIME ZONE 'Africa/Douala')::date),0) DESC,payable DESC,c.agent_id LIMIT 50 OFFSET :offset
+            """)
+        .param("business", business)
+        .param("offset", AgentNetworkService.offset(page))
+        .query(AgentBalance.class)
+        .list();
+  }
+
+  public List<Commission> payableBatch(Jwt jwt, UUID business, UUID agent) {
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
+    return db.sql(
+            COMMISSIONS
+                + """
+                WHERE c.business_id=? AND c.agent_id=? AND c.status='PAYABLE' AND c.amount>0
+                ORDER BY c.due_on NULLS LAST,c.created_at,c.id LIMIT 100
+                """)
+        .params(business, agent)
         .query(Commission.class)
         .list();
   }
 
   public List<Payout> agentPayouts(Jwt jwt, int page) {
-    return db.sql(PAYOUTS + " WHERE p.agent_id=?" + PAYOUT_PAGE)
-        .params(agents.agentId(jwt), AgentNetworkService.offset(page))
+    return agentPayouts(jwt, page, null);
+  }
+
+  public List<Payout> agentPayouts(Jwt jwt, int page, UUID focus) {
+    return db.sql(
+            PAYOUTS + " WHERE p.agent_id=? AND p.id=coalesce(cast(? as uuid),p.id)" + PAYOUT_PAGE)
+        .params(agents.agentId(jwt), focus, AgentNetworkService.offset(page))
         .query(CommissionService::payout)
         .list();
   }
 
   public List<Payout> vendorPayouts(Jwt jwt, UUID business, int page) {
-    memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
-    return db.sql(PAYOUTS + " WHERE p.business_id=?" + PAYOUT_PAGE)
-        .params(business, AgentNetworkService.offset(page))
+    return vendorPayouts(jwt, business, page, null);
+  }
+
+  public List<Payout> vendorPayouts(Jwt jwt, UUID business, int page, UUID focus) {
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
+    return db.sql(
+            PAYOUTS
+                + " WHERE p.business_id=? AND p.id=coalesce(cast(? as uuid),p.id)"
+                + PAYOUT_PAGE)
+        .params(business, focus, AgentNetworkService.offset(page))
         .query(CommissionService::payout)
         .list();
   }
@@ -151,11 +243,18 @@ public class CommissionService {
           row.getObject("id", UUID.class),
           row.getObject("agent_id", UUID.class),
           row.getString("business_name"),
+          row.getString("agent_name"),
           row.getBigDecimal("amount"),
           row.getString("method"),
           row.getString("reference"),
           row.getObject("paid_on", LocalDate.class),
-          (UUID[]) allocation.getArray());
+          (UUID[]) allocation.getArray(),
+          row.getString("receipt_status"),
+          row.getString("receipt_reason"),
+          row.getTimestamp("receipt_at") == null
+              ? null
+              : row.getTimestamp("receipt_at").toInstant(),
+          row.getInt("receipt_revision"));
     } finally {
       allocation.free();
     }
@@ -229,7 +328,7 @@ public class CommissionService {
   }
 
   public List<Performance> vendorPerformance(Jwt jwt, UUID business, int page) {
-    memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
     return db.sql(
             """
             WITH traffic AS (
@@ -259,7 +358,7 @@ public class CommissionService {
   }
 
   public List<Event> vendorHistory(Jwt jwt, UUID business, UUID id, int page) {
-    memberships.requireMembership(jwt, business, AgentNetworkService.MANAGERS);
+    memberships.requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS);
     return history(
         db.sql("SELECT id FROM agent_commission WHERE business_id=? AND id=?").params(business, id),
         page);
@@ -280,7 +379,7 @@ public class CommissionService {
   public Payout recordPayout(Jwt jwt, UUID business, PayoutRequest request) {
     UUID actor =
         memberships
-            .requireMembership(jwt, business, AgentNetworkService.MANAGERS)
+            .requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS)
             .getUser()
             .getId();
     if (request.paidOn().isAfter(LocalDate.now(ZoneId.of("Africa/Douala")))
@@ -383,7 +482,7 @@ public class CommissionService {
   public void vendorDispute(Jwt jwt, UUID business, UUID id, String reason) {
     UUID actor =
         memberships
-            .requireMembership(jwt, business, AgentNetworkService.MANAGERS)
+            .requireMembership(jwt, business, AgentNetworkService.COMMISSION_OWNERS)
             .getUser()
             .getId();
     openDispute(

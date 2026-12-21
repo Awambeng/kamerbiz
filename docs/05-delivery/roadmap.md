@@ -2,6 +2,12 @@
 
 The roadmap shows the order of work. Dates will be added after the team understands the research, effort and available time.
 
+## Current pilot priorities
+
+The pilot already implements business accounts, products, checkout, order handling, payment review, agent commissions and period reports with owner CSV downloads. The stages below retain the product's original delivery framework.
+
+The pilot includes an owner first-sale checklist, sales downloads, team invitations with per-shop permissions, and a customer directory with individual follow-ups and monthly returning-buyer measures. Optional WhatsApp automation requires [operator setup](whatsapp-setup.md) and live provider acceptance. Paid physical sales are recorded from Orders using shared stock, reports and optional agent codes. See the [shop-sales scope](shop-sales-plan.md). Commission settlement schedules and separately audited agent receipt responses are implemented. Personal agent storefronts now support curated products from participating shops with the existing per-seller referral checkout; see the [storefront scope](agent-storefront-plan.md). Google sign-in and private owner/shop verification are implemented with explicit live-provider and privacy setup; see the [setup guide](google-and-verification-setup.md). Grouped in-app commission reminders, owner weekly reviews and downloadable agent sharing cards are also implemented; see the [attention and sharing scope](attention-and-sharing-plan.md). The next step is owner testing. See the [feature and permission guide](reporting-team-retention-plan.md).
+
 ## Stage 1: Learn from businesses
 
 **Goal:** Understand how target businesses currently sell and manage orders.

@@ -31,6 +31,8 @@ KamerBiz is building simple, accessible tools to help Cameroonian small business
 
 Prerequisites: Git, Node.js 22+, npm, Java 21, Maven 3.9+, and Docker Compose.
 
+Set JAVA_HOME to the JDK installation root and confirm that `mvn -v` reports Java 21 before starting the API. On Ubuntu with the standard Java 21 package, use `export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`. After correcting a shell startup file, open a new terminal or export the corrected value in the current terminal.
+
 1. Copy local configuration: `cp .env.example .env`.
 2. Start PostgreSQL, Keycloak, and local object storage: `docker compose up -d postgres keycloak minio minio-init`.
 3. Start the API: `cd services/api && mvn spring-boot:run`.
@@ -44,6 +46,8 @@ The local Keycloak realm enables self registration and password recovery for dev
 The local Keycloak container uses development mode and an embedded database. Production requires a hardened Keycloak deployment with PostgreSQL persistence, TLS, SMTP, managed secrets, backups, monitoring, and recovery testing.
 
 ### Try the demo storefront
+
+For manual acceptance testing with your own local account, run `bash infra/demo/seed.sh your-local-email@example.test` and follow the [manual pilot test guide](docs/05-delivery/manual-pilot-testing.md).
 
 With the local stack running and the API migrations applied, run `bash infra/demo/seed.sh` from the repository root. It adds Maison Ndé Demo to the local database, uploads four product photos to MinIO, and assigns ownership to the existing local Keycloak `test-user`. Running the seed again preserves orders and stock levels.
 
@@ -69,11 +73,12 @@ Read [SECURITY.md](SECURITY.md) and the [security baseline](docs/04-technical/se
 
 ## Controlled pilot candidate
 
-This branch adds agent enrollment, product promotion, referral attribution, commission and payout tracking, moderation, notifications and pilot operations. Consult the readiness report before using real accounts or financial records.
+This branch adds agent enrollment, personal agent storefronts, product promotion, referral attribution, commission and payout tracking, moderation, notifications and pilot operations. Enrolled agents create their public collection from **My storefront** and prepare captions/PNG referral cards from **Products to promote → Sharing kit**. Owners review completed weeks from **Overview → Your week in review**. Grouped commission reminders and weekly notices have account preferences under **Notifications → Reminders and summaries**. Consult the readiness report before using real accounts or financial records.
 
 - [Implementation checklist, test evidence and launch gates](docs/05-delivery/pilot-readiness.md)
 - [14 December regression results, blockers and remaining requirements](docs/05-delivery/regression-2026-12-14.md)
 - [Vendor orders, payments and refunds](docs/04-technical/vendor-commerce.md)
+- [Google sign-in and private owner/shop verification setup](docs/05-delivery/google-and-verification-setup.md)
 - [Agent and vendor network workflows](docs/04-technical/agent-network-api.md)
 - [Commission and attribution rules](docs/06-decisions/ADR-0005-agent-attribution-and-settlement.md)
 - [Local testing, deployment, administration, backup and rollback](docs/05-delivery/pilot-operations.md)

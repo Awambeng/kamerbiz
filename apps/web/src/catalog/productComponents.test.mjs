@@ -56,6 +56,7 @@ const icons = new Proxy({}, { get: () => () => React.createElement("span") });
 async function loadComponent(path, mocks = {}) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
   const importsRemoved = source
+    .replace('import ProductPhotos from "./ProductPhotos";', "const ProductPhotos = () => null;")
     .replace(
       /import \{[^}]+\} from "react";/,
       "const { useCallback, useEffect, useState } = globalThis.__componentMocks.React;",

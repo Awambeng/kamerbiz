@@ -37,6 +37,12 @@ jobs:
         working-directory: apps/web
         run: npm run markdown:check
 
+      - name: Check identity setup safeguards
+        run: |
+          python3 -m unittest discover -s infra/keycloak -p 'test_*.py'
+          node --check infra/test/identity-fixture.mjs
+          bash -n infra/test/google-fixture.sh
+
       - name: Typecheck and build
         working-directory: apps/web
         run: npm run build

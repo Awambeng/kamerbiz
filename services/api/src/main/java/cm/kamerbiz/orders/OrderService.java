@@ -91,7 +91,8 @@ public class OrderService {
                     product.getCategory(),
                     product.getPrice(),
                     product.getStockQuantity(),
-                    product.getImageUrl()))
+                    product.getImageUrl(),
+                    product.getImageUrls()))
             .toList();
     return new StoreResponse(
         business.getName(),
@@ -243,6 +244,7 @@ public class OrderService {
     return new OrderCreated(
         order.getReference(),
         "/track/" + token,
+        order.publicStatusUrl(),
         order.getTotalAmount(),
         order.getReservationExpiresAt(),
         Instant.now());
@@ -290,6 +292,18 @@ public class OrderService {
         orders
             .findByTrackingTokenHash(hashToken(token))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    return statusResponse(order);
+  }
+
+  @Transactional(readOnly = true)
+  public TrackingResponse sharedStatus(UUID key) {
+    return statusResponse(
+        orders
+            .findByPublicStatusKey(key)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+  }
+
+  private TrackingResponse statusResponse(CustomerOrder order) {
     return new TrackingResponse(
         order.getReference(),
         order.reservationExpiredAt(Instant.now()) ? "EXPIRED" : order.getOrderStatus(),
@@ -307,9 +321,25 @@ public class OrderService {
 
   @Transactional(readOnly = true)
   public VendorPage<VendorOrderResponse> page(Jwt jwt, UUID businessId, int page) {
+    return page(jwt, businessId, page, null);
+  }
+
+  @Transactional(readOnly = true)
+  public VendorPage<VendorOrderResponse> page(Jwt jwt, UUID businessId, int page, UUID focus) {
+    return page(jwt, businessId, page, focus, "", "");
+  }
+
+  @Transactional(readOnly = true)
+  public VendorPage<VendorOrderResponse> page(
+      Jwt jwt, UUID businessId, int page, UUID focus, String search, String status) {
     authorization.requireMembership(jwt, businessId, VIEWERS);
+    if (focus != null) {
+      return new VendorPage<>(
+          vendorOrders(orders.findByIdAndBusinessId(focus, businessId).stream().toList()), false);
+    }
     var result =
-        orders.findAllByBusinessIdOrderByCreatedAtDescIdAsc(businessId, VendorPage.request(page));
+        orders.findVendorQueue(
+            businessId, VendorPage.search(search), status, VendorPage.request(page));
     return new VendorPage<>(vendorOrders(result.getContent()), result.hasNext());
   }
 
@@ -449,7 +479,9 @@ public class OrderService {
         order.getTotalAmount(),
         order.getCreatedAt(),
         orderItems,
-        order.getRefundedAmount());
+        order.publicStatusUrl(),
+        order.getRefundedAmount(),
+        order.getSalesChannel());
   }
 
   private String hashToken(String token) {
@@ -486,7 +518,8 @@ public class OrderService {
       String category,
       BigDecimal price,
       int stockQuantity,
-      String imageUrl) {}
+      String imageUrl,
+      List<String> imageUrls) {}
 
   public record StoreResponse(
       String name,
@@ -503,6 +536,7 @@ public class OrderService {
   public record OrderCreated(
       String reference,
       String trackingUrl,
+      String statusUrl,
       BigDecimal total,
       Instant reservationExpiresAt,
       Instant serverTime) {}
@@ -533,5 +567,7 @@ public class OrderService {
       BigDecimal total,
       Instant createdAt,
       List<OrderItemResponse> items,
-      BigDecimal refundedAmount) {}
+      String statusUrl,
+      BigDecimal refundedAmount,
+      String channel) {}
 }

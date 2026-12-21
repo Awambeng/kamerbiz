@@ -17,14 +17,28 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
       nativeQuery = true)
   int serializeCheckoutKey(@Param("tokenHash") String tokenHash);
 
+  Optional<CustomerOrder> findByPublicStatusKey(UUID publicStatusKey);
+
   Optional<CustomerOrder> findByTrackingTokenHash(String trackingTokenHash);
 
   Optional<CustomerOrder> findByIdAndBusinessId(UUID id, UUID businessId);
 
   List<CustomerOrder> findAllByBusinessIdOrderByCreatedAtDesc(UUID businessId);
 
-  org.springframework.data.domain.Slice<CustomerOrder> findAllByBusinessIdOrderByCreatedAtDescIdAsc(
-      UUID businessId, org.springframework.data.domain.Pageable pageable);
+  @Query(
+      """
+      select o from CustomerOrder o
+      where o.businessId = :businessId
+        and (:status = '' or o.orderStatus = :status or o.fulfilmentStatus = :status)
+        and (:search = '' or locate(:search, lower(o.reference)) > 0
+          or locate(:search, lower(o.customerName)) > 0 or locate(:search, o.phone) > 0)
+      order by o.createdAt desc, o.id asc
+      """)
+  org.springframework.data.domain.Slice<CustomerOrder> findVendorQueue(
+      UUID businessId,
+      String search,
+      String status,
+      org.springframework.data.domain.Pageable pageable);
 
   List<CustomerOrder> findAllByIdInAndBusinessId(List<UUID> ids, UUID businessId);
 

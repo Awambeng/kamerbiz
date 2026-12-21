@@ -1,11 +1,27 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, MapPin, Phone, Truck, X } from "lucide-react";
+import ShareOrder from "../orders/ShareOrder";
 import Refunds from "./Refunds";
+import ShopSale, { ShopSaleReceipt } from "./ShopSale";
 import { useApi } from "../auth/api";
 import { nextFulfilmentStatuses, orderStatusLabel } from "./orderStatus";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { QueueFilters } from "./QueueControls";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 
@@ -20,6 +36,7 @@ type Item = {
 type Order = {
   id: string;
   reference: string;
+  statusUrl: string;
   customerName: string;
   phone: string;
   fulfilmentMethod: string;
@@ -28,6 +45,7 @@ type Order = {
   status: string;
   fulfilmentStatus: string;
   paymentStatus: string;
+  channel?: string;
   reservedCheckout?: boolean;
   total: number;
   refundedAmount?: number;
@@ -36,7 +54,11 @@ type Order = {
 };
 
 type Props = {
+  focus?: string | null;
   businessId: string;
+  storeName: string;
+  canRecord?: boolean;
+  onRecorded?: (orderId: string) => void;
   canRefund?: boolean;
   language: "en" | "fr";
 };
@@ -60,7 +82,6 @@ const words = {
     paymentVerified: "Verified",
     paymentPending: "Awaiting payment verification",
     failed: "Could not load or update orders.",
-    items: "items",
     total: "Total",
     note: "Customer note",
   },
@@ -82,7 +103,6 @@ const words = {
     paymentVerified: "Vérifié",
     paymentPending: "En attente de vérification",
     failed: "Impossible de charger ou modifier les commandes.",
-    items: "articles",
     total: "Total",
     note: "Note du client",
   },
@@ -100,7 +120,19 @@ function paymentLabel(order: Order, language: "en" | "fr") {
   return language === "fr" ? "Non payé" : "Unpaid";
 }
 
-export default function OrdersPage({ businessId, language, canRefund }: Props) {
+function queueStatus(order: Order) {
+  return order.status === "ACCEPTED" ? order.fulfilmentStatus : order.status;
+}
+
+export default function OrdersPage({
+  businessId,
+  storeName,
+  language,
+  canRefund,
+  focus,
+  canRecord,
+  onRecorded,
+}: Props) {
   const api = useApi();
   const t = words[language];
   const [orders, setOrders] = useState<Order[]>([]);
@@ -110,22 +142,38 @@ export default function OrdersPage({ businessId, language, canRefund }: Props) {
 
   const [page, setPage] = useState(0);
   const [hasNext, setHasNext] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [saleOpen, setSaleOpen] = useState(false);
+  const rowTrigger = useRef<HTMLButtonElement | null>(null);
+  const queueHeading = useRef<HTMLHeadingElement>(null);
+  const order = orders.find((entry) => entry.id === selectedId);
+  const nextStatuses = order
+    ? nextFulfilmentStatuses(order.fulfilmentMethod, order.fulfilmentStatus)
+    : [];
+  const fr = language === "fr";
 
+  const loadVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     setLoading(true);
     setError("");
     try {
-      const response = await api(`/api/v1/businesses/${businessId}/orders/page?page=${page}`);
+      const response = await api(
+        `/api/v1/businesses/${businessId}/orders/page?page=${page}${focus ? "&focus=" + encodeURIComponent(focus) : "&search=" + encodeURIComponent(search) + "&status=" + statusFilter}`,
+      );
       if (!response.ok) throw new Error();
       const result = (await response.json()) as { entries: Order[]; hasNext: boolean };
+      if (version !== loadVersion.current) return;
       setOrders(result.entries);
       setHasNext(result.hasNext);
     } catch {
-      setError(t.failed);
+      if (version === loadVersion.current) setError(t.failed);
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
-  }, [api, businessId, page, t.failed]);
+  }, [api, businessId, page, focus, search, statusFilter, t.failed]);
 
   useEffect(() => {
     void load();
@@ -172,16 +220,71 @@ export default function OrdersPage({ businessId, language, canRefund }: Props) {
 
   return (
     <section className="space-y-6">
+      {focus && (
+        <Button asChild variant="outline" size="sm">
+          <a href={"/workspace/orders?business=" + businessId}>
+            {language === "fr" ? "Voir toute la liste" : "Show full list"}
+          </a>
+        </Button>
+      )}
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">{t.title}</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-[-0.03em] sm:text-3xl">{t.title}</h1>
+          <h1
+            ref={queueHeading}
+            tabIndex={-1}
+            className="mt-2 text-2xl font-bold tracking-[-0.03em] sm:text-3xl"
+          >
+            {t.title}
+          </h1>
           <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">{t.intro}</p>
         </div>
-        <Badge variant="outline" className="px-3 py-1.5 text-xs">
-          {orders.length} {t.items}
-        </Badge>
+        {canRecord && (
+          <Button onClick={() => setSaleOpen(true)}>
+            {fr ? "Enregistrer une vente" : "Record a sale"}
+          </Button>
+        )}
       </header>
+      {saleOpen && canRecord && (
+        <ShopSale
+          businessId={businessId}
+          language={language}
+          onClose={() => setSaleOpen(false)}
+          onRecorded={(id) => {
+            setSaleOpen(false);
+            onRecorded?.(id);
+            if (!onRecorded) void load();
+          }}
+        />
+      )}
+
+      {!focus && (
+        <QueueFilters
+          language={language}
+          label={fr ? "Rechercher une commande" : "Find an order"}
+          hint={fr ? "Référence, client ou téléphone" : "Reference, customer or phone"}
+          statuses={[
+            "NEW",
+            "ACCEPTED",
+            "PREPARING",
+            "READY_FOR_PICKUP",
+            "DISPATCHED",
+            "DELIVERED",
+            "COMPLETED",
+            "CANCELLED",
+            "REJECTED",
+            "EXPIRED",
+          ].map((value) => ({ value, label: orderStatusLabel(language, value) }))}
+          status={statusFilter}
+          onStatus={(value) => {
+            setPage(0);
+            setStatusFilter(value);
+          }}
+          onSearch={(value) => {
+            setPage(0);
+            setSearch(value);
+          }}
+        />
+      )}
 
       {error && (
         <p
@@ -200,167 +303,246 @@ export default function OrdersPage({ businessId, language, canRefund }: Props) {
           <p className="sr-only">{t.loading}</p>
         </div>
       ) : orders.length === 0 && !error ? (
-        <EmptyState icon={<Truck className="size-5" aria-hidden="true" />} title={t.empty} />
+        <EmptyState
+          icon={<Truck className="size-5" aria-hidden="true" />}
+          title={
+            search || statusFilter
+              ? fr
+                ? "Aucune commande ne correspond aux filtres."
+                : "No orders match these filters."
+              : t.empty
+          }
+        />
       ) : (
-        <div className="space-y-4">
-          {orders.map((order) => {
-            const nextStatuses = nextFulfilmentStatuses(
-              order.fulfilmentMethod,
-              order.fulfilmentStatus,
-            );
-            return (
-              <Card
-                key={order.id}
-                className="overflow-hidden transition-shadow duration-300 hover:shadow-lifted"
-              >
-                <CardContent className="p-0">
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
-                    <div>
-                      <p className="font-mono text-xs font-semibold tracking-wide">
-                        {order.reference}
-                      </p>
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {new Date(order.createdAt).toLocaleString(
-                          language === "fr" ? "fr-FR" : "en-GB",
-                        )}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge
-                        value={order.paymentStatus}
-                        label={`${t.payment}: ${paymentLabel(order, language)}`}
-                      />
-                      <StatusBadge
-                        value={order.status}
-                        label={orderStatusLabel(language, order.status)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid gap-5 px-5 py-4 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
-                    <div className="space-y-2">
-                      <p className="text-sm font-semibold">{order.customerName}</p>
-                      <a
-                        href={`tel:${order.phone}`}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-                      >
-                        <Phone className="size-3.5" aria-hidden="true" />
-                        {order.phone}
-                      </a>
-                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <MapPin className="size-3.5" aria-hidden="true" />
-                        {order.fulfilmentMethod === "DELIVERY" ? t.delivery : t.pickup}
-                      </p>
-                      {order.deliveryAddress && (
-                        <p className="rounded-lg bg-secondary/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-                          {order.deliveryAddress}
-                        </p>
-                      )}
-                      {order.note && (
-                        <p className="rounded-lg bg-accent/10 px-3 py-2 text-xs leading-relaxed text-accent-ink">
-                          <span className="font-semibold">{t.note}: </span>
-                          {order.note}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      {order.items.map((item, index) => (
-                        <div
-                          key={index}
-                          className="flex items-center justify-between gap-3 text-xs"
-                        >
-                          <span className="text-muted-foreground">
-                            {item.quantity} × {item.name}
-                          </span>
-                          <span className="font-semibold">{money(item.total)}</span>
-                        </div>
-                      ))}
-                      <div className="flex items-center justify-between border-t border-border/70 pt-2 text-sm">
-                        <span className="text-muted-foreground">{t.total}</span>
-                        <strong className="font-bold">{money(order.total)}</strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-[linear-gradient(180deg,rgb(239_233_216/0.25),rgb(239_233_216/0.45))] px-5 py-3 sm:px-6 dark:bg-[linear-gradient(180deg,rgb(255_255_255/0.015),rgb(255_255_255/0.045))]">
-                    {order.status === "NEW" ? (
-                      <>
-                        {!order.reservedCheckout && (
-                          <Button
-                            size="sm"
-                            disabled={busy === order.id || order.paymentStatus !== "VERIFIED"}
-                            title={
-                              order.paymentStatus !== "VERIFIED" ? t.paymentPending : undefined
-                            }
-                            onClick={() => void decide(order, "ACCEPT")}
-                          >
-                            <Check className="size-3.5" aria-hidden="true" />
-                            {t.accept}
-                          </Button>
-                        )}
-                        {order.paymentStatus !== "VERIFIED" && (
-                          <span className="text-xs text-muted-foreground">{t.paymentPending}</span>
-                        )}
-                        {(!order.reservedCheckout || order.paymentStatus === "REJECTED") && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:bg-destructive/8 hover:text-destructive"
-                            disabled={busy === order.id}
-                            onClick={() => void decide(order, "REJECT")}
-                          >
-                            <X className="size-3.5" aria-hidden="true" />
-                            {t.reject}
-                          </Button>
-                        )}
-                      </>
-                    ) : order.status === "ACCEPTED" && nextStatuses.length > 0 ? (
-                      <select
-                        aria-label={language === "fr" ? "État de préparation" : "Fulfilment status"}
-                        disabled={busy === order.id}
-                        value={order.fulfilmentStatus}
-                        onChange={(event) => void update(order, event.target.value)}
-                        className="h-9 rounded-lg border border-input bg-card px-3 text-xs font-semibold focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 focus-visible:outline-none"
-                      >
-                        <option value={order.fulfilmentStatus}>
-                          {orderStatusLabel(language, order.fulfilmentStatus)}
-                        </option>
-                        {nextStatuses.map((status) => (
-                          <option key={status} value={status}>
-                            {orderStatusLabel(language, status)}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                        <Truck className="size-3.5" aria-hidden="true" />
-                        {orderStatusLabel(language, order.fulfilmentStatus)}
-                      </span>
-                    )}
-                  </div>
-                  {Number(order.refundedAmount) > 0 && (
-                    <p className="px-5 py-2 text-sm">
-                      {language === "fr" ? "Montant remboursé" : "Refunded amount"} ·{" "}
-                      {money(order.refundedAmount!)}
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <Table aria-label={t.title} className="[&_td]:py-2.5">
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">{fr ? "Commande" : "Order"}</TableHead>
+                <TableHead scope="col" className="hidden md:table-cell">
+                  {t.payment}
+                </TableHead>
+                <TableHead scope="col" className="hidden lg:table-cell">
+                  {fr ? "Préparation" : "Fulfilment"}
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  {t.total}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {orders.map((entry) => (
+                <TableRow key={entry.id}>
+                  <TableCell className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        rowTrigger.current = event.currentTarget;
+                        setSelectedId(entry.id);
+                      }}
+                      className="break-all text-left font-mono text-xs font-semibold text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-current"
+                    >
+                      {entry.reference}
+                    </button>
+                    <p className="text-sm font-medium [overflow-wrap:anywhere]">
+                      {entry.customerName || (fr ? "Client de passage" : "Walk-in customer")}
                     </p>
-                  )}
-                  {canRefund && order.paymentStatus === "VERIFIED" && (
-                    <Refunds
-                      businessId={businessId}
-                      orderId={order.id}
-                      items={order.items}
-                      total={order.total}
-                      language={language}
-                      onChange={() => void load()}
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(entry.createdAt).toLocaleDateString(fr ? "fr-FR" : "en-GB")}
+                      {entry.channel === "SHOP" ? (fr ? " · Boutique" : " · Shop sale") : ""}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground lg:hidden">
+                      {orderStatusLabel(language, queueStatus(entry))}
+                    </p>
+                    <p className="text-xs text-muted-foreground md:hidden">
+                      {paymentLabel(entry, language)}
+                    </p>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    <StatusBadge
+                      value={entry.paymentStatus}
+                      label={paymentLabel(entry, language)}
                     />
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    <p>{orderStatusLabel(language, queueStatus(entry))}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {entry.fulfilmentMethod === "DELIVERY" ? t.delivery : t.pickup}
+                    </p>
+                  </TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">
+                    {money(entry.total)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       )}
+      <Dialog open={Boolean(order)} onOpenChange={(open) => !open && setSelectedId(null)}>
+        {order && (
+          <DialogContent
+            className="max-w-2xl gap-0 p-0"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              (rowTrigger.current?.isConnected
+                ? rowTrigger.current
+                : queueHeading.current
+              )?.focus();
+            }}
+          >
+            <DialogHeader className="border-b border-border px-5 py-4 pr-12">
+              <DialogTitle>{order.reference}</DialogTitle>
+              <DialogDescription>
+                {new Date(order.createdAt).toLocaleString(fr ? "fr-FR" : "en-GB")}
+              </DialogDescription>
+              <div className="flex flex-wrap gap-2">
+                <StatusBadge value={order.paymentStatus} label={paymentLabel(order, language)} />
+                <StatusBadge
+                  value={order.status}
+                  label={orderStatusLabel(language, order.status)}
+                />
+              </div>
+            </DialogHeader>
+            {error && (
+              <p role="alert" className="px-5 py-2 text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <div className="grid gap-5 px-5 py-4 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
+              <div className="space-y-2">
+                <p className="text-sm font-semibold">
+                  {order.customerName || (fr ? "Client de passage" : "Walk-in customer")}
+                </p>
+                {order.phone && (
+                  <a
+                    href={`tel:${order.phone}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                  >
+                    <Phone className="size-3.5" aria-hidden="true" />
+                    {order.phone}
+                  </a>
+                )}
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <MapPin className="size-3.5" aria-hidden="true" />
+                  {order.fulfilmentMethod === "DELIVERY" ? t.delivery : t.pickup}
+                </p>
+                {order.channel === "SHOP" && (
+                  <ShopSaleReceipt businessId={businessId} orderId={order.id} language={language} />
+                )}
+                {order.statusUrl && (
+                  <ShareOrder
+                    key={order.id}
+                    order={order}
+                    storeName={storeName}
+                    phone={order.phone}
+                    language={language}
+                  />
+                )}
+                {order.deliveryAddress && (
+                  <p className="rounded-lg bg-secondary/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                    {order.deliveryAddress}
+                  </p>
+                )}
+                {order.note && (
+                  <p className="rounded-lg bg-accent/10 px-3 py-2 text-xs leading-relaxed text-accent-ink">
+                    <span className="font-semibold">{t.note}: </span>
+                    {order.note}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                {order.items.map((item, index) => (
+                  <div key={index} className="flex items-center justify-between gap-3 text-xs">
+                    <span className="text-muted-foreground">
+                      {item.quantity} × {item.name}
+                    </span>
+                    <span className="font-semibold">{money(item.total)}</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between border-t border-border/70 pt-2 text-sm">
+                  <span className="text-muted-foreground">{t.total}</span>
+                  <strong className="font-bold">{money(order.total)}</strong>
+                </div>
+              </div>
+            </div>
+
+            {order.status !== order.fulfilmentStatus && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-[linear-gradient(180deg,rgb(239_233_216/0.25),rgb(239_233_216/0.45))] px-5 py-3 sm:px-6 dark:bg-[linear-gradient(180deg,rgb(255_255_255/0.015),rgb(255_255_255/0.045))]">
+                {order.status === "NEW" ? (
+                  <>
+                    {!order.reservedCheckout && (
+                      <Button
+                        size="sm"
+                        disabled={busy === order.id || order.paymentStatus !== "VERIFIED"}
+                        title={order.paymentStatus !== "VERIFIED" ? t.paymentPending : undefined}
+                        onClick={() => void decide(order, "ACCEPT")}
+                      >
+                        <Check className="size-3.5" aria-hidden="true" />
+                        {t.accept}
+                      </Button>
+                    )}
+                    {order.paymentStatus !== "VERIFIED" && (
+                      <span className="text-xs text-muted-foreground">{t.paymentPending}</span>
+                    )}
+                    {(!order.reservedCheckout || order.paymentStatus === "REJECTED") && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:bg-destructive/8 hover:text-destructive"
+                        disabled={busy === order.id}
+                        onClick={() => void decide(order, "REJECT")}
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                        {t.reject}
+                      </Button>
+                    )}
+                  </>
+                ) : order.status === "ACCEPTED" && nextStatuses.length > 0 ? (
+                  <select
+                    aria-label={language === "fr" ? "État de préparation" : "Fulfilment status"}
+                    disabled={busy === order.id}
+                    value={order.fulfilmentStatus}
+                    onChange={(event) => void update(order, event.target.value)}
+                    className="h-9 rounded-lg border border-input bg-card px-3 text-xs font-semibold focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 focus-visible:outline-none"
+                  >
+                    <option value={order.fulfilmentStatus}>
+                      {orderStatusLabel(language, order.fulfilmentStatus)}
+                    </option>
+                    {nextStatuses.map((status) => (
+                      <option key={status} value={status}>
+                        {orderStatusLabel(language, status)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                    <Truck className="size-3.5" aria-hidden="true" />
+                    {orderStatusLabel(language, order.fulfilmentStatus)}
+                  </span>
+                )}
+              </div>
+            )}
+            {Number(order.refundedAmount) > 0 && (
+              <p className="px-5 py-2 text-sm">
+                {language === "fr" ? "Montant remboursé" : "Refunded amount"} ·{" "}
+                {money(order.refundedAmount!)}
+              </p>
+            )}
+            {canRefund && order.paymentStatus === "VERIFIED" && (
+              <Refunds
+                businessId={businessId}
+                orderId={order.id}
+                items={order.items}
+                total={order.total}
+                language={language}
+                onChange={() => void load()}
+              />
+            )}
+          </DialogContent>
+        )}
+      </Dialog>
       {(page > 0 || hasNext) && (
         <nav aria-label="Pagination" className="flex items-center justify-between gap-3">
           <Button

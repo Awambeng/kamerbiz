@@ -1,30 +1,79 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
 import { randomBytes, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 
 async function checkAccessibility(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze();
+  const scan = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
+  // A modal makes the dimmed page inert; check its active controls separately.
+  if (await page.getByRole("dialog").count()) scan.include('[role="dialog"]');
+  const results = await scan.analyze();
   expect(
     results.violations.map((v) => ({ rule: v.id, elements: v.nodes.map((n) => n.target) })),
   ).toEqual([]);
 }
 
+async function checkIdentityLayout(page: Page, field: string) {
+  const brand = page.locator("#kc-header-wrapper");
+  await expect(brand).toHaveText("KamerBiz");
+  await expect(brand).toHaveCSS("flex-direction", "row");
+  await expect(brand).toHaveCSS("align-items", "center");
+  await expect(page.locator(".kb-auth-header #login-select-toggle")).toBeVisible();
+  await expect(page.locator("main .pf-m-primary").first()).toHaveCSS(
+    "background-color",
+    "rgb(244, 119, 33)",
+  );
+  const input = page.locator(`input[name="${field}"]`);
+  await expect(input.locator("..")).toHaveCSS("border-start-start-radius", "12px");
+  const width = await page.evaluate(() => innerWidth);
+  const card = (await page.locator("main").boundingBox())!;
+  expect(card.width).toBeGreaterThanOrEqual(Math.min(width - 34, 420));
+  const locale = (await page.locator("#login-select-toggle").boundingBox())!;
+  const logo = (await brand.boundingBox())!;
+  expect(locale.y + locale.height).toBeLessThanOrEqual(logo.y + 1);
+  expect(locale.x + locale.width).toBeGreaterThanOrEqual(width - 20);
+  if (field === "firstName") {
+    const password = (await page.locator("#password").boundingBox())!;
+    const confirmation = (await page.locator("#password-confirm").boundingBox())!;
+    expect(confirmation.y).toBeGreaterThan(password.y + password.height);
+    await expect(page.locator(".kb-auth-footer")).toHaveCount(0);
+    const signInLink = (await page.locator("#kc-register-form #kc-form-options a").boundingBox())!;
+    const submit = (await page.locator("#kc-register-form .pf-m-primary").boundingBox())!;
+    expect(signInLink.y).toBeGreaterThanOrEqual(submit.y + submit.height);
+    expect(signInLink.y + signInLink.height).toBeLessThan(card.y + card.height);
+  }
+  const heading = (await page.locator("#kc-page-title").boundingBox())!;
+  const fieldBox = (await input.boundingBox())!;
+  expect(Math.abs(heading.x - fieldBox.x)).toBeLessThan(3);
+  for (const element of [brand, page.locator("main")]) {
+    const box = await element.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box!.x + box!.width / 2 - width / 2)).toBeLessThan(3);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
 const runId = () => randomUUID().slice(0, 8);
 async function register(page: Page, path: string, role: string, id: string) {
   await page.goto(path);
-  await page.getByRole("button", { name: "Create an account" }).click();
+  await page
+    .getByRole("button", {
+      name: path === "/agent" ? "Register as a sales agent" : "Register a business",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await checkIdentityLayout(page, "firstName");
   await page.locator('input[name="firstName"]').fill(role);
   await page.locator('input[name="lastName"]').fill("Pilot");
-  await page
-    .locator('input[name="email"]')
-    .fill(role.toLowerCase() + "-" + id + "@example.invalid");
+  const email = role.toLowerCase() + "-" + id + "@example.invalid";
+  await page.locator('input[name="email"]').fill(email);
   const password = "Synthetic-" + randomUUID() + "9a";
   await page.locator('input[name="password"]').fill(password);
   await page.locator('input[name="password-confirm"]').fill(password);
   await page.getByRole("button", { name: /Register|Sign up/i }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  return { email, password };
 }
 async function setupStore(vendor: Page, business: string, name: string) {
   await vendor.getByRole("button", { name: "New business", exact: true }).click();
@@ -32,6 +81,7 @@ async function setupStore(vendor: Page, business: string, name: string) {
   await dialog.getByLabel("Business name").fill(business);
   await dialog.getByRole("button", { name: "Create business" }).click();
   await expect(vendor.getByText("Your business is ready.", { exact: true })).toBeVisible();
+  await expect(vendor.getByText("0 of 4 steps complete", { exact: true })).toBeVisible();
   await vendor.getByRole("button", { name: "Products", exact: true }).click();
   await vendor.getByRole("button", { name: "Add product", exact: true }).first().click();
   const product = vendor.getByRole("dialog");
@@ -48,6 +98,7 @@ async function configurePayments(vendor: Page, business: string) {
   );
   await vendor.getByRole("button", { name: "Payments", exact: true }).click();
   expect((await settings).ok()).toBe(true);
+  await vendor.getByText("Payment methods", { exact: true }).click();
   await vendor.locator("#mtn-recipient").fill(business);
   await vendor.locator("#mtn-number").fill("677000009");
   await vendor.getByRole("switch", { name: /MTN Mobile Money/ }).click();
@@ -60,18 +111,79 @@ async function configurePayments(vendor: Page, business: string) {
 test("French landing, accessible names, mobile layout and identity navigation", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
+  for (const language of ["en", "fr"]) {
+    await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
+    const workspace = page.getByRole("link", {
+      name: language === "fr" ? "Espace agent commercial" : "Sales agent workspace",
+      exact: true,
+    });
+    for (const width of [320, 360, 390, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(workspace).toBeVisible();
+      const lines = await workspace.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      });
+      expect(lines).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    }
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole("button", { name: "FR", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-  await expect(page.getByRole("button", { name: "Créer un compte" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inscrire une entreprise" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "S’inscrire comme agent commercial" }),
+  ).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Créer un compte" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inscrire une entreprise" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await checkAccessibility(page);
   await page.getByRole("button", { name: "Se connecter à KamerBiz" }).click();
   await expect(page.locator('input[name="username"]')).toBeVisible();
-  await expect(page.locator('a[href*="reset-credentials"]')).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connexion" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+
+  await checkIdentityLayout(page, "username");
+  await checkAccessibility(page);
+  const locale = page.locator("#login-select-toggle");
+  await locale.selectOption(
+    (await locale.getByRole("option", { name: /English/ }).getAttribute("value"))!,
+  );
+  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await locale.selectOption(
+    (await locale.getByRole("option", { name: /Français/ }).getAttribute("value"))!,
+  );
+  await expect(page.getByRole("heading", { name: "Connexion" })).toBeVisible();
+  const back = page.getByRole("link", { name: "Retour à KamerBiz" });
+  await expect(back).toHaveAttribute("href", "http://localhost:15173/");
+  await page.locator('a[href*="reset-credentials"]').click();
+  await expect(
+    page.getByRole("heading", { name: "Réinitialisez votre mot de passe" }),
+  ).toBeVisible();
+  await expect(back).toBeVisible();
+  await checkIdentityLayout(page, "username");
+  await back.click();
+  await page.getByRole("button", { name: "Inscrire une entreprise", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Créez votre compte" })).toBeVisible();
+  await checkIdentityLayout(page, "firstName");
+  await checkAccessibility(page);
+  const firstName = (await page.locator("input[name=firstName]").boundingBox())!;
+  const lastName = (await page.locator("input[name=lastName]").boundingBox())!;
+  const register = page.locator("#kc-register-form input[type=submit]");
+  expect(firstName.y).toBe(lastName.y);
+  expect(firstName.x + firstName.width).toBeLessThan(lastName.x);
+  await expect(register).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 320, height: 650 });
+  await checkIdentityLayout(page, "firstName");
+  const password = page.locator('input[name="password"]');
+  await expect(password).toHaveAttribute("type", "password");
+  await page.locator("#password-show-password").click();
+  await expect(password).toHaveAttribute("type", "text");
 });
 test("vendor, independent agent and mobile guest complete an attributed sale, payout and refund", async ({
   page: vendor,
@@ -97,22 +209,108 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       guest = await customerContext.newPage();
     await register(vendor, "/", "Vendor", id);
     await setupStore(vendor, business, name);
+    const galleryPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
+      "base64",
+    );
+    await vendor.getByRole("button", { name: "Photos", exact: true }).click();
+    const photos = vendor.getByRole("dialog", { name: "Product photos" });
+    await photos.getByLabel("Add photos").setInputFiles([
+      { name: "front.png", mimeType: "image/png", buffer: galleryPng },
+      { name: "back.png", mimeType: "image/png", buffer: galleryPng },
+    ]);
+    await expect(photos.getByRole("img")).toHaveCount(2);
+    await photos.getByRole("button", { name: "Make cover", exact: true }).click();
+    await photos.getByRole("button", { name: "Save photos", exact: true }).click();
+    await expect(photos).toBeHidden();
+    await vendor.reload();
+    await expect(vendor.getByRole("button", { name: "Photos (2)", exact: true })).toBeVisible();
+
+    await vendor.setViewportSize({ width: 390, height: 520 });
+    await vendor.getByRole("button", { name: "Open menu", exact: true }).click();
+    const drawer = vendor.getByRole("dialog", { name: "Open menu" });
+    const navigation = drawer.locator(".overflow-y-auto");
+    const closeMenu = drawer.getByRole("button", { name: "Close menu" });
+    const signOut = drawer.getByRole("button", { name: "Sign out" });
+    await expect(drawer).toHaveCSS("overflow-y", "hidden");
+    await expect(signOut).toBeInViewport({ ratio: 1 });
+    const closePosition = await closeMenu.boundingBox();
+    const signOutPosition = await signOut.boundingBox();
+    await navigation.hover();
+    await vendor.mouse.wheel(0, 700);
+    await expect.poll(() => navigation.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await closeMenu.boundingBox()).toEqual(closePosition);
+    expect(await signOut.boundingBox()).toEqual(signOutPosition);
+    await closeMenu.click();
+    await expect(drawer).toBeHidden();
+    await vendor.setViewportSize({ width: 1280, height: 520 });
+    const desktopNavigation = vendor.locator("aside .overflow-y-auto");
+    await expect(desktopNavigation).toHaveCSS("scrollbar-width", "none");
+    expect(
+      await desktopNavigation.evaluate((element) => element.offsetWidth - element.clientWidth),
+    ).toBe(0);
+    await desktopNavigation.getByRole("button", { name: "Notifications", exact: true }).focus();
+    await expect
+      .poll(() => desktopNavigation.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+    await vendor.setViewportSize({ width: 1280, height: 900 });
+    await vendor.getByRole("button", { name: "Business profile", exact: true }).first().click();
+    await vendor.getByLabel("Phone number", { exact: true }).fill("677000010");
+    await vendor.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(vendor.getByText("Your changes have been saved.")).toBeVisible();
     await configurePayments(vendor, business);
-    await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();
-    await vendor
-      .getByRole("combobox", { name: "Product", exact: true })
-      .selectOption({ label: name + " · 1 200 FCFA" });
+    await vendor.getByRole("button", { name: "Products", exact: true }).click();
+    const productsPath = new URL(vendor.url()).pathname;
+    await vendor.reload();
+    await expect(vendor.getByRole("heading", { name, exact: true })).toBeVisible();
+    expect(new URL(vendor.url()).pathname).toBe(productsPath);
+    await expect(
+      vendor.getByRole("button", { name: "Sales agent workspace", exact: true }),
+    ).toHaveCount(0);
+    await vendor.getByRole("button", { name: "Set agent commission", exact: true }).click();
+    await expect(
+      vendor.getByRole("combobox", { name: "Product", exact: true }).locator("option:checked"),
+    ).toHaveText(name + " · 1 200 FCFA");
     await vendor.getByLabel("Allow agents to promote this product").check();
     await vendor.getByLabel("Commission value").fill("300");
     await vendor.getByLabel("Promotion conditions").fill("Share the current catalogue price.");
     await vendor.getByRole("button", { name: "Save terms" }).click();
     await expect(vendor.getByText("Commission terms saved.")).toBeVisible();
     await register(agent, "/agent", "Agent", id);
+    await expect(
+      agent.getByRole("button", { name: /Add business|New business|Administration/ }),
+    ).toHaveCount(0);
     await agent.getByLabel("Payout phone number").fill("677000008");
+    await agent.getByLabel("Name registered on the Mobile Money account").fill("QA Recipient");
     await agent.getByRole("button", { name: "Become a sales agent" }).click();
+    await agent.goto("/");
+    await expect(
+      agent.getByRole("button", { name: "Sales agent workspace", exact: true }),
+    ).toBeVisible();
     await agent.getByLabel("Search products or vendors").fill(name);
     await agent.getByRole("button", { name: "Filter", exact: true }).click();
     await expect(agent.getByRole("heading", { name })).toBeVisible();
+    await agent.getByRole("button", { name: "Sharing kit", exact: true }).click();
+    const kit = agent.getByRole("dialog");
+    await expect(kit.getByLabel("Caption", { exact: true })).toHaveValue(/1 200 FCFA/);
+    await expect(kit.getByRole("img", { name })).toBeVisible();
+    await checkAccessibility(agent);
+    const download = agent.waitForEvent("download");
+    await kit.getByRole("link", { name: "Download PNG" }).click();
+    const downloadedCard = await download;
+    expect(downloadedCard.suggestedFilename()).toMatch(/^kamerbiz-product-.*\.png$/);
+    await downloadedCard.saveAs(test.info().outputPath("sharing-card.png"));
+    await agent.setViewportSize({ width: 390, height: 844 });
+    await checkAccessibility(agent);
+    expect(await agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await agent.screenshot({
+      path: test.info().outputPath("sharing-kit-mobile.png"),
+      fullPage: true,
+    });
+    await agent.setViewportSize({ width: 1280, height: 900 });
+    await kit.getByRole("button", { name: "Close", exact: true }).click();
     await agent.getByRole("button", { name: "Create referral link" }).click();
     const url = await agent.getByLabel("Your referral link").inputValue();
     expect(url).toContain("/api/v1/public/referrals/");
@@ -120,14 +318,99 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       "href",
       new RegExp(encodeURIComponent(url)),
     );
-    await guest.goto(url);
+    await agent.getByRole("button", { name: "My storefront", exact: true }).click();
+    await agent.getByRole("button", { name: "Create my storefront", exact: true }).click();
+    let storefrontDialog = agent.getByRole("dialog");
+    await storefrontDialog
+      .getByLabel("Storefront name", { exact: true })
+      .fill("Curated by Pilot " + id);
+    await storefrontDialog.getByLabel("Link address", { exact: true }).fill("pilot-" + id);
+    await storefrontDialog
+      .getByLabel("Introduction (optional)", { exact: true })
+      .fill("Find something for your home.");
+    await storefrontDialog
+      .getByRole("button", { name: "Save storefront details", exact: true })
+      .click();
+    await expect(agent.getByText("Draft", { exact: true })).toBeVisible();
+    const collection = await agent.getByLabel("Your storefront link", { exact: true }).inputValue();
+    await guest.goto(collection);
+    await expect(
+      guest.getByRole("heading", { name: "Storefront unavailable", exact: true }),
+    ).toBeVisible();
+    await agent.getByRole("button", { name: "Add products", exact: true }).click();
+    storefrontDialog = agent.getByRole("dialog");
+    await storefrontDialog.getByLabel("Find products or businesses", { exact: true }).fill(name);
+    await storefrontDialog.getByRole("button", { name: "Search", exact: true }).click();
+    await storefrontDialog.getByRole("button", { name: "Add " + name, exact: true }).click();
+    await expect(
+      storefrontDialog.getByRole("button", { name: "Add " + name, exact: true }),
+    ).toBeDisabled();
+    await storefrontDialog.getByRole("button", { name: "Done", exact: true }).click();
+    await agent.getByText("Photo (optional)", { exact: true }).click();
+    await agent.getByLabel("Storefront photo", { exact: true }).setInputFiles({
+      name: "agent.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+    await expect(agent.getByRole("button", { name: "Remove photo", exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Publish storefront", exact: true }).click();
+    await expect(agent.getByText("Published", { exact: true })).toBeVisible();
+    await agent.reload();
+    await expect(
+      agent.getByRole("table", { name: "Selected products", exact: true }),
+    ).toContainText(name);
+    await checkAccessibility(agent);
+    await guest.goto(collection);
+    await expect(
+      guest.getByRole("heading", { name: "Curated by Pilot " + id, exact: true }),
+    ).toBeVisible();
+    await expect(guest.getByText("Sold by " + business, { exact: true })).toBeVisible();
+    await checkAccessibility(guest);
+    expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await guest.screenshot({
+      path: test.info().outputPath("agent-storefront-mobile.png"),
+      fullPage: true,
+    });
+    await guest.getByRole("button", { name: "FR", exact: true }).click();
+    await expect(guest.getByText("Vendu par " + business, { exact: true })).toBeVisible();
+    await guest.getByRole("button", { name: "EN", exact: true }).click();
+    await guest.getByRole("link", { name: "View product · " + name, exact: true }).click();
+    await expect(guest).toHaveURL(/\/store\/[^/]+\/p\//);
     await expect(guest.getByRole("heading", { name, exact: true })).toBeVisible();
     await checkAccessibility(guest);
+    const gallery = guest.getByRole("region", { name: "Product photos", exact: true });
+    await expect(
+      gallery.getByRole("button", { name: "View photo 1", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await gallery.getByRole("button", { name: "Next photo" }).click();
+    await expect(
+      gallery.getByRole("button", { name: "View photo 2", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await gallery.getByRole("button", { name: "View photo 1", exact: true }).click();
+    await expect(
+      gallery.getByRole("button", { name: "View photo 1", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
     await guest.getByRole("button", { name: "Buy now" }).click();
     await guest.getByLabel("Your name").fill("Guest Pilot");
     await guest.getByLabel("Phone number").fill("677000007");
     await guest.getByText("Pickup", { exact: true }).first().click();
     await guest.getByRole("button", { name: "Continue to payment" }).click();
+    const share = guest.getByRole("link", { name: "Open WhatsApp" });
+    await expect(share).toHaveAttribute("href", /^https:\/\/wa\.me\/237677000007\?text=/);
+    const draft = new URL((await share.getAttribute("href"))!).searchParams.get("text")!;
+    expect(draft).toContain("1 × " + name);
+    expect(draft).toContain(business);
+    const sharedUrl = draft.split("\n").at(-1)!;
+    expect(new URL(sharedUrl).pathname).toMatch(/^\/order-status\//);
+    const statusPage = await guest.context().newPage();
+    await statusPage.goto(sharedUrl);
+    await expect(statusPage.getByText("Payment not submitted")).toBeVisible();
+    await expect(statusPage.getByRole("button", { name: "Cancel unpaid checkout" })).toHaveCount(0);
     await guest.getByLabel("Mobile Money transaction reference").fill("SYN-" + id);
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
@@ -138,35 +421,152 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       .setInputFiles({ name: "synthetic-receipt.png", mimeType: "image/png", buffer: png });
     await guest.getByRole("button", { name: "Submit payment for review" }).click();
     await expect(guest.getByRole("heading", { name: "Payment under review" })).toBeVisible();
+    await expect(share).toHaveAttribute(
+      "href",
+      "https://wa.me/237677000007?text=" + encodeURIComponent(draft),
+    );
     await guest.getByRole("link", { name: "Track your order" }).click();
     await expect(guest.getByText("KB-", { exact: false }).first()).toBeVisible();
     await agent.getByRole("button", { name: "My activity" }).click();
-    await expect(agent.getByText(/· Pending/)).toBeVisible();
-    await vendor.getByRole("button", { name: "Payments", exact: true }).click();
+    await expect(
+      agent
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Pending$/ }),
+    ).toBeVisible();
+    await vendor.getByRole("button", { name: "Notifications", exact: true }).click();
+    const paymentNotice = vendor.getByRole("article", { name: "Payment submitted", exact: true });
+    await paymentNotice.getByRole("link", { name: "Open record" }).click();
+    await expect(vendor).toHaveURL(/workspace\/payments\?business=.+&focus=.+/);
+    await expect(vendor.getByRole("link", { name: "Show full list" })).toBeVisible();
+    await expect(vendor.getByRole("button", { name: "Payments", exact: true })).toHaveAttribute(
+      "aria-description",
+      "1",
+    );
+    await vendor
+      .getByRole("table", { name: "Payment proofs" })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
     await vendor.getByRole("button", { name: "View receipt" }).click();
-    await expect(vendor.getByRole("dialog").locator("img")).toBeVisible();
+    await expect(vendor.getByRole("dialog", { name: "View receipt" }).locator("img")).toBeVisible();
     await vendor.keyboard.press("Escape");
     await vendor.getByRole("button", { name: "Confirm payment" }).click();
-    await vendor.getByRole("button", { name: "Orders", exact: true }).click();
+    await vendor.getByRole("link", { name: "Show full list" }).click();
+    await vendor.getByLabel("Find a payment").fill("syn-" + id);
+    await vendor.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(vendor.getByRole("table", { name: "Payment proofs" })).toContainText("SYN-" + id);
+    await vendor.getByRole("combobox", { name: "Status", exact: true }).selectOption("REJECTED");
+    await expect(vendor.getByText("No payments match these filters.")).toBeVisible();
+
+    await expect(vendor.getByRole("button", { name: "Payments", exact: true })).not.toHaveAttribute(
+      "aria-description",
+      "1",
+    );
+    await vendor.getByRole("button", { name: "Notifications", exact: true }).click();
+    await expect(
+      vendor.getByRole("button", { name: "Notifications", exact: true }),
+    ).toHaveAttribute("aria-description", /[1-9]/);
+    await expect(paymentNotice.getByRole("link", { name: "Open record" })).toBeVisible();
+    await expect(paymentNotice.getByRole("button", { name: "Mark as read" })).toHaveCount(0);
+    await vendor.getByRole("button", { name: "Mark all as read" }).click();
+    await expect(vendor.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
+    const orderNotice = vendor.getByRole("article", { name: "New order", exact: true });
+    await orderNotice.getByRole("link", { name: "Open record" }).click();
+    await expect(vendor).toHaveURL(/workspace\/orders\?business=.+&focus=.+/);
+    await vendor.reload();
+    await vendor
+      .getByRole("table", { name: "Orders" })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
+    await expect(vendor.getByRole("link", { name: "Open WhatsApp" })).toHaveAttribute(
+      "href",
+      "https://wa.me/237677000007?text=" + encodeURIComponent(draft),
+    );
+    await statusPage.reload();
+    await expect(statusPage.getByText("Payment verified")).toBeVisible();
+    await statusPage.close();
     await vendor.getByLabel("Fulfilment status").selectOption("READY_FOR_PICKUP");
     await expect(vendor.getByLabel("Fulfilment status")).toHaveValue("READY_FOR_PICKUP");
     await vendor.getByLabel("Fulfilment status").selectOption("COMPLETED");
-    await expect(vendor.getByText("Completed", { exact: true }).first()).toBeVisible();
+    await expect(vendor.getByRole("dialog").getByText("Completed", { exact: true })).toBeVisible();
+    await vendor.keyboard.press("Escape");
     await guest.reload();
     await guest.getByRole("button", { name: "FR", exact: true }).click();
     await expect(guest.getByText("Terminée", { exact: true }).first()).toBeVisible();
     expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
+    await agent.reload();
+    await expect(agent.getByRole("button", { name: "My activity", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await agent
+      .getByRole("table", { name: "Commissions", exact: true })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
+    await agent.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await agent.getByRole("button", { name: "Contact business about payment" }).click();
+    await expect(agent.getByRole("link", { name: "Call business" })).toHaveAttribute(
+      "href",
+      "tel:677000010",
+    );
+    await agent.setViewportSize({ width: 1280, height: 900 });
+    await vendor.getByRole("button", { name: "Overview", exact: true }).click();
+    await expect(vendor.getByText("3 of 4 steps complete", { exact: true })).toBeVisible();
+    await vendor.getByRole("button", { name: "Customers", exact: true }).click();
+    await vendor.getByRole("button", { name: /Guest Pilot.*purchase/ }).click();
+    await expect(vendor.getByRole("dialog").getByText("No active consent")).toBeVisible();
+    await expect(vendor.getByRole("dialog").getByText("1 × " + name)).toBeVisible();
+    await vendor.keyboard.press("Escape");
+    await vendor.getByRole("button", { name: "Overview", exact: true }).click();
+    await vendor.getByLabel("Sales period").selectOption("DAY");
+    await vendor.reload();
+    await expect(vendor.getByLabel("Sales period")).toHaveValue("DAY");
+    for (const kind of ["summary", "orders"]) {
+      const downloading = vendor.waitForEvent("download");
+      await vendor.getByRole("button", { name: "Download " + kind + " CSV" }).click();
+      const file = await downloading;
+      expect(file.suggestedFilename()).toMatch(new RegExp("^kamerbiz-" + kind + "-day-"));
+      expect(await file.failure()).toBeNull();
+    }
+    await expect(vendor.getByText("Net verified revenue").locator("..")).toContainText(
+      "1 200 FCFA",
+    );
+    await vendor.getByLabel("Date within period").fill("2020-01-01");
+    await vendor.reload();
+    await expect(vendor.getByLabel("Date within period")).toHaveValue("2020-01-01");
+    await expect(vendor.getByText("Net verified revenue").locator("..")).toContainText("0 FCFA");
     await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();
-    await vendor.getByRole("button", { name: "Record direct payout" }).click();
+    await expect(vendor.getByRole("heading", { name: "Balances by agent" })).toBeVisible();
+    await vendor.getByRole("button", { name: "Record a batch payout (1)" }).click();
+    await expect(vendor.getByText(/QA Recipient/)).toBeVisible();
     await vendor.getByLabel("Transfer reference").fill("PAY-" + id);
     await vendor.getByLabel("Payment date").fill(new Date().toISOString().slice(0, 10));
     await vendor.getByRole("button", { name: "Save record" }).click();
-    await expect(vendor.getByText(/· Paid/)).toBeVisible();
-    await agent.getByRole("button", { name: "Payout history" }).click();
+    await expect(
+      vendor
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Paid$/ }),
+    ).toBeVisible();
+    await agent.getByRole("button", { name: "Notifications", exact: true }).click();
+    await agent.getByRole("button", { name: /^Unread/ }).click();
+    const payoutNotice = agent.getByRole("article", { name: "Payout recorded", exact: true });
+    await payoutNotice.getByRole("link", { name: "Open record" }).click();
+    await expect(agent).toHaveURL(/tab=activity&ledger=payouts&focus=.+/);
     await expect(agent.getByText(new RegExp("PAY-" + id))).toBeVisible();
     await vendor.getByRole("button", { name: "Orders", exact: true }).click();
+    await vendor.getByLabel("Find an order").fill("677000007");
+    await vendor.getByRole("button", { name: "Search", exact: true }).click();
+    await vendor.getByRole("combobox", { name: "Status", exact: true }).selectOption("COMPLETED");
+    await vendor
+      .getByRole("table", { name: "Orders" })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
     await vendor.getByRole("button", { name: "Refunds and returns" }).click();
     await vendor.getByLabel("Amount refunded (FCFA)").fill("1200");
     await vendor.getByLabel("Units returned to inventory").fill("1");
@@ -174,16 +574,48 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await vendor.getByLabel("Reason", { exact: true }).fill("Synthetic customer return");
     await vendor.getByRole("button", { name: "Record refund or return" }).click();
     await expect(vendor.getByText("Refunded amount · 1 200 FCFA")).toBeVisible();
-    await agent.getByRole("button", { name: "Commissions", exact: true }).click();
-    await expect(agent.getByText(/· Reversed/)).toBeVisible();
+    await vendor.keyboard.press("Escape");
+    await agent.getByRole("link", { name: "Show full ledger" }).click();
+    await expect(
+      agent
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Reversed$/ }),
+    ).toBeVisible();
     await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();
+    await vendor
+      .getByRole("table", { name: "Commissions", exact: true })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
     await vendor.getByRole("button", { name: "Report a discrepancy", exact: true }).click();
     await vendor.getByLabel("Reason for dispute").fill("Reconcile synthetic returned sale payout");
     await vendor.getByRole("button", { name: "Save record", exact: true }).click();
-    await expect(vendor.getByText(/· Disputed/)).toBeVisible();
+    await expect(
+      vendor
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Disputed$/ }),
+    ).toBeVisible();
+    await vendor.getByRole("button", { name: "Notifications", exact: true }).click();
+    await vendor
+      .getByRole("article", { name: "Commission · Disputed", exact: true })
+      .getByRole("link", { name: "Open record" })
+      .click();
+    await expect(vendor).toHaveURL(/workspace\/commissions\?business=.+&focus=.+/);
+    await expect(
+      vendor
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Disputed$/ }),
+    ).toBeVisible();
     await agent.reload();
     await agent.getByRole("button", { name: "My activity", exact: true }).click();
-    await expect(agent.getByText(/· Disputed/)).toBeVisible();
+    await expect(
+      agent
+        .getByRole("table", { name: "Commissions", exact: true })
+        .locator("span")
+        .filter({ hasText: /^Disputed$/ }),
+    ).toBeVisible();
   } finally {
     await agentContext.close();
     await customerContext.close();
@@ -308,4 +740,718 @@ test("guest reservation retries, simultaneous stock reservations and cancellatio
   ).toBe(true);
   const restored = await (await request.get(base)).json();
   expect(restored.products.find((p: { id: string }) => p.id === product.id).stockQuantity).toBe(4);
+});
+
+test("owner invites a manager, grants reporting and removes access", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  const id = runId(),
+    context = await browser.newContext({ baseURL });
+  try {
+    const manager = await context.newPage();
+    await register(owner, "/", "TeamOwner", id);
+    await setupStore(owner, "Shop team " + id, "Team product " + id);
+    // Older accounts can retain an agent flag alongside their shop membership.
+    await owner.route("**/api/v1/account", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ json: { ...(await response.json()), agent: true } });
+    });
+    await owner.goto("/");
+    await expect(owner.getByRole("button", { name: "Customers", exact: true })).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Team", exact: true })).toBeVisible();
+    await owner.unroute("**/api/v1/account");
+    await owner.getByRole("button", { name: "WhatsApp", exact: true }).click();
+    await expect(owner.getByRole("heading", { name: "Setup required" })).toBeVisible();
+    await expect(owner.getByText("Scheduled and sent messages will appear here.")).toBeVisible();
+    let waConnected = true,
+      waOrders = false,
+      waFollow = false;
+    await owner.route("**/api/v1/businesses/*/whatsapp", async (route) => {
+      if (route.request().method() === "PATCH") {
+        const body = route.request().postDataJSON();
+        waOrders = body.orders;
+        waFollow = body.followUps;
+        await route.fulfill({ status: 204 });
+        return;
+      }
+      if (route.request().method() === "DELETE") {
+        waConnected = false;
+        await route.fulfill({ status: 204 });
+        return;
+      }
+      await route.fulfill({
+        json: {
+          available: true,
+          connection: waConnected
+            ? {
+                display_phone: "+237677000123",
+                orders_enabled: waOrders,
+                follow_enabled: waFollow,
+                order_template: "orders",
+                follow_template: "follow",
+                language: "en",
+                order_preview: "Your order with {{1}}: {{2}}. {{3}}. {{4}}. {{5}}",
+                follow_preview: "Hi {{1}}, from {{2}}. Reply STOP to unsubscribe.",
+              }
+            : null,
+        },
+      });
+    });
+    await owner.getByRole("button", { name: "Refresh", exact: true }).last().click();
+    const orderSwitch = owner.getByRole("checkbox", { name: /Order confirmation/ });
+    const followSwitch = owner.getByRole("checkbox", { name: /Customer follow-up/ });
+    await orderSwitch.click();
+    await expect(orderSwitch).toBeChecked();
+    await followSwitch.click();
+    await expect(followSwitch).toBeChecked();
+    await owner.getByText("Message previews", { exact: true }).click();
+    await expect(
+      owner.getByText("Your order with Shop team " + id + ":", { exact: false }),
+    ).toBeVisible();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    owner.once("dialog", (dialog) => dialog.accept());
+    await owner.getByRole("button", { name: "Disconnect", exact: true }).click();
+    await expect(owner.getByRole("button", { name: "Set up connection" })).toBeVisible();
+    await owner.unroute("**/api/v1/businesses/*/whatsapp");
+    await owner.getByRole("button", { name: "Team", exact: true }).click();
+    await owner.getByRole("button", { name: "Invite a teammate", exact: true }).click();
+    await owner.getByLabel("Email address").fill(process.env.E2E_ADMIN_EMAIL!);
+    await owner.getByRole("combobox", { name: "Role", exact: true }).selectOption("MANAGER");
+    await owner.getByRole("button", { name: "Create invitation" }).click();
+    await manager.goto(await owner.getByLabel("Share this invitation link (7 days)").inputValue());
+    await manager.getByRole("button", { name: "Sign in", exact: true }).click();
+    await manager.locator("input[name=username]").fill(process.env.E2E_ADMIN_EMAIL!);
+    await manager.locator("input[name=password]").fill(process.env.E2E_ADMIN_PASSWORD!);
+    await manager.getByRole("button", { name: /sign in/i }).click();
+    await manager.getByRole("button", { name: "Accept invitation" }).click();
+    await expect(manager.getByRole("heading", { name: "Sales report" })).toBeVisible();
+    await expect(manager.getByText("Your first sale", { exact: true })).toHaveCount(0);
+    await expect(manager.getByRole("button", { name: "Download orders CSV" })).toHaveCount(0);
+    await manager.getByRole("button", { name: "Orders", exact: true }).click();
+    await expect(manager.getByRole("button", { name: "Record a sale", exact: true })).toBeVisible();
+    await manager.getByRole("button", { name: "Overview", exact: true }).click();
+    await expect(
+      manager.getByRole("button", { name: "Agent commissions", exact: true }),
+    ).toHaveCount(0);
+    await owner.reload();
+    await owner.getByRole("button", { name: "Edit access" }).click();
+    await owner.getByLabel("Export sales").check();
+    await owner.getByRole("button", { name: "Save access" }).click();
+    await expect(owner.getByRole("button", { name: "Edit access" })).toBeVisible();
+    await manager.reload();
+    await expect(manager.getByRole("button", { name: "Download orders CSV" })).toBeVisible();
+    owner.once("dialog", (d) => d.accept());
+    await owner.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(owner.getByRole("button", { name: "Remove", exact: true })).toHaveCount(0);
+    await manager.reload();
+    await expect(manager.getByRole("heading", { name: "Sales report" })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("owner setup checklist follows saved settings, survives refresh and handles errors", async ({
+  page,
+  context,
+}) => {
+  const id = runId();
+  await register(page, "/", "SetupOwner", id);
+  await setupStore(page, "Setup shop " + id, "Setup product " + id);
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page.getByText("1 of 4 steps complete", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add your shop details", exact: true }).click();
+  await page.getByLabel("City", { exact: true }).fill("Douala");
+  await page.getByLabel("Phone number", { exact: true }).fill("677000009");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByText("Your changes have been saved.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page.getByText("2 of 4 steps complete", { exact: true })).toBeVisible();
+  await configurePayments(page, "Setup shop " + id);
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page.getByText("3 of 4 steps complete", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("3 of 4 steps complete", { exact: true })).toBeVisible();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy store link", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Link copied." })).toBeVisible();
+  const storeUrl = await page
+    .getByRole("link", { name: "View store", exact: true })
+    .last()
+    .getAttribute("href");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    new URL(storeUrl!, page.url()).href,
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new Error("denied");
+        },
+      },
+    });
+  });
+  await page.getByRole("button", { name: "Copy store link", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Copy this link:" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.screenshot({ path: test.info().outputPath("setup-mobile.png"), fullPage: true });
+  await checkAccessibility(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.route("**/api/v1/businesses/*/setup", (route) => route.fulfill({ status: 503 }));
+  await page.getByRole("button", { name: "Refresh checklist", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Could not complete the request." }),
+  ).toBeVisible();
+  await page.unroute("**/api/v1/businesses/*/setup");
+  await page.getByRole("button", { name: "Refresh checklist", exact: true }).click();
+  await expect(page.getByText("3 of 4 steps complete", { exact: true })).toBeVisible();
+  await page.route("**/api/v1/businesses/*/setup", (route) =>
+    route.fulfill({
+      json: { profileReady: true, productReady: true, paymentReady: true, saleCompleted: true },
+    }),
+  );
+  await page.reload();
+  await expect(page.getByText("4 of 4 steps complete", { exact: true })).toBeVisible();
+  const summary = page.locator("summary").filter({ hasText: "Your first sale" });
+  await expect(summary.locator("..")).not.toHaveAttribute("open");
+  await summary.click();
+  await expect(page.getByRole("button", { name: "Copy store link", exact: true })).toBeVisible();
+  await page.unroute("**/api/v1/businesses/*/setup");
+  await page.reload();
+  await page.getByRole("button", { name: "FR", exact: true }).click();
+  await expect(page.getByText("3 sur 4 étapes terminées", { exact: true })).toBeVisible();
+});
+
+test("physical sale previews agent earnings, recovers a lost response and supports refunds and Mobile Money", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  const id = runId(),
+    name = "Counter cocoa " + id;
+  const agentContext = await browser.newContext({ baseURL });
+  try {
+    const agent = await agentContext.newPage();
+    await register(owner, "/", "CounterOwner", id);
+    await setupStore(owner, "Counter shop " + id, name);
+    await owner.getByRole("button", { name: "Set agent commission", exact: true }).click();
+    await owner.getByLabel("Allow agents to promote this product").check();
+    await owner.getByLabel("Commission value").fill("120");
+    await owner.getByLabel("Promotion conditions").fill("Shop handover completed.");
+    await owner.getByRole("button", { name: "Save terms" }).click();
+    await expect(owner.getByText("Commission terms saved.")).toBeVisible();
+    await register(agent, "/agent", "CounterAgent", id);
+    await agent.getByLabel("Payout phone number").fill("677000008");
+    await agent.getByLabel("Name registered on the Mobile Money account").fill("Counter recipient");
+    await agent.getByRole("button", { name: "Become a sales agent" }).click();
+    const code = await agent.getByLabel("Your agent code", { exact: true }).inputValue();
+    expect(code).toMatch(/^KB-[A-F0-9]{12}$/);
+    await owner.getByRole("button", { name: "Orders", exact: true }).click();
+    await owner.getByRole("button", { name: "Record a sale", exact: true }).click();
+    let dialog = owner.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Add " + name, exact: true }).click();
+    await dialog.getByLabel("Quantity for " + name, { exact: true }).fill("2");
+    await dialog.getByLabel("Agent code (optional)").fill(code);
+    await dialog.getByRole("button", { name: "Review sale", exact: true }).click();
+    await expect(dialog.getByText("Agent commission: 240 FCFA", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Shop handover completed.", { exact: false })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Record sale", exact: true })).toBeDisabled();
+    await checkAccessibility(owner);
+    await dialog.getByLabel("Payment received and items handed over").check();
+    let originalRequest: unknown;
+    await owner.route("**/api/v1/businesses/*/shop-sales", async (route) => {
+      originalRequest = route.request().postDataJSON();
+      const response = await route.fetch();
+      expect(response.status()).toBe(201);
+      await route.abort("failed");
+    });
+    await dialog.getByRole("button", { name: "Record sale", exact: true }).click();
+    await expect(
+      dialog.getByRole("button", { name: "Retry recording", exact: true }),
+    ).toBeVisible();
+    await owner.unroute("**/api/v1/businesses/*/shop-sales");
+    await owner.reload();
+    await owner.getByRole("button", { name: "Record a sale", exact: true }).click();
+    dialog = owner.getByRole("dialog");
+    const replaying = owner.waitForRequest(
+      (r) => /\/shop-sales$/.test(r.url()) && r.method() === "POST",
+    );
+    await dialog.getByRole("button", { name: "Retry recording", exact: true }).click();
+    expect((await replaying).postDataJSON()).toEqual(originalRequest);
+    await expect(owner.getByText("Sale recorded.", { exact: true })).toBeVisible();
+    await expect(owner).toHaveURL(/focus=/);
+    await expect(
+      owner.getByRole("table", { name: "Orders", exact: true }).locator("tbody tr"),
+    ).toHaveCount(1);
+    await owner
+      .getByRole("table", { name: "Orders", exact: true })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
+    dialog = owner.getByRole("dialog");
+    await expect(dialog.getByText("Shop sale", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Payment: Cash", { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByText("Recorded by: CounterOwner Pilot", { exact: true }),
+    ).toBeVisible();
+    await owner.getByRole("button", { name: "Refunds and returns", exact: true }).click();
+    await owner.getByLabel("Amount refunded (FCFA)").fill("1200");
+    await owner.getByLabel("Units returned to inventory").fill("1");
+    await owner.getByLabel("Refund or return reference").fill("COUNTER-RETURN-" + id);
+    await owner.getByLabel("Reason", { exact: true }).fill("Customer returned one item.");
+    await owner.getByRole("button", { name: "Record refund or return", exact: true }).click();
+    await expect(owner.getByText("Refunded amount · 1 200 FCFA")).toBeVisible();
+    await owner.keyboard.press("Escape");
+    await expect(owner.getByRole("dialog")).toHaveCount(0);
+    await checkAccessibility(owner);
+    await agent.getByRole("button", { name: "My activity", exact: true }).click();
+    await expect(agent.getByRole("table", { name: "Commissions", exact: true })).toContainText(
+      "120 FCFA",
+    );
+    const businessId = new URL(owner.url()).searchParams.get("business")!;
+    await owner.getByRole("button", { name: "FR", exact: true }).click();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await owner.getByRole("button", { name: "Enregistrer une vente", exact: true }).click();
+    dialog = owner.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Ajouter " + name, exact: true }).click();
+    await dialog.getByLabel("Moyen de paiement", { exact: true }).selectOption("MTN_MOMO");
+    await dialog
+      .getByLabel("Référence de transaction", { exact: true })
+      .fill("COUNTER-TX-" + id + "-" + "R".repeat(100));
+    await dialog.getByText("Client et note (facultatif)", { exact: true }).click();
+    await dialog.getByLabel("Nom du client", { exact: true }).fill("Counter customer " + id);
+    await dialog.getByLabel("Téléphone du client", { exact: true }).fill("677000009");
+    await expect
+      .poll(() => owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await owner.screenshot({
+      path: test.info().outputPath("shop-sale-mobile.png"),
+      fullPage: true,
+    });
+    await checkAccessibility(owner);
+    await dialog.getByRole("button", { name: "Vérifier la vente", exact: true }).click();
+    await expect
+      .poll(() => owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await owner.screenshot({
+      path: test.info().outputPath("shop-sale-review-mobile.png"),
+      fullPage: true,
+    });
+    await checkAccessibility(owner);
+    await dialog.getByLabel("Paiement reçu et articles remis au client").check();
+    await dialog.getByRole("button", { name: "Enregistrer la vente", exact: true }).click();
+    await expect(owner.getByText("Vente enregistrée.", { exact: true })).toBeVisible();
+    await expect(owner.getByRole("table")).toContainText("Counter customer " + id);
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    await owner.getByRole("button", { name: "EN", exact: true }).click();
+    await owner.goto("/workspace/customers?business=" + businessId);
+    await expect(owner.getByRole("button", { name: /Counter customer/ })).toBeVisible();
+    await owner.goto("/workspace/overview?business=" + businessId);
+    await expect(owner.getByText("Net verified revenue").locator("..")).toContainText("2 400 FCFA");
+    const downloading = owner.waitForEvent("download");
+    await owner.getByRole("button", { name: "Download orders CSV", exact: true }).click();
+    const downloaded = await downloading;
+    const stream = await downloaded.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream!) chunks.push(chunk);
+    const csv = Buffer.concat(chunks).toString("utf8");
+    expect(csv).toContain("Sales channel");
+    expect(csv.match(/,"?Shop"?,/g) ?? []).toHaveLength(2);
+  } finally {
+    await agentContext.close();
+  }
+});
+
+test("settlement schedules and agent receipt responses preserve separate financial and receipt states", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  const id = runId(),
+    name = "Settlement cocoa " + id;
+  const context = await browser.newContext({ baseURL });
+  try {
+    const agent = await context.newPage();
+    await register(owner, "/", "SettlementOwner", id);
+    await setupStore(owner, "Settlement shop " + id, name);
+    await owner.getByRole("button", { name: "Set agent commission", exact: true }).click();
+    await owner.getByLabel("Allow agents to promote this product").check();
+    await owner.getByLabel("Commission value").fill("300");
+    await owner.getByRole("button", { name: "Save terms", exact: true }).click();
+    await expect(owner.getByText("Commission terms saved.")).toBeVisible();
+    await owner.getByText("Payment schedule", { exact: true }).click();
+    await owner.getByRole("combobox", { name: "Frequency", exact: true }).selectOption("WEEKLY");
+    await owner.getByRole("combobox", { name: "Payment weekday", exact: true }).selectOption("5");
+    await owner.getByRole("button", { name: "Save schedule", exact: true }).click();
+    await expect(owner.getByText("Payment schedule saved.", { exact: true })).toBeVisible();
+    await owner.getByRole("combobox", { name: "Frequency", exact: true }).selectOption("DAILY");
+    await owner.getByRole("button", { name: "Save schedule", exact: true }).click();
+    await expect(owner.getByText("Payment schedule saved.", { exact: true })).toBeVisible();
+    await register(agent, "/agent", "SettlementAgent", id);
+    await agent.getByLabel("Payout phone number").fill("677000008");
+    await agent
+      .getByLabel("Name registered on the Mobile Money account")
+      .fill("Settlement recipient");
+    await agent.getByRole("button", { name: "Become a sales agent", exact: true }).click();
+    const code = await agent.getByLabel("Your agent code", { exact: true }).inputValue();
+    await owner.getByRole("button", { name: "Orders", exact: true }).click();
+    await owner.getByRole("button", { name: "Record a sale", exact: true }).click();
+    let dialog = owner.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Add " + name, exact: true }).click();
+    await dialog.getByLabel("Agent code (optional)").fill(code);
+    await dialog.getByRole("button", { name: "Review sale", exact: true }).click();
+    await dialog.getByLabel("Payment received and items handed over").check();
+    await dialog.getByRole("button", { name: "Record sale", exact: true }).click();
+    await expect(owner.getByText("Sale recorded.", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Agent commissions", exact: true }).click();
+    await expect(
+      owner.getByRole("table", { name: "Balances by agent", exact: true }),
+    ).toContainText("Due:");
+    await agent.getByRole("button", { name: "My activity", exact: true }).click();
+    const balances = agent.getByRole("table", { name: "Payments by business", exact: true });
+    await expect(balances).toContainText("Daily");
+    await expect(balances).toContainText("300 FCFA");
+    await checkAccessibility(agent);
+    const ownerLedger = owner.url();
+    const agentLedger = agent.url();
+    await owner.getByRole("button", { name: "Notifications", exact: true }).click();
+    await expect
+      .poll(
+        async () => {
+          await owner.reload();
+          await expect(
+            owner.getByRole("heading", { name: "Notifications", exact: true }),
+          ).toBeVisible();
+          return owner
+            .getByRole("article", { name: "Commission payment reminder", exact: true })
+            .count();
+        },
+        { timeout: 20000 },
+      )
+      .toBe(1);
+    await owner.getByText("Reminders and summaries", { exact: true }).click();
+    const reminders = owner.getByRole("switch", {
+      name: "Commission payment reminders",
+      exact: true,
+    });
+    await expect(reminders).toHaveAttribute("aria-checked", "true");
+    await reminders.click();
+    await expect(reminders).toHaveAttribute("aria-checked", "false");
+    await owner.reload();
+    await owner.getByText("Reminders and summaries", { exact: true }).click();
+    await expect(reminders).toHaveAttribute("aria-checked", "false");
+    await reminders.click();
+    await expect(reminders).toHaveAttribute("aria-checked", "true");
+    await checkAccessibility(owner);
+    await agent.getByRole("button", { name: "Notifications", exact: true }).click();
+    await expect
+      .poll(
+        async () => {
+          await agent.reload();
+          await expect(
+            agent.getByRole("heading", { name: "Notifications", exact: true }),
+          ).toBeVisible();
+          return agent
+            .getByRole("article", { name: "Commission payment reminder", exact: true })
+            .count();
+        },
+        { timeout: 20000 },
+      )
+      .toBe(1);
+    await agent.getByText("Reminders and summaries", { exact: true }).click();
+    await expect(
+      agent.getByRole("switch", { name: "Weekly business summaries", exact: true }),
+    ).toHaveCount(0);
+    await owner.getByRole("button", { name: "Overview", exact: true }).click();
+    await owner.getByText("Your week in review", { exact: true }).click();
+    await expect(owner.getByText("Needs attention now", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Previous summary week" }).click();
+    await expect(owner.getByRole("button", { name: "Latest week", exact: true })).toBeVisible();
+    await owner.reload();
+    await expect(owner.getByText("Needs attention now", { exact: true })).toBeVisible();
+    await checkAccessibility(owner);
+    await owner.goto(ownerLedger);
+    await agent.goto(agentLedger);
+    await owner.getByRole("button", { name: "Record a batch payout (1)", exact: true }).click();
+    await owner.getByRole("combobox", { name: "Payment method", exact: true }).selectOption("CASH");
+    await owner.getByLabel("Transfer reference", { exact: true }).fill("SETTLEMENT-" + id);
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Douala",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const today = ["year", "month", "day"]
+      .map((type) => parts.find((part) => part.type === type)!.value)
+      .join("-");
+    await owner.getByLabel("Payment date", { exact: true }).fill(today);
+    await owner.getByRole("button", { name: "Save record", exact: true }).click();
+    await expect(owner.getByRole("table", { name: "Commissions", exact: true })).toContainText(
+      "Paid",
+    );
+    await owner.getByRole("button", { name: "Payout history", exact: true }).click();
+    await expect(owner.getByText("Awaiting agent confirmation", { exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Payout history", exact: true }).click();
+    await agent.getByText("SETTLEMENT-" + id, { exact: true }).click();
+    await agent.getByRole("button", { name: "Confirm receipt", exact: true }).click();
+    await agent.getByLabel("I received the full amount shown.").check();
+    let originalResponse: unknown;
+    await agent.route("**/api/v1/agent/payouts/*/response", async (route) => {
+      originalResponse = route.request().postDataJSON();
+      expect((await route.fetch()).status()).toBe(204);
+      await route.abort("failed");
+    });
+    await agent.getByRole("button", { name: "Save response", exact: true }).click();
+    await expect(agent.getByRole("alert")).toContainText("Could not complete the request.");
+    await agent.unroute("**/api/v1/agent/payouts/*/response");
+    const retrying = agent.waitForRequest(
+      (request) => /\/response$/.test(request.url()) && request.method() === "POST",
+    );
+    await agent.getByRole("button", { name: "Save response", exact: true }).click();
+    expect((await retrying).postDataJSON()).toEqual(originalResponse);
+    await expect(agent.getByText("Receipt confirmed", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect(owner.getByText("Receipt confirmed", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Notifications", exact: true }).click();
+    await owner
+      .getByRole("article", { name: "Agent confirmed receipt", exact: true })
+      .getByRole("link", { name: "Open record", exact: true })
+      .click();
+    await expect(owner).toHaveURL(/ledger=payouts&focus=/);
+    await expect(owner.getByText("SETTLEMENT-" + id, { exact: true })).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Confirm receipt", exact: true })).toHaveCount(
+      0,
+    );
+    await agent.getByRole("button", { name: "Report a payout problem", exact: true }).click();
+    await agent
+      .getByLabel("Describe the payout problem", { exact: true })
+      .fill("The transfer did not arrive in full.");
+    await agent.getByRole("button", { name: "Save response", exact: true }).click();
+    await expect(agent.getByText("Receipt disputed", { exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Confirm receipt", exact: true }).click();
+    await expect(
+      agent.getByText("Confirmation does not close commission disputes.", { exact: true }),
+    ).toBeVisible();
+    await agent.getByLabel("I received the full amount shown.").check();
+    await agent.getByRole("button", { name: "Save response", exact: true }).click();
+    await expect(agent.getByText("Receipt confirmed", { exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Commissions", exact: true }).click();
+    await expect(agent.getByRole("table", { name: "Commissions", exact: true })).toContainText(
+      "Disputed",
+    );
+    await owner.reload();
+    await owner.getByRole("button", { name: "Response history", exact: true }).click();
+    await expect(
+      owner.getByText("The transfer did not arrive in full.", { exact: true }),
+    ).toBeVisible();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await owner.screenshot({
+      path: test.info().outputPath("receipt-history-mobile.png"),
+      fullPage: true,
+    });
+    await checkAccessibility(owner);
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    await owner.getByRole("link", { name: "Show full ledger", exact: true }).click();
+    await owner.getByRole("button", { name: "FR", exact: true }).click();
+    await owner.getByText("Calendrier des versements", { exact: true }).click();
+    await owner.getByRole("combobox", { name: "Fréquence", exact: true }).selectOption("MONTHLY");
+    await owner.getByLabel("Jour du mois", { exact: true }).fill("31");
+    await owner.getByRole("button", { name: "Enregistrer le calendrier", exact: true }).click();
+    await expect(owner.getByText("Calendrier enregistré.", { exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+// The isolated fixture exercises Keycloak brokering; it does not contact Google.
+function googleFixture(action: "enable" | "disable") {
+  execFileSync("bash", ["../../infra/test/google-fixture.sh", action], { stdio: "pipe" });
+}
+async function chooseGoogle(page: Page, email: string) {
+  await page.locator("#social-google").click();
+  await expect(page.getByRole("heading", { name: "Test identity provider" })).toBeVisible();
+  await page.getByLabel("Test email").fill(email);
+  await page.getByRole("button", { name: "Continue with test identity" }).click();
+}
+test("Google broker signup preserves business and agent onboarding and protects existing account linking", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  googleFixture("enable");
+  const id = runId();
+  const agentContext = await browser.newContext({ baseURL });
+  try {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Register a business", exact: true }).click();
+    await expect(page.locator("#social-google")).toBeVisible();
+    await checkAccessibility(page);
+    await chooseGoogle(page, "google-owner-" + id + "@example.invalid");
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await setupStore(page, "Google shop " + id, "Google cocoa " + id);
+    const agent = await agentContext.newPage();
+    await agent.goto("/agent");
+    await agent.getByRole("button", { name: "Register as a sales agent", exact: true }).click();
+    await chooseGoogle(agent, "google-agent-" + id + "@example.invalid");
+    await expect(agent.getByLabel("Payout phone number")).toBeVisible();
+    await expect(agent.getByRole("button", { name: /Add business|New business/ })).toHaveCount(0);
+    await agent.getByLabel("Payout phone number").fill("677000008");
+    await agent.getByLabel("Name registered on the Mobile Money account").fill("Google Pilot");
+    await agent.getByRole("button", { name: "Become a sales agent", exact: true }).click();
+    await expect(agent.getByRole("button", { name: "My storefront", exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Sign out", exact: true }).click();
+    const existing = await register(agent, "/agent", "LinkAgent", id);
+    await agent.getByRole("button", { name: "Sign out", exact: true }).click();
+    await agent.goto("/agent");
+    await agent.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
+    await chooseGoogle(agent, existing.email);
+    // An email match cannot authenticate or merge before confirmation and proof.
+    await expect(agent.locator("#linkAccount")).toBeVisible();
+    await expect(agent.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
+    await agent.locator("#linkAccount").click();
+    await expect(agent.locator('input[name="password"]')).toBeVisible();
+    const username = agent.locator('input[name="username"]');
+    if (await username.isEditable()) await username.fill(existing.email);
+    await agent.locator('input[name="password"]').fill("Wrong-password-123!");
+    await agent.locator('button[type="submit"],input[type="submit"]').first().click();
+    await expect(agent.locator('input[name="password"]')).toBeVisible();
+    await agent.locator('input[name="password"]').fill(existing.password);
+    await agent.locator('button[type="submit"],input[type="submit"]').first().click();
+    await expect(agent.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await agent.getByRole("button", { name: "Sign out", exact: true }).click();
+    await agent.goto("/agent");
+    await agent.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
+    await agent.locator("#social-google").click();
+    await agent.getByRole("button", { name: "Cancel test login", exact: true }).click();
+    await expect(agent.locator("#social-google")).toBeVisible();
+  } finally {
+    await agentContext.close();
+    googleFixture("disable");
+  }
+});
+
+test("owner submits fictional ID and shop evidence, administrator reviews it and owner can withdraw", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  const id = runId();
+  const context = await browser.newContext({ baseURL });
+  try {
+    await register(owner, "/", "VerifyOwner", id);
+    await setupStore(owner, "Verification shop " + id, "Verification cocoa " + id);
+    await owner.getByRole("button", { name: "Business profile", exact: true }).first().click();
+    await owner.getByLabel("Phone number", { exact: true }).fill("677000009");
+    await owner.getByLabel("Street address", { exact: true }).fill("Fictional street");
+    await owner.getByLabel("City", { exact: true }).fill("Douala");
+    await owner.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(owner.getByText("Your changes have been saved.", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Verify my shop", exact: true }).click();
+    await owner
+      .getByLabel("Full name on your ID", { exact: true })
+      .fill("Fictional Verification Owner");
+    const fake = {
+      name: "fictional-id.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
+        "base64",
+      ),
+    };
+    for (const label of ["ID card — front", "ID card — back", "Proof of shop ownership"])
+      await owner.getByLabel(label, { exact: true }).setInputFiles(fake);
+    await owner
+      .getByLabel("I have read the notice and agree to the review of these documents.", {
+        exact: true,
+      })
+      .check();
+    await owner.getByLabel("I confirm these documents are fictional.", { exact: true }).check();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await checkAccessibility(owner);
+    await owner.getByRole("button", { name: "Submit for review", exact: true }).click();
+    await expect(owner.getByText("Pending review · test", { exact: true })).toBeVisible();
+    await owner.reload();
+    await expect(owner.getByText("Pending review · test", { exact: true })).toBeVisible();
+    const admin = await context.newPage();
+    await admin.goto("/");
+    await admin.getByRole("button", { name: "Sign in to KamerBiz", exact: true }).click();
+    await admin.locator('input[name="username"]').fill(process.env.E2E_ADMIN_EMAIL!);
+    await admin.locator('input[name="password"]').fill(process.env.E2E_ADMIN_PASSWORD!);
+    await admin.getByRole("button", { name: "Sign In", exact: true }).click();
+    await admin.getByRole("button", { name: "Administration", exact: true }).click();
+    await admin
+      .getByRole("table", { name: "Verification applications", exact: true })
+      .getByRole("button", { name: "Verification shop " + id, exact: true })
+      .click();
+    const dialog = admin.getByRole("dialog", { name: "Review application", exact: true });
+    await expect(dialog).toContainText("Fictional Verification Owner");
+    await expect(dialog).toContainText("Fictional street");
+    for (const label of ["ID card — front", "ID card — back", "Proof of shop ownership"]) {
+      await dialog.getByRole("button", { name: label, exact: true }).click();
+      const preview = admin.getByRole("dialog", { name: label, exact: true });
+      await expect(preview.getByRole("img")).toBeVisible();
+      await admin.keyboard.press("Escape");
+    }
+    await dialog
+      .getByLabel("I reviewed both sides of the ID and the name matches.", { exact: true })
+      .check();
+    await dialog
+      .getByLabel("I reviewed the evidence connecting the owner to the shop.", { exact: true })
+      .check();
+    await dialog
+      .getByLabel("Reason shared with the owner", { exact: true })
+      .fill("Fictional documents reviewed for test only.");
+    await checkAccessibility(admin);
+    await dialog.getByRole("button", { name: "Save review decision", exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    await owner.reload();
+    await expect(owner.getByText("Verified · test", { exact: true })).toBeVisible();
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    await owner.getByRole("button", { name: "FR", exact: true }).click();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await expect(owner.getByText("Vérifiée · test", { exact: true })).toBeVisible();
+    await checkAccessibility(owner);
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await owner.screenshot({
+      path: test.info().outputPath("owner-verification-mobile.png"),
+      fullPage: true,
+    });
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    await owner.getByRole("button", { name: "EN", exact: true }).click();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await owner
+      .getByRole("button", { name: "Withdraw verification and delete documents", exact: true })
+      .click();
+    await owner.getByRole("button", { name: "Confirm withdrawal", exact: true }).click();
+    await expect(owner.getByText("Verification withdrawn · test", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Submit updated documents", exact: true }).click();
+    await owner
+      .getByLabel("Full name on your ID", { exact: true })
+      .fill("Fictional Verification Owner");
+    for (const label of ["ID card — front", "ID card — back", "Proof of shop ownership"])
+      await owner.getByLabel(label, { exact: true }).setInputFiles(fake);
+    await owner
+      .getByLabel("I have read the notice and agree to the review of these documents.", {
+        exact: true,
+      })
+      .check();
+    await owner.getByLabel("I confirm these documents are fictional.", { exact: true }).check();
+    await owner.getByRole("button", { name: "Submit for review", exact: true }).click();
+    await expect(owner.getByText("Pending review · test", { exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });

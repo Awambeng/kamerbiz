@@ -45,11 +45,16 @@ public class BusinessService {
   @Transactional
   public BusinessResponse create(Jwt jwt, CreateBusinessRequest request) {
     UserAccount user = identityService.synchronize(jwt);
+    identityService.lockWorkspace(user.getId());
+    if (identityService.isAgent(user)) {
+      throw new AccessDeniedException("Use a separate account to register a business.");
+    }
     String name = request.name().trim();
     String slug = uniqueSlug(name);
     BusinessAccount business = businessRepository.save(new BusinessAccount(name, slug));
-    membershipRepository.save(new BusinessMembership(business.getId(), user, BusinessRole.OWNER));
-    return BusinessResponse.from(business, BusinessRole.OWNER);
+    var membership = new BusinessMembership(business.getId(), user, BusinessRole.OWNER);
+    membershipRepository.save(membership);
+    return BusinessResponse.from(business, membership);
   }
 
   @Transactional
@@ -60,9 +65,7 @@ public class BusinessService {
             jwt.getIssuer().toString(), jwt.getSubject());
     var roles =
         memberships.stream()
-            .collect(
-                java.util.stream.Collectors.toMap(
-                    BusinessMembership::getBusinessId, BusinessMembership::getRole));
+            .collect(java.util.stream.Collectors.toMap(BusinessMembership::getBusinessId, m -> m));
     return businessRepository.findAllById(roles.keySet()).stream()
         .sorted(
             java.util.Comparator.comparing(BusinessAccount::getName)
@@ -75,7 +78,7 @@ public class BusinessService {
   public BusinessResponse get(Jwt jwt, UUID businessId) {
     BusinessMembership membership =
         authorizationService.requireMembership(jwt, businessId, Set.of(BusinessRole.values()));
-    return BusinessResponse.from(findBusiness(businessId), membership.getRole());
+    return BusinessResponse.from(findBusiness(businessId), membership);
   }
 
   @Transactional
@@ -97,7 +100,7 @@ public class BusinessService {
         request.region(),
         request.country());
     business.updateDeliveryFee(request.deliveryFee());
-    return BusinessResponse.from(businessRepository.save(business), membership.getRole());
+    return BusinessResponse.from(businessRepository.save(business), membership);
   }
 
   private BusinessAccount findBusiness(UUID id) {
@@ -170,8 +173,10 @@ public class BusinessService {
       String region,
       String country,
       BigDecimal deliveryFee,
-      BusinessRole role) {
-    static BusinessResponse from(BusinessAccount business, BusinessRole role) {
+      BusinessRole role,
+      boolean canRefund,
+      boolean canExport) {
+    static BusinessResponse from(BusinessAccount business, BusinessMembership member) {
       return new BusinessResponse(
           business.getId(),
           business.getName(),
@@ -186,7 +191,9 @@ public class BusinessService {
           business.getRegion(),
           business.getCountry(),
           business.getDeliveryFee(),
-          role);
+          member.getRole(),
+          member.canRefund(),
+          member.canExport());
     }
   }
 }

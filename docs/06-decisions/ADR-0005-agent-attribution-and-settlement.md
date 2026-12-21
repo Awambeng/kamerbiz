@@ -10,6 +10,12 @@ The API issues a separate random browser bearer in a Secure, HttpOnly, SameSite=
 
 Pausing a promotion blocks new links and clicks. A prior valid click retains the terms in force at the click until expiry. An archived or moderated product cannot be ordered. Suspended agents and members of the selling business cannot earn on a new order. Checkout excludes a signed-in buyer matching the agent and guest contacts matching the normalized agent payout number. A guest using another telephone number cannot be reliably identified by these checks.
 
+## Physical sale attribution
+
+An enrolled agent also has a stable sales code. An owner or manager may enter it while recording a completed shop sale. The preview identifies the agent and earnings before confirmation. The server rechecks that the agent is active and not a shop member, rejects known self-purchases based on the supplied customer phone, and applies current enabled, valid product promotions. Nonparticipating lines earn nothing and a basket with no participating lines rejects the code. Missing customer identity prevents reliable self-purchase detection.
+
+Physical sales snapshot terms at confirmation. They do not create browser attributions, referral clicks or click conversions. The shared ledger keeps the original terms and initial earnings, with a SHOP_SALE event identifying the source. Payout and refund rules below also apply. Online attribution retains the existing 30-day click policy.
+
 ## Calculation
 
 The vendor chooses a whole-XAF fixed amount per unit or a percentage with up to two decimal places. The percentage basis is the charged merchandise subtotal after product discounts. The current checkout has no separate discount or tax fields. Delivery fees and separately collected taxes are excluded. The backend rounds once per line to the nearest whole franc, with half francs rounding up. Earnings are capped at the merchandise value rounded down to whole francs. A price decrease below a fixed commission removes that product from discovery until its terms fit the price again. Existing attributions still use their original terms and the merchandise-value cap.
@@ -25,5 +31,11 @@ A partial merchandise refund reduces earnings in proportion to the cumulative re
 The vendor pays the agent separately and records one receipt for the exact sum of selected, positive payable commissions belonging to the same vendor and agent. Each commission may appear on just one receipt. The payment method, reference, payment date, recorder, allocated amounts and request key are persisted together. Replaying the same request returns its receipt. A changed replay is rejected. No minimum payout threshold applies. A receipt records a vendor assertion about an external transfer.
 
 Refunding a settled sale preserves the receipt and original amount paid. A partial reduction after settlement opens a dispute. A complete reduction reverses the commission. The platform does not withdraw funds or issue a balancing payment. A finance operator must reconcile the difference externally. Agents may dispute their own entries. An authorized administrator records a reason and restores the state supported by the underlying order, refund and payout records. Resolving a dispute never issues another payment.
+
+## Payment dates and payee acknowledgement
+
+Owners can configure on-request, daily, weekly or monthly dates using the Cameroon calendar. Existing shops start on request. A commission receives its deadline when it becomes payable; choosing a schedule also dates current undated payables from today. Previously assigned dates stay immutable across policy changes, disputes and refunds. Monthly days that do not exist use the last day of that month. Overdue totals include positive, unpaid, undisputed payable entries whose due date is before today.
+
+An external payout record and an agent's acknowledgement are separate facts. The receipt initially awaits confirmation. Only its payee can confirm the full recorded amount or report a problem. Responses are audited, versioned and idempotent; neither response changes the original transfer fields or creates another payout. A receipt problem opens disputes on its allocations. Later acknowledgement does not resolve those financial disputes automatically. Existing owner/agent audit visibility and administrative reconciliation continue to apply.
 
 [Agent network API and operating guide](../04-technical/agent-network-api.md)

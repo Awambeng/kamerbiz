@@ -8,7 +8,8 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 
 ### Business account and store
 
-- Business owner registration and login.
+- Business owner registration and login, including configured Google authentication through Keycloak.
+- Private owner ID and shop-connection evidence, designated administrator review, public live-verification badge and owner withdrawal. Live collection requires operator privacy/security configuration.
 - Basic business profile and public store link.
 - Store contact, delivery and payment information.
 
@@ -30,6 +31,16 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 - Order reference and private tracking link.
 - Vendor order review, acceptance, rejection and status updates.
 
+### Paid physical shop sales
+
+- Owners and managers record products already paid for and handed over at the shop.
+- Cash, MTN MoMo and Orange Money; Mobile Money requires a transaction reference.
+- Product selection, review, payment/handover confirmation and an original receipt with the recorder.
+- Shared stock, sales reports and refund/return rules with online orders; retry keys prevent duplicate submissions.
+- Optional agent code applies current eligible commissions, reviewed before confirmation.
+- Optional customer contact; anonymous purchases remain in financial reports without fictional CRM identities.
+- No credit, split payments, backdating or full accounting/POS functionality in this flow.
+
 ### Payments and fulfilment
 
 - Vendor payment instructions for supported local payment methods.
@@ -48,9 +59,10 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 - Apply a 30-day attribution window from a valid referral click, including repeat purchases of the referred product in the same browser/device.
 - Use last-valid-referral-wins when multiple agents refer the same product; a direct visit does not erase an unexpired referral.
 - Share product details and links outside KamerBiz.
+- Publish a personal agent storefront with a stable shareable link, optional photo and up to 100 ordered products from participating businesses. Each product identifies its seller and uses that seller's existing referral checkout.
 - Agent dashboard showing attributed orders and commission status.
 - Vendor view of orders attributed to agents.
-- Agent commission terms captured when an agent link is generated or when a customer order is attributed, so later changes do not silently alter existing orders.
+- Online commission terms captured at the valid referral visit and retained for its 30-day eligibility window. Physical-sale terms captured at confirmation. Later changes do not silently alter recorded earnings.
 
 ### Commission records
 
@@ -59,7 +71,8 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 - Commission becomes payable only after the configured eligibility conditions are met, including confirmed payment and completed fulfilment.
 - Cancelled, unpaid, rejected, refunded or returned items do not generate payable commission; reversals are recorded where applicable.
 - Vendor records an external payout to the agent, including amount, date and reference or note.
-- Agent can see payout history.
+- Agent can see payout history and separately confirm receipt or report a problem.
+- Owner-configured on-request, daily, weekly or monthly payment dates, immutable existing deadlines and overdue payable balances.
 
 ### Basic reports
 
@@ -91,7 +104,7 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 ## Important product and security rules
 
 - Agent accounts are global platform accounts, not accounts belonging to one vendor.
-- A user can act as a vendor, an agent, or both under one login where appropriate; roles and permissions must be explicit.
+- Vendor and sales-agent onboarding use separate accounts. Existing accounts with both roles retain access to their data.
 - A vendor can only access that vendor's private business data.
 - An agent can only access their own private profile, links, attributed orders and commission records, plus public/eligible product information.
 - Customers must not see private agent or vendor information.

@@ -24,6 +24,16 @@ public class CustomerOrder {
   @Column(name = "tracking_token_hash", nullable = false, unique = true, length = 64)
   private String trackingTokenHash;
 
+  @Column(name = "public_status_key", nullable = false, updatable = false)
+  private UUID publicStatusKey = UUID.randomUUID();
+
+  String publicStatusUrl() {
+    return "/order-status/" + publicStatusKey;
+  }
+
+  @Column(name = "sales_channel", nullable = false, length = 8)
+  private String salesChannel = "ONLINE";
+
   @Column(name = "customer_name", nullable = false, length = 160)
   private String customerName;
 
@@ -99,6 +109,17 @@ public class CustomerOrder {
     this.paymentStatus = "UNPAID";
     this.createdAt = Instant.now();
     this.updatedAt = createdAt;
+  }
+
+  public String getSalesChannel() {
+    return salesChannel;
+  }
+
+  public void completeShopSale() {
+    this.salesChannel = "SHOP";
+    this.orderStatus = "COMPLETED";
+    this.fulfilmentStatus = "COMPLETED";
+    this.paymentStatus = "VERIFIED";
   }
 
   public void updatePaymentStatus(String status) {

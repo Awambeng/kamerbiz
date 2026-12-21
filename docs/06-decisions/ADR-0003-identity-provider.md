@@ -72,3 +72,7 @@ Keep issuer, JWK Set URI, audience, and browser client settings in external conf
 - Configure production Keycloak with PostgreSQL, TLS, SMTP, backups, monitoring, and a recovery procedure before public launch.
 - Review identity policies and abuse controls before opening registration.
 - Add business onboarding and invitation flows in their own issues.
+
+## Google and shop review extension
+
+[ADR 0006](ADR-0006-google-and-shop-verification.md) adds Google brokering with confirmed account linking and a separate private owner/shop document-review workflow. Google authentication does not grant membership, review permissions or a verification badge.

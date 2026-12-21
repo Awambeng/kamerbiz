@@ -1,12 +1,14 @@
 package cm.kamerbiz.catalog;
 
-import jakarta.persistence.Column;
+import jakarta.persistence.*;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -39,6 +41,27 @@ public class Product {
 
   @Column(name = "image_url", length = 1000)
   private String imageUrl;
+
+  @ElementCollection(fetch = FetchType.EAGER)
+  @CollectionTable(name = "product_photo", joinColumns = @JoinColumn(name = "product_id"))
+  @OrderColumn(name = "position")
+  @Column(name = "image_url", nullable = false, length = 1000)
+  @org.hibernate.annotations.BatchSize(size = 100)
+  private List<String> additionalImages = new ArrayList<>();
+
+  public List<String> getImageUrls() {
+    var urls = new ArrayList<String>();
+    if (imageUrl != null && !imageUrl.isBlank()) urls.add(imageUrl);
+    additionalImages.stream().filter(url -> !urls.contains(url)).forEach(urls::add);
+    return List.copyOf(urls);
+  }
+
+  public void setImageUrls(List<String> urls) {
+    imageUrl = urls.isEmpty() ? null : urls.getFirst();
+    additionalImages.clear();
+    if (urls.size() > 1) additionalImages.addAll(urls.subList(1, urls.size()));
+    updatedAt = Instant.now();
+  }
 
   @Column(name = "image_filename", length = 255)
   private String imageFilename;
@@ -96,6 +119,9 @@ public class Product {
     this.price = price;
     this.stockQuantity = stockQuantity;
     this.imageUrl = imageUrl;
+    additionalImages.remove(imageUrl);
+    if (this.imageUrl == null && !additionalImages.isEmpty())
+      this.imageUrl = additionalImages.removeFirst();
     this.updatedAt = Instant.now();
   }
 

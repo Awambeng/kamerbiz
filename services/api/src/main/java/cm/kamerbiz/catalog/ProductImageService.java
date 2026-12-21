@@ -107,6 +107,10 @@ public class ProductImageService {
     storage.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
   }
 
+  public String managedObjectKey(UUID businessId, String imageUrl) {
+    return objectKey(businessId, imageUrl);
+  }
+
   private String objectKey(UUID businessId, String imageUrl) {
     String expectedPrefix = publicBaseUrl + "/businesses/" + businessId + "/products/";
     if (imageUrl == null || !imageUrl.startsWith(expectedPrefix)) {

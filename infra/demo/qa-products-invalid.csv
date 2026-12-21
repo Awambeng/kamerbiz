@@ -1,0 +1,5 @@
+product_code,name,description,category,price,stock_quantity,image_filename
+QA-BAD-PRICE,QA Invalid Price,Synthetic import fixture,Accessories,-1,3,
+QA-BAD-STOCK,QA Invalid Stock,Synthetic import fixture,Clothing,1000,-1,
+QA-DUP,QA Duplicate A,Synthetic import fixture,Clothing,1500,1,
+QA-DUP,QA Duplicate B,Synthetic import fixture,Clothing,1500,1,

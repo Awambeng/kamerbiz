@@ -205,7 +205,7 @@ export function ProfileLogoUpload({ businessId, language, value, onChange }: Pro
           <img
             src={value}
             alt=""
-            className="size-14 shrink-0 rounded-xl border border-border bg-secondary/60 object-cover"
+            className="size-14 shrink-0 rounded-xl border border-border bg-white p-2 object-contain"
           />
         ) : (
           <span

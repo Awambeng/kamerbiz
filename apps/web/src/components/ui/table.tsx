@@ -33,7 +33,7 @@ function TableHead({ className, ...props }: ComponentProps<"th">) {
   return (
     <th
       className={cn(
-        "h-10 px-3 text-left align-middle text-[10.5px] font-bold uppercase tracking-[0.11em] text-muted-foreground/90",
+        "h-10 px-3 text-left align-middle text-[10.5px] font-bold uppercase tracking-[0.11em] text-foreground",
         className,
       )}
       {...props}
