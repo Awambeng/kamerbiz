@@ -21,6 +21,8 @@ spring:
       max-file-size: 5MB
       max-request-size: 105MB
 app:
+  attention:
+    enabled: ${APP_ATTENTION_ENABLED:true}
   verification:
     mode: ${APP_VERIFICATION_MODE:DISABLED}
     encryption-key: ${APP_VERIFICATION_ENCRYPTION_KEY:}

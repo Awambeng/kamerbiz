@@ -217,3 +217,7 @@ Future policy decisions include cross-device attribution and additional identity
 ## Personal agent collections (V814)
 
 `agent_storefront` has one row per enrolled agent, a unique stable slug, name/introduction, draft/published state, edit revision and optional bounded PNG photo with its own revision. `agent_storefront_product` stores up to 100 ordered distinct products with unique positions 0–99. Its composite referral-link foreign key binds every selection to the same agent's opaque product link. Public eligibility is evaluated at read/visit time; unavailable selections remain editable without touching order or commission history. Photo bytes participate in the normal database backup and restore.
+
+## Account attention
+
+V817 adds `account_attention_preference`, keyed by user with independent reminder/weekly flags and an optimistic revision, and `account_attention_notice`, keyed by recipient, shop, audience, kind and period. The latter has a unique deduplication constraint and a cadence index. Scheduler writes its notice and corresponding `account_notification` in one transaction under a database advisory lock. Notices contain no ID evidence, customer contact or payment instructions; their private financial details are resolved under current authorization when read. Preference revisions and notice/notification counts are included in the synthetic restore rehearsal. Sharing cards are generated on demand and add no stored public evidence, clicks or commissions.

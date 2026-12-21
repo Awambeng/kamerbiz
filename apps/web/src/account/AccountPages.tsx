@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/utils";
 import type { Language } from "@/lib/language";
+import AttentionPreferences from "./AttentionPreferences";
+import { displayAmount, minorUnits } from "@/storefront/checkoutAmounts.mjs";
 import { VerificationReview } from "./Verification";
 import Oversight, { displayState } from "./Oversight";
 import { orderStatusLabel } from "@/orders/orderStatus";
@@ -28,6 +30,11 @@ type Notice = {
   createdAt: string;
   readAt: string | null;
   destination?: string | null;
+  attentionKind?: "REMINDER" | "WEEKLY" | null;
+  businessName?: string | null;
+  periodOn?: string | null;
+  stage?: string | null;
+  scheduledAmount?: string | null;
 };
 const words = {
   en: {
@@ -54,6 +61,8 @@ const words = {
     open: "Open record",
     none: "No notifications on this page.",
     events: {
+      COMMISSION_REMINDER: "Commission payment reminder",
+      WEEKLY_SUMMARY: "Your weekly business summary",
       VERIFICATION_UPDATED: "Shop verification updated",
       NEW_ORDER: "New order",
       PAYMENT_SUBMITTED: "Payment submitted",
@@ -94,6 +103,8 @@ const words = {
     open: "Ouvrir le dossier",
     none: "Aucune notification sur cette page.",
     events: {
+      COMMISSION_REMINDER: "Rappel de paiement des commissions",
+      WEEKLY_SUMMARY: "Votre résumé hebdomadaire",
       VERIFICATION_UPDATED: "Vérification de la boutique mise à jour",
       NEW_ORDER: "Nouvelle commande",
       PAYMENT_SUBMITTED: "Paiement soumis",
@@ -270,6 +281,7 @@ export function Notifications({
           {t.readAll}
         </Button>
       </div>
+      <AttentionPreferences language={language} />
       <div
         className="flex items-center gap-2"
         role="group"
@@ -324,7 +336,39 @@ export function Notifications({
                     <span className="ml-2 text-xs font-semibold text-primary">{t.unread}</span>
                   )}
                 </p>
-                <p className="break-all text-xs text-muted-foreground">{n.reference}</p>
+                {n.attentionKind ? (
+                  <div className="mt-1 space-y-1 text-sm">
+                    <p className="break-words">{n.businessName}</p>
+                    {n.attentionKind === "REMINDER" && n.scheduledAmount && (
+                      <p className="text-xs text-muted-foreground">
+                        {minorUnits(n.scheduledAmount) === 0n
+                          ? language === "fr"
+                            ? "Les paiements programmés sont à jour."
+                            : "Scheduled payments are up to date."
+                          : (language === "fr"
+                              ? "Échéances en cours ou à demain : "
+                              : "Currently due or due tomorrow: ") +
+                            displayAmount(minorUnits(n.scheduledAmount))}
+                      </p>
+                    )}
+                    {n.attentionKind === "WEEKLY" && n.periodOn && (
+                      <p className="text-xs text-muted-foreground">
+                        {language === "fr" ? "Semaine du " : "Week beginning "}
+                        {new Date(n.periodOn + "T12:00:00+01:00").toLocaleDateString(
+                          language + "-CM",
+                        )}
+                      </p>
+                    )}
+                  </div>
+                ) : n.kind === "COMMISSION_REMINDER" || n.kind === "WEEKLY_SUMMARY" ? (
+                  <p className="text-xs text-muted-foreground">
+                    {language === "fr"
+                      ? "Cette mise à jour n’est plus accessible."
+                      : "This update is no longer available."}
+                  </p>
+                ) : (
+                  <p className="break-all text-xs text-muted-foreground">{n.reference}</p>
+                )}
                 <time dateTime={n.createdAt} className="text-xs text-muted-foreground">
                   {new Date(n.createdAt).toLocaleString(language + "-CM")}
                 </time>

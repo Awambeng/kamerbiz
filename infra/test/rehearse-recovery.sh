@@ -38,6 +38,9 @@ UNION ALL SELECT 'product_photos',count(*),count(distinct product_id),coalesce(s
 UNION ALL SELECT 'agent_storefronts',count(*),count(*) FILTER (WHERE published),coalesce(sum(revision),0) FROM agent_storefront
 UNION ALL SELECT 'agent_storefront_products',count(*),count(distinct agent_id),coalesce(sum(position),0) FROM agent_storefront_product
 UNION ALL SELECT 'agent_photos',count(photo),coalesce(sum(octet_length(photo)),0),coalesce(sum(photo_revision),0) FROM agent_storefront
+UNION ALL SELECT 'attention_preferences',count(*),count(*) FILTER (WHERE payment_reminders),coalesce(sum(revision),0) FROM account_attention_preference
+UNION ALL SELECT 'attention_notices',count(*),count(*) FILTER (WHERE kind='REMINDER'),count(*) FILTER (WHERE kind='WEEKLY') FROM account_attention_notice
+UNION ALL SELECT 'attention_links',count(*),count(*) FILTER (WHERE n.user_id=a.user_id),0 FROM account_attention_notice a JOIN account_notification n ON n.reference=a.id::text AND n.kind IN ('COMMISSION_REMINDER','WEEKLY_SUMMARY')
 UNION ALL SELECT 'verifications',count(*),count(*) FILTER (WHERE status='VERIFIED'),coalesce(sum(revision),0) FROM shop_verification
 UNION ALL SELECT 'verification_documents',count(*),coalesce(sum(octet_length(encrypted_bytes)),0),0 FROM verification_document
 UNION ALL SELECT 'verification_events',count(*),count(*) FILTER (WHERE action='DOCUMENT_VIEWED'),0 FROM verification_event

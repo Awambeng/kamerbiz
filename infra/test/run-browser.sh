@@ -9,6 +9,7 @@ infra/test/stack.sh run --rm minio-init
 export APP_VERIFICATION_MODE=TEST APP_VERIFICATION_NOTICE_VERSION=synthetic-v1
 export APP_VERIFICATION_REQUIRE_APPROVED_FOR_PROMOTION=false
 export APP_VERIFICATION_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+export APP_ATTENTION_ENABLED=true APP_ATTENTION_DELAY_MS=1000 APP_ATTENTION_INITIAL_DELAY_MS=1000 APP_ATTENTION_START_HOUR=0
 export DB_URL=jdbc:postgresql://127.0.0.1:25434/kamerbiz
 export S3_ENDPOINT=http://127.0.0.1:29000 S3_PUBLIC_BASE_URL=http://localhost:29000/kamerbiz-products
 export KEYCLOAK_ISSUER_URI=http://localhost:18081/realms/kamerbiz
@@ -41,6 +42,6 @@ bash infra/test/google-fixture.sh disable
 export E2E_ADMIN_EMAIL=test-user@kamerbiz.local E2E_ADMIN_PASSWORD=TestUser123!
 (cd apps/web && npx --no-install playwright test "$@")
 if [[ "${RUN_COMMERCE_WORKLOAD:-false}" == true ]]; then
-    mvn -B --no-transfer-progress -f services/api/pom.xml -Dtest=CommerceWorkloadIT test
+    APP_ATTENTION_ENABLED=false mvn -B --no-transfer-progress -f services/api/pom.xml -Dtest=CommerceWorkloadIT test
     bash infra/test/rehearse-recovery.sh
 fi

@@ -41,7 +41,7 @@ The owner’s Overview includes **Your first sale**, a checklist calculated from
 
 **Copy store link** and **View store** help the owner share and inspect the public shop. Copying does not record delivery or mark a sale complete. The checklist is guidance, not a checkout restriction. Logos, descriptions, team invitations and WhatsApp automation remain optional. Managers, staff and agents do not see the owner checklist. No completion state is stored in the browser, so shops and devices remain independent. Removing required settings, running out of stock or fully refunding the only qualifying sale can reopen a step.
 
-A weekly business summary remains future work. The existing dashboard already shows payments awaiting review and products needing restock. Measure sustained value through active selling weeks and repeated use of order handling and reporting. Confirm with pilot interviews whether reminders save time.
+An owner-only weekly business summary now compares completed weeks and links to current payment, stock and commission attention. In-app weekly notifications and commission reminders have account opt-outs. The existing dashboard already shows payments awaiting review and products needing restock. Measure sustained value through active selling weeks and repeated use of order handling and reporting. Confirm with pilot interviews whether reminders save time.
 
 ## Later pilot decisions
 

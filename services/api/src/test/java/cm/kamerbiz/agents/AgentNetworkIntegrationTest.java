@@ -44,6 +44,7 @@ import org.springframework.web.server.ResponseStatusException;
 @AutoConfigureMockMvc
 @Transactional
 class AgentNetworkIntegrationTest {
+  @Autowired AgentSharingService sharing;
   @Autowired NotificationController notifications;
   @Autowired MockMvc http;
   @Autowired AgentNetworkService network;
@@ -79,6 +80,47 @@ class AgentNetworkIntegrationTest {
     network.enroll(agent, new AgentNetworkService.ProfileUpdate("600000001", "QA Recipient"));
     network.enroll(rival, new AgentNetworkService.ProfileUpdate("600000002", "QA Recipient"));
     configure("PERCENT", "12.50");
+  }
+
+  @Test
+  void sharingKitKeepsAuthoritativePriceAndDoesNotRecordClicks() throws Exception {
+    var details = sharing.material(agent, product.getId(), "fr").details();
+    assertThat(details.price()).isEqualByComparingTo("250");
+    assertThat(details.caption()).contains("250 FCFA", "Vendu par", shop.name());
+    assertThat(details.caption()).doesNotContain("Pilot terms", "600000001", "QA Recipient");
+    assertThat(sharing.material(agent, product.getId(), "en").details().referralUrl())
+        .isEqualTo(details.referralUrl());
+    assertThat(
+            jdbc.queryForObject(
+                "select coalesce(sum(clicks),0) from referral_link where product_id=?",
+                Integer.class,
+                product.getId()))
+        .isZero();
+    http.perform(
+            get("/api/v1/agent/products/" + product.getId() + "/sharing-kit")
+                .with(jwt().jwt(agent))
+                .param("price", "1"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.details.price").value("250.00"))
+        .andExpect(jsonPath("$.photoIncluded").value(false));
+  }
+
+  @Test
+  void sharingRejectsUnenrolledOwnersPausedAndUnavailableProducts() {
+    assertThatThrownBy(() -> sharing.material(vendor, product.getId(), "en"))
+        .isInstanceOfAny(ResponseStatusException.class, AccessDeniedException.class);
+    assertThatThrownBy(() -> sharing.material(identity(), product.getId(), "en"))
+        .isInstanceOfAny(ResponseStatusException.class, AccessDeniedException.class);
+    assertThatThrownBy(() -> sharing.material(agent, product.getId(), "de"))
+        .isInstanceOf(ResponseStatusException.class);
+    network.configure(
+        vendor,
+        shop.id(),
+        product.getId(),
+        new AgentNetworkService.Terms(false, "FIXED", BigDecimal.ONE, null));
+    assertThatThrownBy(() -> sharing.material(agent, product.getId(), "en"))
+        .isInstanceOf(ResponseStatusException.class);
   }
 
   void configure(String kind, String value) {

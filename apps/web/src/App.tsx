@@ -53,6 +53,7 @@ const Notifications = lazy(() =>
 const ProductPage = lazy(() => import("./catalog/ProductPage"));
 import SalesSummary from "./dashboard/SalesSummary";
 import SetupChecklist from "./dashboard/SetupChecklist";
+import WeeklySummary from "./dashboard/WeeklySummary";
 import DashboardPage from "./dashboard/DashboardPage";
 import OrdersPage from "./orders/OrdersPage";
 const PaymentsPage = lazy(() => import("./orders/PaymentsPage"));
@@ -1124,6 +1125,9 @@ function BusinessWorkspace() {
                     language={language}
                     onNavigate={navigate}
                   />
+                  {selected.role === "OWNER" && (
+                    <WeeklySummary key={selected.id} businessId={selected.id} language={language} />
+                  )}
                   <SalesSummary
                     canExport={selected.canExport}
                     businessId={selected.id}

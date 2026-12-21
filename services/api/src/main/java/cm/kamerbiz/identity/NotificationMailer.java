@@ -32,7 +32,7 @@ public class NotificationMailer {
         db.query(
             """
             select n.id,u.email from account_notification n join user_account u on n.user_id=u.id
-            where n.email_sent_at is null and n.email_attempts<8 and n.email_next_attempt<=now()
+            where n.kind not in ('COMMISSION_REMINDER','WEEKLY_SUMMARY') and n.email_sent_at is null and n.email_attempts<8 and n.email_next_attempt<=now()
               and n.created_at >= now()-interval '7 days'
               and u.status='ACTIVE' and u.email_verified and u.email is not null
             order by n.email_next_attempt,n.id limit 1 for update of n skip locked

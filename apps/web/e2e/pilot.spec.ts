@@ -270,6 +270,27 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await agent.getByLabel("Search products or vendors").fill(name);
     await agent.getByRole("button", { name: "Filter", exact: true }).click();
     await expect(agent.getByRole("heading", { name })).toBeVisible();
+    await agent.getByRole("button", { name: "Sharing kit", exact: true }).click();
+    const kit = agent.getByRole("dialog");
+    await expect(kit.getByLabel("Caption", { exact: true })).toHaveValue(/1 200 FCFA/);
+    await expect(kit.getByRole("img", { name })).toBeVisible();
+    await checkAccessibility(agent);
+    const download = agent.waitForEvent("download");
+    await kit.getByRole("link", { name: "Download PNG" }).click();
+    const downloadedCard = await download;
+    expect(downloadedCard.suggestedFilename()).toMatch(/^kamerbiz-product-.*\.png$/);
+    await downloadedCard.saveAs(test.info().outputPath("sharing-card.png"));
+    await agent.setViewportSize({ width: 390, height: 844 });
+    await checkAccessibility(agent);
+    expect(await agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await agent.screenshot({
+      path: test.info().outputPath("sharing-kit-mobile.png"),
+      fullPage: true,
+    });
+    await agent.setViewportSize({ width: 1280, height: 900 });
+    await kit.getByRole("button", { name: "Close", exact: true }).click();
     await agent.getByRole("button", { name: "Create referral link" }).click();
     const url = await agent.getByLabel("Your referral link").inputValue();
     expect(url).toContain("/api/v1/public/referrals/");
@@ -1079,6 +1100,66 @@ test("settlement schedules and agent receipt responses preserve separate financi
     await expect(balances).toContainText("Daily");
     await expect(balances).toContainText("300 FCFA");
     await checkAccessibility(agent);
+    const ownerLedger = owner.url();
+    const agentLedger = agent.url();
+    await owner.getByRole("button", { name: "Notifications", exact: true }).click();
+    await expect
+      .poll(
+        async () => {
+          await owner.reload();
+          await expect(
+            owner.getByRole("heading", { name: "Notifications", exact: true }),
+          ).toBeVisible();
+          return owner
+            .getByRole("article", { name: "Commission payment reminder", exact: true })
+            .count();
+        },
+        { timeout: 20000 },
+      )
+      .toBe(1);
+    await owner.getByText("Reminders and summaries", { exact: true }).click();
+    const reminders = owner.getByRole("switch", {
+      name: "Commission payment reminders",
+      exact: true,
+    });
+    await expect(reminders).toHaveAttribute("aria-checked", "true");
+    await reminders.click();
+    await expect(reminders).toHaveAttribute("aria-checked", "false");
+    await owner.reload();
+    await owner.getByText("Reminders and summaries", { exact: true }).click();
+    await expect(reminders).toHaveAttribute("aria-checked", "false");
+    await reminders.click();
+    await expect(reminders).toHaveAttribute("aria-checked", "true");
+    await checkAccessibility(owner);
+    await agent.getByRole("button", { name: "Notifications", exact: true }).click();
+    await expect
+      .poll(
+        async () => {
+          await agent.reload();
+          await expect(
+            agent.getByRole("heading", { name: "Notifications", exact: true }),
+          ).toBeVisible();
+          return agent
+            .getByRole("article", { name: "Commission payment reminder", exact: true })
+            .count();
+        },
+        { timeout: 20000 },
+      )
+      .toBe(1);
+    await agent.getByText("Reminders and summaries", { exact: true }).click();
+    await expect(
+      agent.getByRole("switch", { name: "Weekly business summaries", exact: true }),
+    ).toHaveCount(0);
+    await owner.getByRole("button", { name: "Overview", exact: true }).click();
+    await owner.getByText("Your week in review", { exact: true }).click();
+    await expect(owner.getByText("Needs attention now", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Previous summary week" }).click();
+    await expect(owner.getByRole("button", { name: "Latest week", exact: true })).toBeVisible();
+    await owner.reload();
+    await expect(owner.getByText("Needs attention now", { exact: true })).toBeVisible();
+    await checkAccessibility(owner);
+    await owner.goto(ownerLedger);
+    await agent.goto(agentLedger);
     await owner.getByRole("button", { name: "Record a batch payout (1)", exact: true }).click();
     await owner.getByRole("combobox", { name: "Payment method", exact: true }).selectOption("CASH");
     await owner.getByLabel("Transfer reference", { exact: true }).fill("SETTLEMENT-" + id);

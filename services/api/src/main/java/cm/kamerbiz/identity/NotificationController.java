@@ -43,7 +43,15 @@ public class NotificationController {
           order by created_at desc,id limit 50 offset ?
         )
         select n.id,n.kind,n.reference,n.created_at as "createdAt",n.read_at as "readAt",
+          a.kind as "attentionKind",ab.name as "businessName",to_char(a.period_on,'YYYY-MM-DD') as "periodOn",a.stage,
+          case when a.kind='REMINDER' then (select coalesce(sum(ac.amount),0)::text from agent_commission ac
+            where ac.business_id=a.business_id and ac.status='PAYABLE' and ac.due_on<=(now() at time zone 'Africa/Douala')::date+1
+              and (a.audience='OWNER' or ac.agent_id=n.user_id)) end as "scheduledAmount",
           case
+            when a.kind='WEEKLY' then '/workspace/overview?business=' || a.business_id || '&summaryWeek=' || a.period_on
+            when a.audience='OWNER' then '/workspace/commissions?business=' || a.business_id
+            when a.audience='AGENT' then '/agent?tab=activity'
+
             when n.kind='VERIFICATION_UPDATED' and exists(select 1 from business_membership vm where vm.business_id=n.target_id and vm.user_id=n.user_id and vm.role='OWNER')
               then '/workspace/profile?business=' || n.target_id
             when o.id is not null then '/workspace/' ||
@@ -56,11 +64,17 @@ public class NotificationController {
             when p.id is not null then '/workspace/commissions?business=' || p.business_id || '&ledger=payouts&focus=' || p.id
           end as destination
         from inbox n
+        left join account_attention_notice a on a.id=n.target_id and a.user_id=n.user_id
+          and ((n.kind='COMMISSION_REMINDER' and a.kind='REMINDER') or (n.kind='WEEKLY_SUMMARY' and a.kind='WEEKLY'))
+          and ((a.audience='OWNER' and exists(select 1 from business_membership am where am.business_id=a.business_id and am.user_id=n.user_id and am.role='OWNER'))
+            or (a.audience='AGENT' and exists(select 1 from agent_profile ap where ap.user_id=n.user_id)
+              and exists(select 1 from user_platform_role ar where ar.user_id=n.user_id and ar.role='AGENT')))
+        left join business_account ab on ab.id=a.business_id
         left join customer_order o on o.reference=n.reference
           and (n.kind='NEW_ORDER' or starts_with(n.kind,'ORDER_') or starts_with(n.kind,'PAYMENT_')
             or starts_with(n.kind,'FULFILMENT_'))
           and exists (select 1 from business_membership m where m.business_id=o.business_id and m.user_id=n.user_id)
-        left join agent_commission c on c.id=n.target_id and starts_with(n.kind,'COMMISSION_')
+        left join agent_commission c on c.id=n.target_id and starts_with(n.kind,'COMMISSION_') and n.kind<>'COMMISSION_REMINDER'
         left join business_membership cm on cm.business_id=c.business_id and cm.user_id=n.user_id
         left join agent_payout p on p.id=n.target_id and n.kind in ('PAYOUT_RECORDED','PAYOUT_CONFIRMED','PAYOUT_DISPUTED')
           and (p.agent_id=n.user_id or exists(select 1 from business_membership m where m.business_id=p.business_id and m.user_id=n.user_id and m.role='OWNER'))

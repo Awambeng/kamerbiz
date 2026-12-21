@@ -9,6 +9,7 @@ import { formatMoney } from "@/lib/utils";
 import type { Language } from "@/lib/language";
 import { Feedback, json, Pager, read, useMutation, useResource } from "./data";
 import PerformanceReport from "./Performance";
+import SharingKit from "./SharingKit";
 import Ledger from "./Ledger";
 import AgentStorefront from "./AgentStorefront";
 import { AgentSettlements } from "./Settlement";
@@ -114,6 +115,7 @@ const words = {
 };
 function Offers({ language }: { language: Language }) {
   const t = words[language];
+  const [sharing, setSharing] = useState<string | null>(null);
   const api = useApi();
   const [query, setQuery] = useState({ q: "", category: "" });
   const [page, setPage] = useState(0);
@@ -151,6 +153,14 @@ function Offers({ language }: { language: Language }) {
   }
   return (
     <section className="space-y-4">
+      {sharing && (
+        <SharingKit
+          key={sharing}
+          productId={sharing}
+          language={language}
+          onClose={() => setSharing(null)}
+        />
+      )}
       <form
         className="grid items-end gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[2fr_1fr_auto]"
         onSubmit={search}
@@ -235,6 +245,9 @@ function Offers({ language }: { language: Language }) {
                 {t.material}
               </a>
             )}
+            <Button variant="outline" onClick={() => setSharing(o.productId)}>
+              {language === "fr" ? "Kit de partage" : "Sharing kit"}
+            </Button>
             {link?.id === o.productId ? (
               <div className="space-y-2">
                 <Label>
