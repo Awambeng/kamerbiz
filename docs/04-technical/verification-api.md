@@ -24,4 +24,4 @@ V815 holds shop_verification, verification_document and verification_event. V816
 
 The optional verified-shop marketplace gate is applied consistently to offers, reusable-link creation, new referral visits and public agent collections. It requires a live VERIFIED outcome and current active owner membership. Earlier financial attribution snapshots remain governed by ADR 0005. Direct shop sales do not require marketplace eligibility.
 
-[Operator setup and privacy limits](../05-delivery/google-and-verification-setup.md) · [Guided cases GV01–GV28](../05-delivery/manual-pilot-testing.md#google-authentication-and-owner-verification)
+[Operator setup and privacy limits](../05-delivery/google-and-verification-setup.md) · [Guided cases GV01–GV28](../05-delivery/manual-pilot-testing.md#owner-and-shop-verification)

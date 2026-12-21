@@ -75,7 +75,7 @@ Payout responses include `receiptStatus` (`RECORDED`, `CONFIRMED`, `DISPUTED`), 
 
 An agent may report a problem after confirmation or later confirm receiving the transfer. Confirmation never resolves a commission dispute; the existing administrator reconciliation remains required. Owner notifications link to `/workspace/commissions?business={id}&ledger=payouts&focus={payout}` and are rechecked against current ownership. In-app indicators and manually refreshed balances are available; automatic transfers are not implemented. Grouped in-app scheduled reminders are described below.
 
-See the [settlement rules](../05-delivery/commission-settlement-plan.md) and [guided cases](../05-delivery/manual-pilot-testing.md#commission-settlement-and-receipt-confirmation).
+See the [settlement rules](../05-delivery/commission-settlement-plan.md) and [guided cases](../05-delivery/manual-pilot-testing.md#agent-commissions-and-payouts-owner).
 
 ## Personal storefront
 

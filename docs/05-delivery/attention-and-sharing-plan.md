@@ -15,4 +15,4 @@ Sharing uses only eligible product IDs and server-side price/seller data. Cards 
 
 ## Delivery evidence
 
-All four stages above are implemented and locally verified. The [21 December checkpoint](pilot-readiness.md#21-december-2026-reminders-weekly-review-and-sharing-checkpoint) records actual regression results and remaining external/manual gates. The [manual guide](manual-pilot-testing.md#reminders-weekly-review-and-sharing-kit) contains the new guided cases. Production setup, real-provider sending and owner acceptance are not inferred from synthetic regression.
+All four stages above are implemented and locally verified. The [21 December checkpoint](pilot-readiness.md#21-december-2026-reminders-weekly-review-and-sharing-checkpoint) records actual regression results and remaining external/manual gates. The [manual guide](manual-pilot-testing.md#part-2-owner-vendor-tests) and the [agent sharing kit cases](manual-pilot-testing.md#sharing-kit) contain the new guided cases. Production setup, real-provider sending and owner acceptance are not inferred from synthetic regression.
