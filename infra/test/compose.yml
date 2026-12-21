@@ -15,6 +15,13 @@ services:
     ports: !override
       - "127.0.0.1:29000:9000"
 
+  mailpit:
+    ports: !override
+      - "127.0.0.1:11025:1025"
+      - "127.0.0.1:18025:8025"
+    environment:
+      MP_ENABLE_CHAOS: true
+
   identity-fixture:
     image: node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
     command: ["node", "/fixture/identity-fixture.mjs"]

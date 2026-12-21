@@ -23,16 +23,21 @@ public class TeamController {
   private final BusinessMembershipAuthorizationService auth;
   private final IdentityService identity;
   private final ApplicationEventPublisher events;
+  private final boolean emailEnabled;
 
   public TeamController(
       JdbcTemplate db,
       BusinessMembershipAuthorizationService auth,
       IdentityService identity,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      @org.springframework.beans.factory.annotation.Value(
+              "${app.notifications.email-enabled:false}")
+          boolean emailEnabled) {
     this.db = db;
     this.auth = auth;
     this.identity = identity;
     this.events = events;
+    this.emailEnabled = emailEnabled;
   }
 
   public record Access(@NotNull BusinessRole role, boolean refundGrant, boolean exportGrant) {
@@ -48,7 +53,7 @@ public class TeamController {
 
   public record InviteLink(String path) {}
 
-  public record InviteMail(String email, String path) {}
+  public record InviteMail(UUID id, String email, String path) {}
 
   public record Token(@NotBlank @Size(max = 80) String token) {}
 
@@ -61,7 +66,8 @@ public class TeamController {
       String role,
       java.time.Instant expiresAt,
       boolean refundGrant,
-      boolean exportGrant) {}
+      boolean exportGrant,
+      String emailStatus) {}
 
   public record Team(List<Member> members, List<Pending> pending) {}
 
@@ -118,7 +124,7 @@ public class TeamController {
             business);
     var pending =
         db.query(
-            "select id,email,role,expires_at,refund_grant,export_grant from team_invitation where business_id=? and closed_at is null and expires_at>now() order by expires_at,id",
+            "select id,email,role,expires_at,refund_grant,export_grant,email_status from team_invitation where business_id=? and closed_at is null and expires_at>now() order by expires_at,id",
             (r, i) ->
                 new Pending(
                     r.getObject(1, UUID.class),
@@ -126,7 +132,8 @@ public class TeamController {
                     r.getString(3),
                     r.getTimestamp(4).toInstant(),
                     r.getBoolean(5),
-                    r.getBoolean(6)),
+                    r.getBoolean(6),
+                    r.getString(7)),
             business);
     return new Team(members, pending);
   }
@@ -165,7 +172,8 @@ public class TeamController {
             hash(token));
     log(business, actor, "INVITED", id);
     String path = "/join-team#" + token;
-    events.publishEvent(new InviteMail(email, path));
+    if (emailEnabled) db.update("update team_invitation set email_status='PENDING' where id=?", id);
+    events.publishEvent(new InviteMail(id, email, path));
     return new InviteLink(path);
   }
 

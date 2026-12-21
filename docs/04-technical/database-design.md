@@ -221,3 +221,7 @@ Future policy decisions include cross-device attribution and additional identity
 ## Account attention
 
 V817 adds `account_attention_preference`, keyed by user with independent reminder/weekly flags and an optimistic revision, and `account_attention_notice`, keyed by recipient, shop, audience, kind and period. The latter has a unique deduplication constraint and a cadence index. Scheduler writes its notice and corresponding `account_notification` in one transaction under a database advisory lock. Notices contain no ID evidence, customer contact or payment instructions; their private financial details are resolved under current authorization when read. Preference revisions and notice/notification counts are included in the synthetic restore rehearsal. Sharing cards are generated on demand and add no stored public evidence, clicks or commissions.
+
+## Email delivery outcomes
+
+V818 adds safe failure category/time to `account_notification` and delivery status/acceptance/failure metadata to `team_invitation`. Existing invitation rows default to `NONE`; no old token is reconstructed or queued. SMTP replies and raw invitation tokens are not stored. Notification requeue uses a conditional atomic update and the existing platform audit table. The synthetic restore comparison includes email attempt/acceptance totals, invitation outcomes and retry audits.

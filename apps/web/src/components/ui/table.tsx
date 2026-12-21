@@ -1,9 +1,13 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-function Table({ className, ...props }: ComponentProps<"table">) {
+function Table({
+  className,
+  containerProps,
+  ...props
+}: ComponentProps<"table"> & { containerProps?: ComponentProps<"div"> }) {
   return (
-    <div className="w-full overflow-x-auto">
+    <div {...containerProps} className={cn("w-full overflow-x-auto", containerProps?.className)}>
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );

@@ -16,7 +16,13 @@ type Member = {
   refundGrant: boolean;
   exportGrant: boolean;
 };
-type Pending = Access & { id: string; email: string; role: Access["role"]; expiresAt: string };
+type Pending = Access & {
+  id: string;
+  email: string;
+  role: Access["role"];
+  expiresAt: string;
+  emailStatus: string;
+};
 const initial: Access = { role: "STAFF", refundGrant: false, exportGrant: false };
 
 function AccessFields({
@@ -266,6 +272,18 @@ export default function Team({ businessId, language }: { businessId: string; lan
                   {fr ? "Expire le " : "Expires "}
                   {new Date(p.expiresAt).toLocaleDateString(language)}
                 </small>
+                {p.emailStatus === "FAILED" && (
+                  <small className="mt-1 block text-destructive">
+                    {fr
+                      ? "Échec de l’e-mail. Partagez ou renouvelez le lien."
+                      : "Email failed. Share or renew the link."}
+                  </small>
+                )}
+                {p.emailStatus === "SENT" && (
+                  <small className="mt-1 block text-muted-foreground">
+                    {fr ? "E-mail envoyé." : "Email sent."}
+                  </small>
+                )}
               </span>
               <Button
                 variant="outline"

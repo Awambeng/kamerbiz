@@ -9,6 +9,7 @@ import type { Language } from "@/lib/language";
 import AttentionPreferences from "./AttentionPreferences";
 import { displayAmount, minorUnits } from "@/storefront/checkoutAmounts.mjs";
 import { VerificationReview } from "./Verification";
+import EmailDelivery from "./EmailDelivery";
 import Oversight, { displayState } from "./Oversight";
 import { orderStatusLabel } from "@/orders/orderStatus";
 import { Feedback, json, Pager, read, useResource, useMutation } from "../network/data";
@@ -178,6 +179,7 @@ export function Administration({ language }: { language: Language }) {
         </div>
       )}
       <VerificationReview language={language} />
+      <EmailDelivery language={language} />
       <Oversight language={language} />
       <h2 className="font-semibold">{t.users}</h2>
       {list?.value?.map((user) => (

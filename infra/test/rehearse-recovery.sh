@@ -22,6 +22,9 @@ UNION ALL SELECT 'commissions',count(*),coalesce(sum(original_amount),0),coalesc
 UNION ALL SELECT 'payouts',count(*),coalesce(sum(amount),0),0 FROM agent_payout
 UNION ALL SELECT 'allocations',count(*),coalesce(sum(amount),0),0 FROM payout_item
 UNION ALL SELECT 'members',count(*),count(*) FILTER (WHERE refund_grant),count(*) FILTER (WHERE export_grant) FROM business_membership
+UNION ALL SELECT 'notification_email',count(*),count(email_sent_at),coalesce(sum(email_attempts),0) FROM account_notification
+UNION ALL SELECT 'invitation_email',count(*),count(email_sent_at),count(email_failure_at) FROM team_invitation
+UNION ALL SELECT 'email_retry_audit',count(*),0,0 FROM platform_audit WHERE action='EMAIL_RETRY'
 UNION ALL SELECT 'invites',count(*),count(closed_at),0 FROM team_invitation
 UNION ALL SELECT 'team_events',count(*),0,0 FROM team_access_event
 UNION ALL SELECT 'contact_preferences',count(*),count(*) FILTER (WHERE allowed),0 FROM customer_contact_preference

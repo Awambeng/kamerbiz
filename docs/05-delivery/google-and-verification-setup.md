@@ -57,3 +57,5 @@ Deletion from the active database does not instantly erase historical backups, r
 Before enabling LIVE, review the notice and retention schedule against applicable privacy requirements, publish the actual contact, establish reviewer ownership and incident handling, configure TLS and encrypted storage/backups, and confirm recovery/deletion procedures. This implementation is not a claim of legal compliance. Live Google acceptance, real ID review operations and production privacy controls remain unverified until the operator performs them. Development and automated tests use fictional evidence exclusively.
 
 See [guided cases](manual-pilot-testing.md#google-authentication-and-owner-verification).
+
+With SMTP configured, Keycloak may prefer email proof when linking an existing identity. The user still confirms the link and proves access to the existing account, either through its email action or **Try Another Way → Password**. Matching the broker email alone does not grant access. The isolated regression covers both paths; the helper keeps confirmation and password reauthentication configured and does not enable automatic account linking.
