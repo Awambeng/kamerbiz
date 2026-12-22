@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApi } from "@/auth/api";
 import { Button } from "@/components/ui/button";
 import type { Language } from "@/lib/language";
+import { recoveryMessage, requestErrorStatus } from "./request.mjs";
 
 export type Api = ReturnType<typeof useApi>;
 export class ApiError extends Error {
@@ -37,7 +38,11 @@ export function useResource<T>(path: string | null, revision = 0, retain = false
       })
       .catch((reason) => {
         if (current)
-          setResult({ path, revision, status: reason instanceof ApiError ? reason.status : 0 });
+          setResult({
+            path,
+            revision,
+            status: reason instanceof ApiError ? reason.status : requestErrorStatus(reason),
+          });
       });
     return () => {
       current = false;
@@ -59,7 +64,7 @@ export function useMutation() {
       await action();
       setRevision((value) => value + 1);
     } catch (error) {
-      setStatus(error instanceof ApiError ? error.status : 0);
+      setStatus(error instanceof ApiError ? error.status : requestErrorStatus(error));
     } finally {
       setBusy(false);
     }
@@ -114,13 +119,14 @@ export function Feedback({
   if (status !== undefined)
     return (
       <div role="alert" className="space-x-3 text-sm text-destructive">
-        {status === 403
-          ? t.forbidden
-          : status === 409
-            ? t.conflict
-            : status === 400 || status === 422
-              ? t.invalid
-              : t.failed}{" "}
+        {recoveryMessage(language, status) ??
+          (status === 403
+            ? t.forbidden
+            : status === 409
+              ? t.conflict
+              : status === 400 || status === 422
+                ? t.invalid
+                : t.failed)}{" "}
         {retry && (
           <Button type="button" variant="outline" size="sm" onClick={retry}>
             {t.retry}

@@ -121,6 +121,10 @@ async function loadPage(path, stateValues = []) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
   const importsRemoved = source
     .replace(
+      '"../network/request.mjs"',
+      JSON.stringify(new URL("../network/request.mjs", import.meta.url).href),
+    )
+    .replace(
       'import { PublicVerificationBadge } from "./VerificationBadge";',
       "const PublicVerificationBadge = () => null;",
     )

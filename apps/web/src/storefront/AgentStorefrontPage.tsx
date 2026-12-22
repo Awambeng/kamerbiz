@@ -1,3 +1,4 @@
+import { request } from "../network/request.mjs";
 import { useEffect, useState, type MouseEvent } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
@@ -43,7 +44,7 @@ export default function AgentStorefrontPage() {
     let current = true;
     const abort = new AbortController();
     setResult(undefined);
-    void fetch(
+    void request(
       `/api/v1/public/agents/${encodeURIComponent(slug)}?q=${encodeURIComponent(search)}&page=${page}`,
       { cache: "no-store", signal: abort.signal },
     )
@@ -74,7 +75,7 @@ export default function AgentStorefrontPage() {
     setBusy(product.productId);
     setVisitFailed(false);
     try {
-      const response = await fetch(product.referralUrl, {
+      const response = await request(product.referralUrl, {
         cache: "no-store",
         credentials: "same-origin",
       });

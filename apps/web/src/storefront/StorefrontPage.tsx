@@ -1,3 +1,4 @@
+import { request, requestErrorStatus } from "../network/request.mjs";
 import { PublicVerificationBadge } from "./VerificationBadge";
 import ProductGallery from "./ProductGallery";
 import { decimalAmount, displayAmount, minorUnits } from "./checkoutAmounts.mjs";
@@ -126,7 +127,10 @@ const words = {
     totalChanged: "The price or delivery fee changed. Review the updated total before continuing.",
     checkoutClosed: "This checkout has closed. Review your order to start again.",
     deliveryFee: "Delivery fee",
-    failed: "Something went wrong. Please try again.",
+    failed: "Could not open the store. Check your connection and try again.",
+    retry: "Try again",
+    checkoutFailed:
+      "Confirmation did not arrive. Check your connection and retry with the same checkout details, or use your tracking link. Do not send money again.",
     items: "items",
     item: "item",
     track: "Track your order",
@@ -212,7 +216,10 @@ const words = {
     totalChanged: "Un prix ou les frais de livraison ont changé. Vérifiez le nouveau montant.",
     checkoutClosed: "Cette commande est fermée. Vérifiez vos articles pour recommencer.",
     deliveryFee: "Frais de livraison",
-    failed: "Une erreur est survenue. Veuillez réessayer.",
+    failed: "Impossible d’ouvrir la boutique. Vérifiez votre connexion et réessayez.",
+    retry: "Réessayer",
+    checkoutFailed:
+      "La confirmation n’est pas arrivée. Vérifiez votre connexion et réessayez avec les mêmes informations, ou ouvrez votre lien de suivi. Ne renvoyez pas d’argent.",
     items: "articles",
     item: "article",
     track: "Suivre la commande",
@@ -305,13 +312,13 @@ export default function StorefrontPage() {
   const resumeKey = `kamerbiz-checkout:${slug}`;
 
   async function fetchStore() {
-    const response = await fetch(storeEndpoint, { cache: "no-store" });
+    const response = await request(storeEndpoint, { cache: "no-store" });
     if (!response.ok) throw new Error();
     return (await response.json()) as Store;
   }
 
   async function fetchMethods() {
-    const response = await fetch(storeEndpoint + "/payment-methods", { cache: "no-store" });
+    const response = await request(storeEndpoint + "/payment-methods", { cache: "no-store" });
     if (!response.ok) throw new Error();
     return (await response.json()) as PaymentMethod[];
   }
@@ -532,7 +539,7 @@ export default function StorefrontPage() {
         ).join("");
         reservationRequest.current = { payload, token };
       }
-      const response = await fetch(storeEndpoint + "/orders", {
+      const response = await request(storeEndpoint + "/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...details, checkoutToken: reservationRequest.current.token }),
@@ -564,8 +571,14 @@ export default function StorefrontPage() {
         })),
       });
       window.scrollTo({ top: 0, behavior: "instant" });
-    } catch {
-      setError(t.failed);
+    } catch (error) {
+      setError(
+        requestErrorStatus(error) === -1
+          ? (lang === "fr"
+              ? "La réponse prend trop de temps. "
+              : "The response is taking too long. ") + t.checkoutFailed
+          : t.checkoutFailed,
+      );
     } finally {
       setBusy(false);
     }
@@ -594,7 +607,12 @@ export default function StorefrontPage() {
         <div>
           <Logo className="mx-auto" />
           <h1 className="display-title mt-6 text-3xl text-brand-forest">KamerBiz</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{t.failed}</p>
+          <p role="alert" className="mt-2 text-sm text-muted-foreground">
+            {t.failed}
+          </p>
+          <Button className="mt-6 mr-2" onClick={() => window.location.reload()}>
+            {t.retry}
+          </Button>
           <Button asChild className="mt-6" variant="outline">
             <a href="/">{t.back}</a>
           </Button>

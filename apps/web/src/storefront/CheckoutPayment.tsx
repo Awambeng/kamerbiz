@@ -1,3 +1,4 @@
+import { request, recoveryMessage, requestErrorStatus } from "../network/request.mjs";
 import { useEffect, useState, type FormEvent } from "react";
 import { Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,8 @@ type Method = { id: string; type: string; recipientName: string; paymentNumber: 
 
 const words = {
   en: {
+    timeout: recoveryMessage("en", -1)!,
+    connection: recoveryMessage("en", 0)!,
     title: "Pay for your order",
     instructions:
       "Send the total directly to the store, then enter the transaction reference or attach the receipt.",
@@ -43,10 +46,13 @@ const words = {
     copy: "Copy number",
     copied: "Number copied",
     copyFailed: "Select and copy the number manually.",
-    submitFailed: "Could not submit payment. Check your reference or receipt and try again.",
+    submitFailed:
+      "Submission was not confirmed. Open tracking to check the payment status before submitting again. Do not send money again.",
     cancelFailed: "Could not cancel this checkout. Open tracking to check the order status.",
   },
   fr: {
+    timeout: recoveryMessage("fr", -1)!,
+    connection: recoveryMessage("fr", 0)!,
     title: "Payer votre commande",
     instructions:
       "Envoyez le montant directement à la boutique, puis saisissez la référence de transaction ou joignez le reçu.",
@@ -71,7 +77,7 @@ const words = {
     copied: "Numéro copié",
     copyFailed: "Sélectionnez et copiez le numéro manuellement.",
     submitFailed:
-      "Impossible d’envoyer le paiement. Vérifiez la référence ou le reçu, puis réessayez.",
+      "Envoi non confirmé. Ouvrez le suivi pour vérifier l’état du paiement avant de renvoyer la preuve. Ne renvoyez pas d’argent.",
     cancelFailed: "Impossible d’annuler cette commande. Ouvrez le suivi pour vérifier son état.",
   },
 } as const;
@@ -107,7 +113,9 @@ export default function CheckoutPayment({
   const [reference, setReference] = useState("");
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<"" | "submitFailed" | "cancelFailed">("");
+  const [error, setError] = useState<
+    "" | "submitFailed" | "cancelFailed" | "timeout" | "connection"
+  >("");
   const [copyFeedback, setCopyFeedback] = useState<"" | "copied" | "copyFailed">("");
 
   useEffect(() => {
@@ -117,7 +125,7 @@ export default function CheckoutPayment({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(endpoint + "/payment-methods", { signal: controller.signal, cache: "no-store" })
+    request(endpoint + "/payment-methods", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         if (response.ok) {
           const methods = (await response.json()) as Method[];
@@ -133,7 +141,7 @@ export default function CheckoutPayment({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(endpoint + "/whatsapp", { cache: "no-store", signal: controller.signal })
+    request(endpoint + "/whatsapp", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (response.ok) setWhatsapp((await response.json()) === true);
       })
@@ -144,7 +152,7 @@ export default function CheckoutPayment({
     setWhatsappBusy(true);
     setWhatsappFailed(false);
     try {
-      const response = await fetch(endpoint + "/whatsapp", { method: "POST" });
+      const response = await request(endpoint + "/whatsapp", { method: "POST" });
       if (!response.ok) throw new Error();
       setRequested(true);
     } catch {
@@ -155,7 +163,7 @@ export default function CheckoutPayment({
   }
   async function submitted() {
     try {
-      const status = await fetch(endpoint + "/payment", { cache: "no-store" });
+      const status = await request(endpoint + "/payment", { cache: "no-store" });
       if (!status.ok) return false;
       const result = (await status.json()) as { status: string };
       return result.status === "SUBMITTED" || result.status === "VERIFIED";
@@ -174,15 +182,15 @@ export default function CheckoutPayment({
     body.set("transactionReference", reference.trim());
     if (receipt) body.set("evidence", receipt);
     try {
-      const response = await fetch(endpoint + "/payments", { method: "POST", body });
+      const response = await request(endpoint + "/payments", { method: "POST", body });
       if (response.ok || (response.status === 409 && (await submitted()))) {
         onSubmitted();
         return;
       }
       setError("submitFailed");
-    } catch {
+    } catch (error) {
       if (await submitted()) onSubmitted();
-      else setError("submitFailed");
+      else setError(requestErrorStatus(error) === -1 ? "timeout" : "connection");
     } finally {
       setBusy(false);
     }
@@ -193,7 +201,7 @@ export default function CheckoutPayment({
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(endpoint + "/cancel", { method: "POST" });
+      const response = await request(endpoint + "/cancel", { method: "POST" });
       if (!response.ok) throw new Error();
       onCancelled();
     } catch {
@@ -281,6 +289,7 @@ export default function CheckoutPayment({
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {t[error]}
+            {(error === "timeout" || error === "connection") && " " + t.submitFailed}
           </p>
         )}
         {whatsapp && (

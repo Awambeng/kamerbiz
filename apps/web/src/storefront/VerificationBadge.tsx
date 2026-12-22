@@ -1,3 +1,4 @@
+import { request } from "../network/request.mjs";
 import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import type { Language } from "@/lib/language";
@@ -7,7 +8,7 @@ export function PublicVerificationBadge({ slug, language }: { slug: string; lang
     let active = true;
     const controller = new AbortController();
     setVerified(false);
-    void fetch("/api/v1/public/stores/" + encodeURIComponent(slug) + "/verification", {
+    void request("/api/v1/public/stores/" + encodeURIComponent(slug) + "/verification", {
       signal: controller.signal,
       cache: "no-store",
     })
