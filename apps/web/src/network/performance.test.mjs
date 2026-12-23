@@ -10,15 +10,29 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 let rows = [];
 const source = (await readFile(new URL("./Performance.tsx", import.meta.url), "utf8"))
-  .replace('import { useState } from "react";', "const useState = value => [value, () => {}];")
+  .replace(
+    'import { useState, type FormEvent } from "react";',
+    "const useState = value => [value, () => {}];",
+  )
+  .replace(
+    'import { Button } from "@/components/ui/button";',
+    'const Button = ({variant, ...props}) => globalThis.__promotionReact.createElement("button", props);',
+  )
+  .replace('import { Input } from "@/components/ui/input";', 'const Input = "input";')
+  .replace('import { Label } from "@/components/ui/label";', 'const Label = "label";')
+  .replace(
+    'import PromotionTraffic from "./PromotionTraffic";',
+    "const PromotionTraffic = () => null;",
+  )
+  .replace('"./promotion.mjs"', JSON.stringify(new URL("./promotion.mjs", import.meta.url).href))
   .replace(
     'import { formatMoney } from "@/lib/utils";',
     'const formatMoney = value => value + " FCFA";',
   )
   .replace('import { Card } from "@/components/ui/card";', 'const Card = "article";')
   .replace(
-    'import { Feedback, Pager, useResource } from "./data";',
-    "const Feedback = () => null; const Pager = () => null; const useResource = () => ({value: globalThis.__promotionRows()});",
+    'import { Feedback, Pager, selectClass, useResource } from "./data";',
+    'const Feedback = () => null; const Pager = () => null; const selectClass = ""; const useResource = path => ({value: path?.includes("promotion-filters") ? {categories: ["Goods"], vendors: [{slug: "example", name: "Example shop"}]} : globalThis.__promotionRows()});',
   )
   .replaceAll("window.location.origin", '"https://kamerbiz.test"');
 const result = await transformWithOxc(source, "Performance.tsx", { jsx: { runtime: "automatic" } });
@@ -30,6 +44,7 @@ const { default: Performance } = await import(
   "data:text/javascript;base64," + Buffer.from(code).toString("base64")
 );
 globalThis.__promotionRows = () => rows;
+globalThis.__promotionReact = React;
 const product = {
   id: "product-a",
   name: "Basket",
@@ -73,6 +88,10 @@ test("agents see product URLs, terms, earnings and comparable traffic in both la
     assert.match(html, /<dd>12<\/dd>/);
     assert.match(html, /<dd>8<\/dd>/);
     assert.match(html, /<details/);
+    assert.match(html, /wa.me/);
+    assert.match(html, /50[%\s]/);
+    assert.match(html, /name="availability"/);
+    assert.match(html, /name="sort"/);
   }
 });
 
@@ -83,6 +102,8 @@ test("paused products preserve earnings and immature traffic does not claim a co
   assert.match(html, /100 FCFA/);
   assert.match(html, /14 complete days/);
   assert.doesNotMatch(html, /Clicks · preceding 7 days/);
+  assert.doesNotMatch(html, /wa.me/);
+  assert.match(html, /disabled/);
 });
 
 test("vendor performance retains metrics without agent sharing controls", () => {

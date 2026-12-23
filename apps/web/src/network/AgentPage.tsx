@@ -184,6 +184,7 @@ function Offers({ language }: { language: Language }) {
         <Label>
           {t.category}
           <select
+            aria-label={t.category}
             name="category"
             className="h-10 w-full rounded-md border bg-background px-3 text-sm"
           >

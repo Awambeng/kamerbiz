@@ -228,3 +228,25 @@ handler while retaining the existing URLs and token. This is a future usability
 improvement; no shortened route or external shortening dependency is introduced
 here. Preview products through the direct product link so viewing details does
 not record a referral click.
+
+### Promotion workspace polish
+
+My promotions supports search, vendor/category/availability filters, and sorting
+by completed orders, lifetime clicks, payable plus recorded paid commissions, or
+product name. Filtering and sorting apply to the full agent-owned collection
+before pagination. Filter choices include saved unavailable products.
+
+Filters and sorting sit in a collapsible panel so mobile agents can reach their
+products quickly. Compact cards keep the current terms, 30-day window, earnings
+and referral URL visible. Available promotions have Copy link and WhatsApp actions. Copy failures
+show manual-copy guidance; unavailable promotions retain their URL/history but
+disable Copy and omit WhatsApp. The direct product link opens product details
+without creating a referral click.
+
+Expanded details explain the earnings states and show a 14-day traffic chart
+with accessible daily values. The chart loads only when expanded. Incomplete
+measurement days appear as unmeasured rather than zero. Weekly growth is shown
+only after the two comparison periods have complete coverage. A zero previous
+period with new clicks is labelled new traffic rather than an infinite
+percentage; two zero periods show no change. Daily charts and comparisons exclude
+today's incomplete Cameroon calendar day.

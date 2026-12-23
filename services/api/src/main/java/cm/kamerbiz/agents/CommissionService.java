@@ -338,8 +338,30 @@ public class CommissionService {
       BigDecimal paid) {}
 
   public List<PromotedProduct> agentPerformance(Jwt jwt, int page) {
+    return agentPerformance(jwt, page, "", "", "", "ALL", "orders");
+  }
+
+  public List<PromotedProduct> agentPerformance(
+      Jwt jwt,
+      int page,
+      String q,
+      String category,
+      String vendor,
+      String availability,
+      String sort) {
+    String ordering =
+        switch (sort) {
+          case "orders" -> "completed_orders DESC, attributed_orders DESC,id";
+          case "clicks" -> "clicks DESC,id";
+          case "earnings" -> "(payable+paid) DESC,id";
+          case "name" -> "lower(name),id";
+          default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid sort.");
+        };
+    if (!List.of("ALL", "AVAILABLE", "UNAVAILABLE").contains(availability)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid availability.");
+    }
     return db.sql(
-            "SELECT p.id,p.name,p.category,b.name AS business_name,b.slug AS store_slug,"
+            "WITH promotions AS (SELECT p.id,p.name,p.category,b.name AS business_name,b.slug AS store_slug,"
                 + "'/api/v1/public/referrals/'||l.token AS referral_url,"
                 + "coalesce(("
                 + agents.eligible()
@@ -364,10 +386,78 @@ public class CommissionService {
                 """
                 + EARNING_JOINS
                 + " WHERE l.agent_id=:agent GROUP BY p.id,b.id,pr.product_id,l.token,l.clicks,l.measured_clicks,t.recent_clicks,t.previous_clicks"
-                + RANKING)
+                + """
+                ) SELECT * FROM promotions
+                WHERE (:q='' OR strpos(lower(name||' '||business_name),lower(:q))>0)
+                  AND (:category='' OR lower(btrim(category))=lower(:category))
+                  AND (:vendor='' OR store_slug=:vendor)
+                  AND (:availability='ALL' OR available=(:availability='AVAILABLE'))
+                ORDER BY
+                """
+                + ordering
+                + " LIMIT 50 OFFSET :offset")
         .param("agent", agents.agentId(jwt))
+        .param("q", q.strip())
+        .param("category", category.strip())
+        .param("vendor", vendor.strip())
+        .param("availability", availability)
         .param("offset", AgentNetworkService.offset(page))
         .query(PromotedProduct.class)
+        .list();
+  }
+
+  public record PromotionVendor(String slug, String name) {}
+
+  public record PromotionFilters(List<String> categories, List<PromotionVendor> vendors) {}
+
+  public PromotionFilters promotionFilters(Jwt jwt) {
+    UUID agent = agents.agentId(jwt);
+    var categories =
+        db.sql(
+                """
+                SELECT min(btrim(p.category)) FROM referral_link l JOIN product p ON p.id=l.product_id
+                WHERE l.agent_id=? AND nullif(btrim(p.category),'') IS NOT NULL
+                GROUP BY lower(btrim(p.category)) ORDER BY lower(btrim(p.category))
+                """)
+            .param(agent)
+            .query(String.class)
+            .list();
+    var vendors =
+        db.sql(
+                """
+                SELECT DISTINCT b.slug,b.name FROM referral_link l JOIN product p ON p.id=l.product_id
+                JOIN business_account b ON b.id=p.business_id WHERE l.agent_id=? ORDER BY b.name,b.slug
+                """)
+            .param(agent)
+            .query(PromotionVendor.class)
+            .list();
+    return new PromotionFilters(categories, vendors);
+  }
+
+  public record DailyTraffic(LocalDate day, Long clicks) {}
+
+  public List<DailyTraffic> promotionTraffic(Jwt jwt, UUID product) {
+    UUID agent = agents.agentId(jwt);
+    boolean owned =
+        db.sql("SELECT EXISTS(SELECT 1 FROM referral_link WHERE agent_id=? AND product_id=?)")
+            .params(agent, product)
+            .query(Boolean.class)
+            .single();
+    if (!owned) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Promotion not found.");
+    return db.sql(
+            """
+            SELECT dates.day::date AS day,
+              CASE WHEN dates.day::date>(l.traffic_started_at AT TIME ZONE 'Africa/Douala')::date
+                THEN coalesce(d.clicks,0) ELSE NULL END AS clicks
+            FROM referral_link l
+            CROSS JOIN generate_series(
+              (statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-14,
+              (statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-1,interval '1 day') dates(day)
+            LEFT JOIN referral_daily_traffic d ON d.token=l.token AND d.day=dates.day::date
+            WHERE l.agent_id=? AND l.product_id=? ORDER BY dates.day
+            """)
+        .params(agent, product)
+        .query(DailyTraffic.class)
         .list();
   }
 

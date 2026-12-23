@@ -155,3 +155,22 @@ upserts serialize increments for each token/date. The two comparison periods
 are `[today-7,today)` and `[today-14,today-7)` using Africa/Douala dates. Comparison
 is enabled only when measurement began before the first comparison date;
 clients must check `trafficComparisonReady`. No historical traffic is backfilled.
+
+The agent performance endpoint accepts `q`, `category`, `vendor` (store slug),
+`availability` (`ALL`, `AVAILABLE`, `UNAVAILABLE`) and `sort` (`orders`, `clicks`,
+`earnings`, `name`) in addition to `page`. Defaults preserve the original order.
+`earnings` sorts by payable plus recorded paid commissions, excluding pending
+amounts. All filters apply before the 50-row page limit; sort values are
+allowlisted. Product ID breaks ranking ties.
+
+`GET /api/v1/agent/promotion-filters` returns `{categories, vendors}` from the
+signed-in agent's saved links, including unavailable products. Each vendor has
+`slug` and `name` fields. This differs from offer categories, which describe
+currently eligible discovery products across vendors.
+
+`GET /api/v1/agent/performance/{product}/traffic` returns the last 14 complete
+Cameroon calendar dates as `{day, clicks}`. Missing measured days return zero;
+days on or before the measurement-start date return null because they do not
+have complete coverage. Requesting another agent's unsaved product returns 404.
+The browser requests this series only when a promotion's details are expanded.
+No additional schema change is needed beyond V820.

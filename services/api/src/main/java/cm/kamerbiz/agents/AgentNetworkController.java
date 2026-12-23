@@ -167,8 +167,25 @@ public class AgentNetworkController {
 
   @GetMapping("/agent/performance")
   public List<CommissionService.PromotedProduct> agentPerformance(
-      @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {
-    return ledger.agentPerformance(jwt, page);
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "") @Size(max = 120) String q,
+      @RequestParam(defaultValue = "") @Size(max = 120) String category,
+      @RequestParam(defaultValue = "") @Size(max = 120) String vendor,
+      @RequestParam(defaultValue = "ALL") String availability,
+      @RequestParam(defaultValue = "orders") String sort) {
+    return ledger.agentPerformance(jwt, page, q, category, vendor, availability, sort);
+  }
+
+  @GetMapping("/agent/promotion-filters")
+  public CommissionService.PromotionFilters promotionFilters(@AuthenticationPrincipal Jwt jwt) {
+    return ledger.promotionFilters(jwt);
+  }
+
+  @GetMapping("/agent/performance/{product}/traffic")
+  public List<CommissionService.DailyTraffic> promotionTraffic(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID product) {
+    return ledger.promotionTraffic(jwt, product);
   }
 
   @GetMapping("/businesses/{business}/agent-performance")
