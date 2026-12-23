@@ -20,6 +20,7 @@ summary="SELECT 'orders',count(*),coalesce(sum(total_amount),0),coalesce(sum(ref
 UNION ALL SELECT 'items',count(*),coalesce(sum(line_total),0),coalesce(sum(quantity),0) FROM customer_order_item
 UNION ALL SELECT 'commissions',count(*),coalesce(sum(original_amount),0),coalesce(sum(amount),0) FROM agent_commission
 UNION ALL SELECT 'payouts',count(*),coalesce(sum(amount),0),0 FROM agent_payout
+UNION ALL SELECT 'payout_evidence',count(*),coalesce(sum(octet_length(contents)),0),0 FROM agent_payout_evidence
 UNION ALL SELECT 'allocations',count(*),coalesce(sum(amount),0),0 FROM payout_item
 UNION ALL SELECT 'members',count(*),count(*) FILTER (WHERE refund_grant),count(*) FILTER (WHERE export_grant) FROM business_membership
 UNION ALL SELECT 'notification_email',count(*),count(email_sent_at),coalesce(sum(email_attempts),0) FROM account_notification
@@ -55,11 +56,11 @@ restored_summary=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP
     echo 'Restored financial or migration totals differ from the synthetic source.' >&2
     exit 1
 }
-photo_checksum="SELECT agent_id::text,md5(photo) FROM agent_storefront WHERE photo IS NOT NULL UNION ALL SELECT business_id::text||kind,md5(encrypted_bytes) FROM verification_document ORDER BY 1"
+photo_checksum="SELECT agent_id::text,md5(photo) FROM agent_storefront WHERE photo IS NOT NULL UNION ALL SELECT business_id::text||kind,md5(encrypted_bytes) FROM verification_document UNION ALL SELECT payout_id::text,md5(contents) FROM agent_payout_evidence ORDER BY 1"
 original_photos=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d kamerbiz -Atc "$photo_checksum")
 restored_photos=$(infra/test/stack.sh exec -T postgres psql -X -v ON_ERROR_STOP=1 -U kamerbiz -d "$recovery_database" -Atc "$photo_checksum")
 [[ "$original_photos" == "$restored_photos" ]] || {
-    echo 'Restored photo or encrypted verification checksums differ from the synthetic source.' >&2
+    echo 'Restored photo, payout proof or encrypted verification checksums differ from the synthetic source.' >&2
     exit 1
 }
 echo "$restored_summary"

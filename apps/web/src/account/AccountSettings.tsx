@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, CheckCircle2, Mail, ShieldCheck, Store, UserRound } from "lucide-react";
 import { useAuth } from "@/auth/KeycloakProvider";
 import { useApi } from "@/auth/api";
@@ -47,6 +47,25 @@ export default function AccountSettings({
   const account = useResource<{ displayName: string; email: string; emailVerified: boolean }>(
     "/account",
   );
+  const [twoFactor, setTwoFactor] = useState<boolean | null>(null);
+  const [securityFailed, setSecurityFailed] = useState(false);
+  const [securityRevision, setSecurityRevision] = useState(0);
+  const { getTwoFactorStatus } = auth;
+  useEffect(() => {
+    let active = true;
+    setSecurityFailed(false);
+    setTwoFactor(null);
+    getTwoFactorStatus()
+      .then((value) => {
+        if (active) setTwoFactor(value);
+      })
+      .catch(() => {
+        if (active) setSecurityFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [getTwoFactorStatus, securityRevision]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
@@ -57,6 +76,21 @@ export default function AccountSettings({
           {fr ? "Gérez votre compte et vos préférences." : "Manage your account and preferences."}
         </p>
       </header>
+      {auth.actionStatus && (
+        <p role="status" className="rounded-xl border bg-card p-4 text-sm">
+          {auth.actionStatus === "success"
+            ? fr
+              ? "Modification du compte terminée."
+              : "Account update completed."
+            : auth.actionStatus === "cancelled"
+              ? fr
+                ? "Modification annulée."
+                : "Account update cancelled."
+              : fr
+                ? "Modification impossible. Réessayez."
+                : "Account update could not be completed. Try again."}
+        </p>
+      )}
       <Feedback language={language} loading={!account} status={account?.status} />
       <section
         aria-labelledby="settings-account"
@@ -85,7 +119,7 @@ export default function AccountSettings({
             <Button
               variant="outline"
               disabled={!account?.value}
-              onClick={() => auth.updateAccount("UPDATE_PROFILE", language)}
+              onClick={() => auth.updateAccount("UPDATE_EMAIL", language)}
             >
               {fr ? "Modifier l’e-mail" : "Change email"}
             </Button>
@@ -142,18 +176,52 @@ export default function AccountSettings({
             title={fr ? "Double authentification" : "Two-factor authentication"}
             description={
               fr
-                ? "Ajoutez un code de votre application d’authentification à la connexion."
-                : "Add a code from your authenticator app when signing in."
+                ? twoFactor === true
+                  ? "Application d’authentification configurée."
+                  : twoFactor === false
+                    ? "Aucune application d’authentification configurée."
+                    : securityFailed
+                      ? "État indisponible."
+                      : "Vérification de la configuration…"
+                : twoFactor === true
+                  ? "Authenticator app configured."
+                  : twoFactor === false
+                    ? "No authenticator app configured."
+                    : securityFailed
+                      ? "Status unavailable."
+                      : "Checking authenticator setup…"
             }
           >
             <Button
               variant="outline"
               onClick={() => auth.updateAccount("CONFIGURE_TOTP", language)}
             >
-              {fr ? "Configurer" : "Set up"}
+              {twoFactor
+                ? fr
+                  ? "Ajouter un appareil"
+                  : "Add authenticator"
+                : fr
+                  ? "Configurer"
+                  : "Set up"}
             </Button>
           </SettingRow>
         </div>
+        {securityFailed && (
+          <div role="alert" className="px-5 pb-4 text-sm">
+            <p>
+              {fr
+                ? "État de la double authentification indisponible."
+                : "Two-factor status unavailable."}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSecurityRevision((value) => value + 1)}
+            >
+              {fr ? "Réessayer" : "Try again"}
+            </Button>
+          </div>
+        )}
         <p className="border-t px-5 py-3 text-xs leading-relaxed text-muted-foreground sm:px-6">
           {fr
             ? "Les modifications du compte ouvrent un formulaire sécurisé, puis vous ramènent aux paramètres."

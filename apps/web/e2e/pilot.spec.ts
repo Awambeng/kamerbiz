@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 
@@ -667,15 +667,58 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await expect(vendor.getByText("Net verified revenue").locator("..")).toContainText("0 FCFA");
     await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();
     await expect(vendor.getByRole("heading", { name: "Balances by agent" })).toBeVisible();
+    await vendor.getByRole("button", { name: "FR", exact: true }).click();
+    await vendor.setViewportSize({ width: 390, height: 844 });
+    await expect(vendor.getByRole("table", { name: "Commissions", exact: true })).toBeVisible();
+    expect(await vendor.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await checkAccessibility(vendor);
+    await vendor.screenshot({
+      path: test.info().outputPath("commissions-fr-mobile.png"),
+      fullPage: true,
+    });
+    await vendor.setViewportSize({ width: 1280, height: 900 });
+    await vendor.getByRole("button", { name: "EN", exact: true }).click();
     await vendor.getByRole("button", { name: "Record a batch payout (1)" }).click();
     await expect(vendor.getByText(/QA Recipient/)).toBeVisible();
+    await vendor.setViewportSize({ width: 390, height: 844 });
+    await vendor.screenshot({ path: test.info().outputPath("payout-mobile.png"), fullPage: true });
+    expect(
+      await vendor.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        viewport: innerWidth,
+        overflowing: [...document.querySelectorAll("main *")]
+          .filter((element) => element.getBoundingClientRect().right > innerWidth)
+          .map((element) => element.tagName + "." + element.className)
+          .slice(0, 8),
+      })),
+    ).toMatchObject({ width: 390, viewport: 390 });
+    await checkAccessibility(vendor);
+    await vendor.setViewportSize({ width: 1280, height: 900 });
+
     await expect(vendor.getByRole("link", { name: "Dial *126#", exact: true })).toHaveAttribute(
       "href",
       "tel:*126%23",
     );
-    await vendor
-      .getByLabel("Payment screenshot (up to 2 MB)")
-      .setInputFiles({ name: "payout.png", mimeType: "image/png", buffer: galleryPng });
+    const proofInput = vendor.getByLabel("Payment screenshot (up to 2 MB)");
+    await proofInput.setInputFiles({
+      name: "oversized.png",
+      mimeType: "image/png",
+      buffer: Buffer.alloc(2097153),
+    });
+    await expect(
+      vendor.getByText("Choose a JPEG, PNG or WebP image up to 2 MB.", { exact: true }),
+    ).toBeVisible();
+    await expect(vendor.getByRole("button", { name: "Save record", exact: true })).toBeDisabled();
+    await proofInput.setInputFiles({
+      name: "payout.png",
+      mimeType: "image/png",
+      buffer: galleryPng,
+    });
+    await expect(
+      vendor.getByRole("img", { name: "Payment proof preview", exact: true }),
+    ).toBeVisible();
     await vendor.getByLabel("Transfer reference").fill("PAY-" + id);
     await vendor.getByLabel("Payment date").fill(new Date().toISOString().slice(0, 10));
     await vendor.getByRole("button", { name: "Save record" }).click();
@@ -1096,7 +1139,7 @@ test("physical sale previews agent earnings, recovers a lost response and suppor
     await agent.getByLabel("Name registered on the Mobile Money account").fill("Counter recipient");
     await agent.getByRole("button", { name: "Become a sales agent" }).click();
     const code = await agent.getByLabel("Your agent code", { exact: true }).inputValue();
-    expect(code).toMatch(/^KB-[A-F0-9]{12}$/);
+    expect(code).toMatch(/^[A-Z]{1,8}-[0-9]{6}$/);
     await owner.getByRole("button", { name: "Orders", exact: true }).click();
     await owner.getByRole("button", { name: "Record a sale", exact: true }).click();
     let dialog = owner.getByRole("dialog");
@@ -1279,6 +1322,7 @@ test("settlement schedules and agent receipt responses preserve separate financi
         { timeout: 20000 },
       )
       .toBe(1);
+    await owner.getByRole("button", { name: "Settings", exact: true }).click();
     await owner.getByText("Reminders and summaries", { exact: true }).click();
     const reminders = owner.getByRole("switch", {
       name: "Commission payment reminders",
@@ -1308,6 +1352,7 @@ test("settlement schedules and agent receipt responses preserve separate financi
         { timeout: 20000 },
       )
       .toBe(1);
+    await agent.getByRole("button", { name: "Settings", exact: true }).click();
     await agent.getByText("Reminders and summaries", { exact: true }).click();
     await expect(
       agent.getByRole("switch", { name: "Weekly business summaries", exact: true }),
@@ -1352,7 +1397,7 @@ test("settlement schedules and agent receipt responses preserve separate financi
       await route.abort("failed");
     });
     await agent.getByRole("button", { name: "Save response", exact: true }).click();
-    await expect(agent.getByRole("alert")).toContainText("Could not complete the request.");
+    await expect(agent.getByRole("alert")).toContainText("Connection interrupted.");
     await agent.unroute("**/api/v1/agent/payouts/*/response");
     const retrying = agent.waitForRequest(
       (request) => /\/response$/.test(request.url()) && request.method() === "POST",
@@ -1798,4 +1843,65 @@ test("verified signup, password recovery and email delivery survive SMTP failure
     await teammateContext.close();
     await rejectedContext.close();
   }
+});
+
+test("settings shows real authenticator status and returns from secure profile and email actions", async ({
+  page,
+}) => {
+  await register(page, "/", "Settings", randomBytes(4).toString("hex"));
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByText("No authenticator app configured.", { exact: true })).toBeVisible();
+  for (const language of ["en", "fr"] as const) {
+    await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(
+        page.getByRole("heading", {
+          name: language === "fr" ? "Paramètres" : "Settings",
+          exact: true,
+        }),
+      ).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await checkAccessibility(page);
+      await page.screenshot({
+        path: test.info().outputPath(`settings-${language}-${width}.png`),
+        fullPage: true,
+      });
+    }
+  }
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.getByRole("button", { name: "Change email", exact: true }).click();
+  await expect(page).toHaveURL(/localhost:18081/);
+  await expect(page.locator('input[name="email"]')).toBeVisible();
+  await page.locator('[name="cancel-aia"]').click();
+  await expect(page.getByText("Account update cancelled.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Edit profile", exact: true }).click();
+  await page.locator('input[name="firstName"]').fill("Updated");
+  await page.locator('button[type="submit"], input[type="submit"]').first().click();
+  await expect(page.getByText("Account update completed.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Updated Pilot", { exact: true }).first()).toBeVisible();
+  await page.route("**/account/credentials?type=otp", (route) => route.fulfill({ status: 503 }));
+  await page.reload();
+  await expect(page.getByText("Two-factor status unavailable.", { exact: true })).toBeVisible();
+  await page.unroute("**/account/credentials?type=otp");
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByText("No authenticator app configured.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Set up", exact: true }).click();
+  await page.locator("#mode-manual").click();
+  const secret = (await page.locator("#kc-totp-secret-key").innerText()).replace(/\s/g, "");
+  const bits = [...secret]
+    .map((char) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(char).toString(2).padStart(5, "0"))
+    .join("");
+  const bytes = Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const digest = createHmac("sha1", bytes).update(counter).digest();
+  const offset = digest[digest.length - 1] & 15;
+  const otp = ((digest.readUInt32BE(offset) & 0x7fffffff) % 1000000).toString().padStart(6, "0");
+  await page.locator("#totp").fill(otp);
+  await page.locator("#userLabel").fill("Synthetic test authenticator");
+  await page.locator("#saveTOTPBtn").click();
+  await expect(page.getByText("Authenticator app configured.", { exact: true })).toBeVisible();
 });

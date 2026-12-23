@@ -40,6 +40,8 @@ async function ledger({
 } = {}) {
   const row = { ...commission, status, businessPhone, settled };
   const state = [
+    "",
+    false,
     "commissions",
     0,
     selected ? row : null,
@@ -63,6 +65,7 @@ async function ledger({
       React.createElement(tag, props, children);
   globalThis.__ledgerMocks = {
     Fragment: React.Fragment,
+    useEffect: () => {},
     useState: () => [state[index++], () => {}],
     useApi: () => async () => {},
     UI: {
@@ -103,8 +106,8 @@ async function ledger({
       'const dueDate = value => value; const wholeMoney = value => value + " FCFA";',
     )
     .replace(
-      /import \{ Fragment, useState, type FormEvent \} from "react";/,
-      "const { Fragment, useState } = globalThis.__ledgerMocks;",
+      /import \{ Fragment, useEffect, useState, type FormEvent \} from "react";/,
+      "const { Fragment, useEffect, useState } = globalThis.__ledgerMocks;",
     )
     .replace(
       /import \{ useApi \} from "@\/auth\/api";/,

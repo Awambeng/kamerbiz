@@ -1,4 +1,5 @@
 import Keycloak from "keycloak-js";
+import { request } from "@/network/request.mjs";
 import {
   createContext,
   useCallback,
@@ -22,6 +23,8 @@ type AuthContextValue = {
       "UPDATE_PROFILE" | "UPDATE_PASSWORD" | "UPDATE_EMAIL" | "VERIFY_EMAIL" | "CONFIGURE_TOTP",
     locale: string,
   ) => void;
+  actionStatus: "success" | "cancelled" | "error" | null;
+  getTwoFactorStatus: () => Promise<boolean>;
   signOut: () => void;
   getAccessToken: () => Promise<string>;
 };
@@ -43,6 +46,7 @@ let initialization: Promise<boolean> | undefined;
 export function KeycloakProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(configured);
   const [authenticated, setAuthenticated] = useState(false);
+  const [actionStatus, setActionStatus] = useState<"success" | "cancelled" | "error" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,6 +54,9 @@ export function KeycloakProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     const client = keycloak;
+    client.onActionUpdate = (status) => {
+      if (active) setActionStatus(status);
+    };
     client.onAuthLogout = () => {
       if (active) setAuthenticated(false);
     };
@@ -79,6 +86,7 @@ export function KeycloakProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
+      client.onActionUpdate = undefined;
       client.onAuthLogout = undefined;
       client.onAuthRefreshError = undefined;
     };
@@ -117,13 +125,30 @@ export function KeycloakProvider({ children }: { children: ReactNode }) {
       loading,
       displayName: keycloak?.tokenParsed?.name ?? keycloak?.tokenParsed?.preferred_username ?? null,
       error,
+      actionStatus,
+      getTwoFactorStatus: async () => {
+        const response = await request(
+          `${keycloak!.authServerUrl}/realms/${encodeURIComponent(keycloak!.realm!)}/account/credentials?type=otp`,
+          { headers: { Accept: "application/json" } },
+          { getAccessToken },
+        );
+        if (!response.ok) throw new Error("Credential status unavailable");
+        const groups = (await response.json()) as {
+          type: string;
+          userCredentialMetadatas?: unknown[];
+        }[];
+        const otp = groups.find((group) => group.type === "otp");
+        if (!otp || !Array.isArray(otp.userCredentialMetadatas))
+          throw new Error("Credential status unavailable");
+        return otp.userCredentialMetadatas.length > 0;
+      },
       register,
       updateAccount: (action, locale) => {
         void keycloak
           ?.login({
             action,
             locale,
-            redirectUri: window.location.origin + window.location.pathname,
+            redirectUri: window.location.origin + window.location.pathname + window.location.search,
           })
           .catch(() => setError("identity"));
       },
@@ -131,7 +156,7 @@ export function KeycloakProvider({ children }: { children: ReactNode }) {
       signOut,
       getAccessToken,
     }),
-    [authenticated, error, getAccessToken, loading, register, signIn, signOut],
+    [actionStatus, authenticated, error, getAccessToken, loading, register, signIn, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

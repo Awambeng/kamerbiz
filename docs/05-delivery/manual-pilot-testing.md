@@ -989,3 +989,22 @@ Codes: **UX** = interface checks; **X** = access and permissions.
 ## What this guide does not cover
 
 The cases describe supported behavior. Self-service Meta Embedded Signup, loyalty, coupons and back-in-stock campaigns are future work and have no current acceptance cases.
+
+## Settings, payout proof and receipt polish
+
+Use fictional accounts and payment images. Never send money for these cases.
+
+| Case | Steps                                                                                                        | Expected result                                                                                                         |
+| ---- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| UX20 | Open Settings as owner, manager and agent.                                                                   | Owner shop links, limited manager links and agent payout link match each role.                                          |
+| UX21 | Repeat Settings at 320, 390 and 1280 pixels in English and French; tab through controls.                     | No horizontal overflow; visible focus and readable labels. Repeat on physical iPhone Safari before production approval. |
+| UX22 | Choose Change email, then cancel the secure form.                                                            | Dedicated email form; return to Settings with cancellation feedback.                                                    |
+| UX23 | Edit the profile of a disposable account, save and return.                                                   | Completion feedback and updated name.                                                                                   |
+| UX24 | Open Settings with no authenticator configured; configure one using the secure flow and return.              | Status changes from no authenticator to configured. Cancelling setup must not claim it is configured.                   |
+| UX25 | Temporarily block the identity credentials GET in browser developer tools; open Settings, unblock and retry. | Status unavailable and retry; no false enabled/disabled claim.                                                          |
+| UX26 | Select a valid payout screenshot in the payout form and the history upload.                                  | Preview appears; replacing the file updates it; upload is disabled while saving.                                        |
+| UX27 | Select an empty file, unsupported type or image larger than 2 MB.                                            | Clear validation; invalid proof cannot be submitted.                                                                    |
+| UX28 | Delay proof retrieval and click View proof.                                                                  | Loading feedback and disabled button until complete; failure allows retry.                                              |
+| UX29 | Place a pickup order with a configured charge; inspect and download receipt.                                 | Delivery and withdrawal amounts match checkout and downloaded receipt. Tracking link in download opens that order.      |
+| UX30 | Place a delivery order; compare line items, delivery, charge and total.                                      | Receipt total matches the server-confirmed order; no double charge.                                                     |
+| UX31 | Run the isolated browser/workload recovery script after a payout proof is uploaded.                          | Source/restored proof counts, byte lengths and checksums match, alongside financial history.                            |

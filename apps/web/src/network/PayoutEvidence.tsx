@@ -26,6 +26,8 @@ export default function PayoutEvidence({
   onChanged?: () => void;
 }) {
   const api = useApi();
+  const [preview, setPreview] = useState("");
+  const [fileError, setFileError] = useState(false);
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,13 +37,19 @@ export default function PayoutEvidence({
     },
     [url],
   );
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
   if (!hasEvidence)
     return businessId && canUpload ? (
       <form
         className="mt-3 space-y-2"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (busy) return;
+          if (busy || fileError || !preview) return;
           const body = new FormData(event.currentTarget);
           setBusy(true);
           setFailed(false);
@@ -63,9 +71,46 @@ export default function PayoutEvidence({
           {language === "fr"
             ? "Ajouter la preuve (2 Mo maximum)"
             : "Attach payment proof (up to 2 MB)"}
-          <Input required name="evidence" type="file" accept="image/png,image/jpeg,image/webp" />
+          <Input
+            required
+            name="evidence"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={busy}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              setFailed(false);
+              const invalid = Boolean(
+                file &&
+                (!["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+                  file.size === 0 ||
+                  file.size > 2097152),
+              );
+              setFileError(invalid);
+              setPreview(file && !invalid ? URL.createObjectURL(file) : "");
+            }}
+          />
         </Label>
-        <Button size="sm" disabled={busy}>
+        {preview && (
+          <img
+            src={preview}
+            alt={language === "fr" ? "Aperçu de la preuve" : "Payment proof preview"}
+            className="max-h-48 w-full rounded-lg object-contain"
+          />
+        )}
+        {fileError && (
+          <p role="alert" className="text-sm text-destructive">
+            {language === "fr"
+              ? "Choisissez une image JPEG, PNG ou WebP de 2 Mo maximum."
+              : "Choose a JPEG, PNG or WebP image up to 2 MB."}
+          </p>
+        )}
+        {busy && (
+          <p role="status" className="text-sm">
+            {language === "fr" ? "Envoi de la preuve…" : "Uploading proof…"}
+          </p>
+        )}
+        <Button size="sm" disabled={busy || fileError || !preview}>
           {language === "fr" ? "Enregistrer la preuve" : "Save proof"}
         </Button>
         {failed && (
@@ -82,7 +127,10 @@ export default function PayoutEvidence({
       <Button
         variant="outline"
         size="sm"
+        disabled={busy}
         onClick={async () => {
+          if (busy) return;
+          setBusy(true);
           setFailed(false);
           try {
             const response = await api(
@@ -92,10 +140,18 @@ export default function PayoutEvidence({
             setUrl(URL.createObjectURL(await response.blob()));
           } catch {
             setFailed(true);
+          } finally {
+            setBusy(false);
           }
         }}
       >
-        {language === "fr" ? "Voir la preuve" : "View payment proof"}
+        {busy
+          ? language === "fr"
+            ? "Chargement…"
+            : "Loading…"
+          : language === "fr"
+            ? "Voir la preuve"
+            : "View payment proof"}
       </Button>
       {failed && (
         <p role="alert">

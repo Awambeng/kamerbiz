@@ -78,6 +78,8 @@ test("mobile guest can inspect the logo and download an itemized receipt with di
   expect(html).toContain("Withdrawal charge: 100 FCFA");
   expect(html).toContain("22/12/2026");
   expect(html).toContain("payment is subject to the seller");
+  expect(html).toContain('href="http://localhost:15173/order-status/synthetic"');
+  await expect(page.locator("dl").getByText("Withdrawal charge", { exact: true })).toBeVisible();
 });
 
 test("mobile landing footer ends the document and layout shifts stay within the good threshold", async ({

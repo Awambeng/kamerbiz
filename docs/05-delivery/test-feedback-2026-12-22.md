@@ -43,14 +43,28 @@ The local API was restarted with its existing configuration and applied migratio
 
 ## Settings layout follow-up
 
-Settings now separates account details, security, shop navigation, notification preferences and account deletion. Actions use aligned rows on desktop and stack on phones. Account actions continue through the themed identity forms and return to Settings. The two-factor row offers setup without claiming that an authenticator is already enabled; no credential-status API is implemented here.
+Settings now separates account details, security, shop navigation, notification preferences and account deletion. Actions use aligned rows on desktop and stack on phones. Account actions continue through the themed identity forms and return to Settings. The two-factor row offers setup without claiming that an authenticator is already enabled; authenticator status is read from Keycloak’s authenticated account credential metadata, with unavailable/retry feedback.
 
 To check this change:
 
 1. Open Settings as an owner and as an agent. Confirm the correct shop or payout links appear. A non-owner must not see owner-only shop shortcuts.
 2. Repeat in English and French at phone and desktop widths. Check long names and email addresses wrap without horizontal scrolling; tab through every action.
-3. Open Edit profile, Change email, Change password and Set up two-factor authentication. Complete or cancel each secure flow and confirm return to Settings. Profile and email currently use the realm's profile action; successful email changes must follow the realm's verification policy.
+3. Open Edit profile, Change email, Change password and Set up two-factor authentication. Complete or cancel each secure flow and confirm return to Settings. Email uses the dedicated UPDATE_EMAIL action; successful changes must follow the realm’s verification policy.
 4. With an unverified test account, check that Verify email appears. A verified account should show its verified status instead.
 5. Change a notification preference and refresh to confirm it persists. Cancel account deletion and confirm the account remains accessible. Use a disposable account to test submitting deletion.
 
 Password, email verification and authenticator enrollment remain identity-provider flows. Replacing them with embedded client forms requires a separate supported identity integration, reauthentication and credential lifecycle work; it is not part of this layout change.
+
+## Production polish follow-up
+
+- Email changes use UPDATE_EMAIL, enabled in both imports and the existing-realm helper. Settings displays Keycloak action completion/cancellation feedback and reads only the current user’s OTP credential metadata. The web client receives the narrow account view-profile scope; no administrator credentials or credential mutation API is added.
+- Payout screenshots have previews and validation before submission. Saving/loading controls prevent repeated interaction; failures allow retry. Progress is an indeterminate uploading/saving state, not a fabricated percentage.
+- Customer receipts show delivery and withdrawal charges; downloaded HTML includes a clickable tracking link.
+- Recovery compares payout proof count, byte length and per-record checksum. Mailpit instructions match default development startup.
+- UX20–UX31 cover the follow-up. Physical Safari, external provider delivery, intended-host recovery and owner acceptance remain pending.
+
+Existing installations must run the updated `infra/keycloak/apply-feedback.py` with their private administrator environment to enable UPDATE_EMAIL and account view-profile scope for the web client. Users must sign in again to receive the updated role scope. The helper preserves existing Google credentials and SMTP settings.
+
+Latest combined regression (23 December): 222 backend tests, 55 frontend tests, 11 identity configuration checks and all 17 browser journeys passed. Workload: 32 orders/four workers in 2.915 seconds. Recovery: verified in 2 seconds, 37 migrations, including four private payout proof checksums. The prepared manual guide contains 388 distinct case identifiers; manual owner acceptance remains pending.
+
+Two additional focused browser journeys passed after adding French commission-table and mobile payout-form checks. The expanded payout form exposed a grid minimum-width issue; a constrained single-column grid fixed it. Captured French Settings (320 pixels), French commissions (390 pixels) and the payout form were visually reviewed. Keyboard/accessibility and overflow checks passed. This is Chromium viewport coverage, not a physical Safari test.

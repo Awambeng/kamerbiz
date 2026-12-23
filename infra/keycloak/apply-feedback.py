@@ -29,6 +29,10 @@ def configure(env=os.environ):
     clients = api("/clients?clientId=kamerbiz-web")
     for client in clients:
         api("/clients/" + client["id"], "PUT", {"fullScopeAllowed": False})
+    account_client = api("/clients?clientId=account")[0]
+    view_role = api("/clients/" + account_client["id"] + "/roles/view-profile")
+    for client in clients:
+        api("/clients/" + client["id"] + "/scope-mappings/clients/" + account_client["id"], "POST", [view_role])
     for action in api("/authentication/required-actions"):
         if action["alias"] == "UPDATE_EMAIL":
             action["enabled"] = True

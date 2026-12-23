@@ -1,4 +1,4 @@
-import { Fragment, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import PayoutEvidence from "./PayoutEvidence";
 import PayoutResponse, { receiptLabel } from "./PayoutResponse";
 import { dueDate, wholeMoney } from "./Settlement";
@@ -201,6 +201,14 @@ export default function Ledger({
   const api = useApi();
   const t = words[language];
   const base = businessId ? "/businesses/" + businessId : "/agent";
+  const [proofPreview, setProofPreview] = useState("");
+  const [proofInvalid, setProofInvalid] = useState(false);
+  useEffect(
+    () => () => {
+      if (proofPreview) URL.revokeObjectURL(proofPreview);
+    },
+    [proofPreview],
+  );
   const [view, setView] = useState<"commissions" | "payouts">(payout ? "payouts" : "commissions");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Commission | null>(null);
@@ -260,6 +268,10 @@ export default function Ledger({
     historyId ? base + "/commissions/" + historyId + "/events" : null,
     mutation.revision,
   );
+  useEffect(() => {
+    setProofPreview("");
+    setProofInvalid(false);
+  }, [selected?.id]);
   const siblings = (batch ?? commissions?.value ?? []).filter(
     (row) =>
       selected &&
@@ -277,7 +289,7 @@ export default function Ledger({
   const resource = view === "commissions" ? commissions : payouts;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected || mutation.busy) return;
+    if (!selected || mutation.busy || proofInvalid) return;
     const form = new FormData(event.currentTarget);
     await mutation.run(async () => {
       if (action === "payout" && businessId) {
@@ -322,7 +334,10 @@ export default function Ledger({
   }
   function recordForm(c: Commission) {
     return (
-      <form onSubmit={submit} className="grid max-w-md gap-3 pt-2">
+      <form
+        onSubmit={submit}
+        className="grid w-full min-w-0 max-w-md grid-cols-[minmax(0,1fr)] gap-3 pt-2 [&_input]:min-w-0 [&_label]:min-w-0"
+      >
         {action === "payout" ? (
           <>
             <p className="text-sm">
@@ -386,8 +401,38 @@ export default function Ledger({
               {language === "fr"
                 ? "Capture du paiement (2 Mo maximum)"
                 : "Payment screenshot (up to 2 MB)"}
-              <Input name="evidence" type="file" accept="image/png,image/jpeg,image/webp" />
+              <Input
+                name="evidence"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={mutation.busy}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  const invalid = Boolean(
+                    file &&
+                    (!["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+                      file.size > 2097152 ||
+                      file.size === 0),
+                  );
+                  setProofInvalid(invalid);
+                  setProofPreview(file && !invalid ? URL.createObjectURL(file) : "");
+                }}
+              />
             </Label>
+            {proofPreview && (
+              <img
+                src={proofPreview}
+                alt={language === "fr" ? "Aperçu de la preuve" : "Payment proof preview"}
+                className="max-h-48 w-full rounded-lg object-contain"
+              />
+            )}
+            {proofInvalid && (
+              <p role="alert" className="text-sm text-destructive">
+                {language === "fr"
+                  ? "Choisissez une image JPEG, PNG ou WebP de 2 Mo maximum."
+                  : "Choose a JPEG, PNG or WebP image up to 2 MB."}
+              </p>
+            )}
             <Label>
               {t.reference}
               <Input required maxLength={100} name="reference" />
@@ -414,7 +459,12 @@ export default function Ledger({
           </Label>
         )}
         <div className="flex gap-2">
-          <Button type="submit" disabled={mutation.busy}>
+          {mutation.busy && (
+            <p role="status" className="text-sm">
+              {language === "fr" ? "Enregistrement…" : "Saving…"}
+            </p>
+          )}
+          <Button type="submit" disabled={mutation.busy || proofInvalid}>
             {t.save}
           </Button>
           <Button

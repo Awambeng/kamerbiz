@@ -37,13 +37,14 @@ export default function CustomerReceipt({
     "",
     new URL(order.statusUrl, window.location.origin).href,
   ];
+  const trackingUrl = new URL(order.statusUrl, window.location.origin).href;
   function download() {
     const escape = (value: string) =>
       value.replace(
         /[&<>"']/g,
         (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!,
       );
-    const html = `<!doctype html><html lang="${language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(order.reference)}</title><style>body{font:16px system-ui,sans-serif;color:#1f1f1f;max-width:640px;margin:40px auto;padding:24px;border:1px solid #ddd}h1{font-size:22px;color:#24523d}pre{white-space:pre-wrap;font:inherit;line-height:1.8}button{padding:12px}@media print{button{display:none}body{border:0;margin:0}}</style><h1>KamerBiz · ${escape(storeName)}</h1><pre>${escape(lines.join("\n"))}</pre><button onclick="window.print()">${fr ? "Imprimer / Enregistrer en PDF" : "Print / Save as PDF"}</button></html>`;
+    const html = `<!doctype html><html lang="${language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(order.reference)}</title><style>body{font:16px system-ui,sans-serif;color:#1f1f1f;max-width:640px;margin:40px auto;padding:24px;border:1px solid #ddd}h1{font-size:22px;color:#24523d}pre{white-space:pre-wrap;font:inherit;line-height:1.8}button{padding:12px}@media print{button{display:none}body{border:0;margin:0}}</style><h1>KamerBiz · ${escape(storeName)}</h1><pre>${escape(lines.join("\n"))}</pre><p><a href="${escape(trackingUrl)}">${fr ? "Suivre la commande" : "Track order"}</a></p><button onclick="window.print()">${fr ? "Imprimer / Enregistrer en PDF" : "Print / Save as PDF"}</button></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
@@ -69,6 +70,16 @@ export default function CustomerReceipt({
           </li>
         ))}
       </ul>
+      <dl className="space-y-2 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt>{fr ? "Livraison" : "Delivery"}</dt>
+          <dd>{formatMoney(order.deliveryFee ?? 0)}</dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt>{fr ? "Frais de retrait" : "Withdrawal charge"}</dt>
+          <dd>{formatMoney(order.withdrawalFee ?? 0)}</dd>
+        </div>
+      </dl>
       <p className="font-semibold">Total: {formatMoney(order.total)}</p>
       <p className="text-xs text-muted-foreground">{help}</p>
       <Button type="button" variant="outline" onClick={download}>
