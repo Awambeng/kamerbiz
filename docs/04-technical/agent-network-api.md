@@ -120,3 +120,15 @@ The optional API SMTP sender is controlled by `APP_NOTIFICATIONS_EMAIL_ENABLED` 
 `POST /api/v1/admin/email-delivery/{notificationId}/retry` atomically requeues only an eligible unsent alert that exhausted eight attempts and audits `EMAIL_RETRY`. A stale, duplicate, disabled, expired, already accepted or in-app-only request returns 409. The worker retains `FOR UPDATE SKIP LOCKED` and exponential backoff. SMTP acknowledgement loss can still produce duplicates; this is an at-least-once send attempt policy.
 
 Team invitation creation marks delivery pending only when email is enabled. A post-commit listener in a new transaction skips revoked/expired invitations and records acceptance or safe failure. Its raw bearer token is never persisted for automatic resend. Owners receive `emailStatus` with pending invitations and can renew or share the freshly created link after failure. Keycloak verification/recovery SMTP remains a separate identity-server concern.
+
+## Private payout evidence
+
+| Method and path                                                | Access and behavior                                                                                                                                                                                                                |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/businesses/{business}/payouts/{payout}/evidence` | Active shop owner; multipart `evidence`, JPEG/PNG/WebP up to 2,097,152 bytes. Validates image content and decoded dimensions. Returns 204; identical-byte retries are idempotent, different evidence after attachment returns 409. |
+| `GET /api/v1/businesses/{business}/payouts/{payout}/evidence`  | Active paying shop owner; returns the image only for a payout belonging to that business.                                                                                                                                          |
+| `GET /api/v1/agent/payouts/{payout}/evidence`                  | Receiving agent only; another agent cannot retrieve the image.                                                                                                                                                                     |
+
+Reads return the stored image content type, `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. There is no public proof URL. Proof attachment records evidence of an external transfer; it does not initiate or independently verify payment. Receipt confirmation/dispute remains a separate agent action.
+
+Browser previews check raster signatures and decode into a canvas; uploaded files never become preview document URLs. Saving waits for decoding. The original file is still independently validated by the server. See UX26–UX28 for guided acceptance.

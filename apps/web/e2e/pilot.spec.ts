@@ -1905,6 +1905,13 @@ test("settings shows real authenticator status and returns from secure profile a
   await register(page, "/", "Settings", randomBytes(4).toString("hex"));
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByText("No authenticator app configured.", { exact: true })).toBeVisible();
+  await page.route("**/api/v1/account", (route) => route.fulfill({ status: 503 }));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Edit profile", exact: true })).toBeDisabled();
+  await expect(page.getByRole("alert")).toContainText("Could not complete the request.");
+  await page.unroute("**/api/v1/account");
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit profile", exact: true })).toBeEnabled();
   for (const language of ["en", "fr"] as const) {
     await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
     for (const width of [320, 390, 1280]) {

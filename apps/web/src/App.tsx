@@ -861,7 +861,7 @@ function BusinessWorkspace() {
               className="rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               href="#questions"
             >
-              {language === "fr" ? "Questions" : "Questions"}
+              Questions
             </a>
           </nav>
           <div className="flex shrink-0 items-center gap-2">

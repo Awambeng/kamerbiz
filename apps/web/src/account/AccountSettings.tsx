@@ -34,8 +34,10 @@ export default function AccountSettings({ language }: { language: "en" | "fr" })
   const auth = useAuth();
   const api = useApi();
   const fr = language === "fr";
+  const [accountRevision, setAccountRevision] = useState(0);
   const account = useResource<{ displayName: string; email: string; emailVerified: boolean }>(
     "/account",
+    accountRevision,
   );
   const [twoFactor, setTwoFactor] = useState<boolean | null>(null);
   const [securityFailed, setSecurityFailed] = useState(false);
@@ -81,7 +83,12 @@ export default function AccountSettings({ language }: { language: "en" | "fr" })
                 : "Account update could not be completed. Try again."}
         </p>
       )}
-      <Feedback language={language} loading={!account} status={account?.status} />
+      <Feedback
+        language={language}
+        loading={!account}
+        status={account?.status}
+        retry={() => setAccountRevision((value) => value + 1)}
+      />
       <section
         aria-labelledby="settings-account"
         className="overflow-hidden rounded-2xl border bg-card"

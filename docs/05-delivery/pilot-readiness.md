@@ -2,7 +2,9 @@
 
 **Production pilot approval remains pending.** The [14 December regression report](regression-2026-12-14.md) records the earlier baseline. The pilot branch now also includes sales downloads, shop teams and a customer workspace. The [manual testing guide](manual-pilot-testing.md) covers the owner and teammate workflows. The remaining production-environment checks are listed below.
 
-Work item [#26](https://github.com/Awambeng/kamerbiz/issues/26). Baseline checkout commit `0726569` adds reservations beyond master. Existing review decisions in issues #10, #15, #17, #19 and #22 govern identity, products, orders, payments and vendor reporting.
+**Current regression reference:** [PR #56](https://github.com/Awambeng/kamerbiz/pull/56) records the validated revisions and complete check rollup. The latest completed baseline passed 222 backend tests, 58 frontend tests and all 18 browser journeys. All 10 PR checks passed, including the separate CodeQL security gate. The guided manual document contains 391 distinct case identifiers. See the [current feedback and validation notes](test-feedback-2026-12-22.md) for subsequent changes. Dated checkpoints below retain their historical counts; they are not the latest totals. Manual owner acceptance and production-environment gates remain pending.
+
+Work item [#26](https://github.com/Awambeng/kamerbiz/issues/26). Baseline checkout commit `0726569` introduced reservations. Existing review decisions in issues #10, #15, #17, #19 and #22 govern identity, products, orders, payments and vendor reporting.
 
 | Requirement                    | Baseline and work to verify                                                                                                                                                               |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
