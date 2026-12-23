@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, CheckCircle2, Mail, ShieldCheck, Store, UserRound } from "lucide-react";
+import { CheckCircle2, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { useAuth } from "@/auth/KeycloakProvider";
 import { useApi } from "@/auth/api";
 import { Button } from "@/components/ui/button";
@@ -30,17 +30,7 @@ function SettingRow({
   );
 }
 
-export default function AccountSettings({
-  language,
-  shop,
-  agent,
-  navigate,
-}: {
-  language: "en" | "fr";
-  shop?: { name: string; owner: boolean };
-  agent?: boolean;
-  navigate: (section: "profile" | "payments" | "team" | "whatsapp" | "commissions") => void;
-}) {
+export default function AccountSettings({ language }: { language: "en" | "fr" }) {
   const auth = useAuth();
   const api = useApi();
   const fr = language === "fr";
@@ -228,64 +218,6 @@ export default function AccountSettings({
             : "Account changes open a secure form, then return you to Settings."}
         </p>
       </section>
-      {shop && (
-        <section
-          aria-labelledby="settings-shop"
-          className="overflow-hidden rounded-2xl border bg-card"
-        >
-          <div className="flex items-center gap-3 border-b px-5 py-4 sm:px-6">
-            <Store aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-            <h2 id="settings-shop" className="min-w-0 break-words font-semibold">
-              {shop.name}
-            </h2>
-          </div>
-          <div className="divide-y px-5 sm:px-6">
-            {(
-              [
-                [
-                  "profile",
-                  fr ? "Profil de la boutique et livraison" : "Shop profile and delivery",
-                ],
-                ...(shop.owner
-                  ? [
-                      [
-                        "payments",
-                        fr ? "Moyens de paiement et frais" : "Payment methods and charges",
-                      ],
-                      [
-                        "commissions",
-                        fr
-                          ? "Commissions et calendrier des versements"
-                          : "Commission terms and payout schedule",
-                      ],
-                      ["team", fr ? "Équipe" : "Team"],
-                      ["whatsapp", "WhatsApp"],
-                    ]
-                  : []),
-              ] as [Parameters<typeof navigate>[0], string][]
-            ).map(([section, label]) => (
-              <button
-                key={section}
-                type="button"
-                onClick={() => navigate(section)}
-                className="flex w-full items-center justify-between gap-4 py-4 text-left text-sm transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <span>{label}</span>
-                <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      {agent && (
-        <a
-          href="/agent?tab=profile"
-          className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-5 text-sm font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {fr ? "Coordonnées de versement et code agent" : "Payout details and agent code"}
-          <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-        </a>
-      )}
       <AttentionPreferences language={language} />
       <div className="space-y-3 rounded-2xl border bg-card p-5 sm:p-6">
         <h2 className="font-semibold">{fr ? "Suppression du compte" : "Account deletion"}</h2>

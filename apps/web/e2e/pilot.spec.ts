@@ -317,7 +317,9 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     ).toBeVisible();
     await expect(
       vendor.getByRole("button", { name: "Payment methods and charges", exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
+    await expect(vendor.locator("#settings-shop")).toHaveCount(0);
+    await expect(vendor.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
     await vendor.goto(returnToProducts);
     const galleryPng = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",

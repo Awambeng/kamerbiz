@@ -1,5 +1,28 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+
+async function signedOut(page: Page) {
+  // Simulate an unauthenticated SSO result without using a real account or session.
+  await page.route("**/protocol/openid-connect/3p-cookies/step1.html", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<script>parent.postMessage("supported", "*")</script>',
+    }),
+  );
+  await page.route("**/protocol/openid-connect/auth?**", (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({
+      status: 302,
+      headers: {
+        Location:
+          url.searchParams.get("redirect_uri") +
+          "#error=login_required&state=" +
+          url.searchParams.get("state"),
+      },
+    });
+  });
+}
 
 test("mobile guest can inspect the logo and download an itemized receipt with disclosed charges", async ({
   page,
@@ -96,25 +119,7 @@ test("mobile landing footer ends the document and layout shifts stay within the 
           ).value;
     }).observe({ type: "layout-shift", buffered: true });
   });
-  // Simulate an unauthenticated SSO result without using a real account or session.
-  await page.route("**/protocol/openid-connect/3p-cookies/step1.html", (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: '<script>parent.postMessage("supported", "*")</script>',
-    }),
-  );
-  await page.route("**/protocol/openid-connect/auth?**", (route) => {
-    const url = new URL(route.request().url());
-    return route.fulfill({
-      status: 302,
-      headers: {
-        Location:
-          url.searchParams.get("redirect_uri") +
-          "#error=login_required&state=" +
-          url.searchParams.get("state"),
-      },
-    });
-  });
+  await signedOut(page);
   await page.goto("/");
   await expect(
     page.getByRole("button", { name: "Register a business", exact: true }),
@@ -132,4 +137,67 @@ test("mobile landing footer ends the document and layout shifts stay within the 
   expect(layout.width).toBe(layout.viewport);
   expect(layout.cls).toBeLessThanOrEqual(0.1);
   console.log("Mobile landing CLS:", layout.cls);
+});
+
+test("landing explains each account type, FAQ and registration in both languages", async ({
+  page,
+}) => {
+  await signedOut(page);
+  for (const agent of [false, true]) {
+    await page.goto(agent ? "/agent" : "/");
+    for (const language of ["en", "fr"] as const) {
+      await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
+      const title = agent
+        ? language === "fr"
+          ? "Recommandez des produits. Suivez vos gains."
+          : "Share products. Keep track of what you earn."
+        : language === "fr"
+          ? "Faites avancer votre boutique. Gardez une vue d’ensemble."
+          : "Keep your shop moving. Keep the details together.";
+      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await expect(page.locator("#how-it-works li")).toHaveCount(3);
+      const question = page.locator("#questions summary").nth(2);
+      await question.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#questions details").nth(2)).toHaveAttribute("open", "");
+      await expect(page.locator("#questions details").nth(2)).toContainText(
+        language === "fr" ? "hors de KamerBiz" : "outside KamerBiz",
+      );
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      const result = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      expect(
+        result.violations.map((v) => ({ rule: v.id, targets: v.nodes.map((n) => n.target) })),
+      ).toEqual([]);
+      await page.screenshot({
+        path: test.info().outputPath(`landing-${agent ? "agent" : "business"}-${language}.png`),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 1280, height: 844 });
+    }
+  }
+  await page.evaluate(() => {
+    localStorage.setItem("kamerbiz-theme", "dark");
+  });
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  expect(
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations,
+  ).toEqual([]);
+  await page.route("**/protocol/openid-connect/registrations?**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>Registration fixture</p>" }),
+  );
+  await page.getByRole("button", { name: "Créer mon compte agent", exact: true }).click();
+  await expect(page).toHaveURL(/registrations/);
+  expect(new URL(page.url()).searchParams.get("redirect_uri")).toBe(
+    new URL("/agent", test.info().project.use.baseURL).href,
+  );
+  expect(new URL(page.url()).searchParams.get("ui_locales")).toBe("fr");
 });
