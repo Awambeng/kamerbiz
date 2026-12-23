@@ -13,7 +13,7 @@
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
   "rememberMe": true,
-  "verifyEmail": false,
+  "verifyEmail": true,
   "bruteForceProtected": true,
   "failureFactor": 5,
   "waitIncrementSeconds": 60,
@@ -53,7 +53,8 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "fullScopeAllowed": false
     },
     {
       "clientId": "kamerbiz-api",
@@ -64,7 +65,8 @@
       "publicClient": false,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false
     }
   ],
   "users": [
@@ -89,18 +91,27 @@
       "alias": "google",
       "providerId": "google",
       "displayName": "Google",
-      "enabled": false,
+      "enabled": "${GOOGLE_ENABLED:false}",
       "trustEmail": false,
       "storeToken": false,
       "linkOnly": false,
       "firstBrokerLoginFlowAlias": "first broker login",
       "config": {
-        "clientId": "",
-        "clientSecret": "",
+        "clientId": "${GOOGLE_CLIENT_ID:}",
+        "clientSecret": "${GOOGLE_CLIENT_SECRET:}",
         "defaultScope": "openid email profile",
         "syncMode": "IMPORT",
         "useJwksUrl": "true"
       }
     }
-  ]
+  ],
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "accounts@kamerbiz.test",
+    "fromDisplayName": "KamerBiz",
+    "auth": "false",
+    "starttls": "false",
+    "ssl": "false"
+  }
 }

@@ -72,7 +72,8 @@ public class PaymentController {
         request.type(),
         request.recipientName(),
         request.paymentNumber(),
-        request.enabled());
+        request.enabled(),
+        request.withdrawalFee());
   }
 
   @GetMapping("/api/v1/businesses/{businessId}/payments")
@@ -114,7 +115,11 @@ public class PaymentController {
   }
 
   public record PaymentMethodRequest(
-      String type, String recipientName, String paymentNumber, boolean enabled) {}
+      String type,
+      String recipientName,
+      String paymentNumber,
+      boolean enabled,
+      java.math.BigDecimal withdrawalFee) {}
 
   public record PaymentReviewRequest(String decision, String reason) {}
 }

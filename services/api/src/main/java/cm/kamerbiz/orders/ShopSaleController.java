@@ -294,7 +294,7 @@ public class ShopSaleController {
               """
               select a.user_id,coalesce(nullif(u.display_name,''),a.sales_code),a.sales_code,a.payout_phone
               from agent_profile a join user_account u on u.id=a.user_id
-              where a.sales_code=? and u.status='ACTIVE'
+              where ? IN (a.sales_code,a.legacy_sales_code) and u.status='ACTIVE'
                 and not exists(select 1 from business_membership m where m.business_id=? and m.user_id=a.user_id)
               """
                   + (lock ? " for share of a,u" : ""),

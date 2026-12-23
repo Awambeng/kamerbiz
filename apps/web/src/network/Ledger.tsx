@@ -1,4 +1,5 @@
 import { Fragment, useState, type FormEvent } from "react";
+import PayoutEvidence from "./PayoutEvidence";
 import PayoutResponse, { receiptLabel } from "./PayoutResponse";
 import { dueDate, wholeMoney } from "./Settlement";
 import { useApi } from "@/auth/api";
@@ -16,7 +17,16 @@ import {
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatMoney } from "@/lib/utils";
 import type { Language } from "@/lib/language";
-import { Feedback, json, Pager, read, selectClass, useMutation, useResource } from "./data";
+import {
+  ApiError,
+  Feedback,
+  json,
+  Pager,
+  read,
+  selectClass,
+  useMutation,
+  useResource,
+} from "./data";
 
 type Commission = {
   id: string;
@@ -56,6 +66,7 @@ type Payout = {
   businessName: string;
   agentName: string;
   commissionIds: string[];
+  hasEvidence?: boolean;
   receiptStatus?: string;
   receiptReason?: string;
   receiptAt?: string;
@@ -80,7 +91,7 @@ const words = {
     commissions: "Commissions",
     payouts: "Payout history",
     none: "No records on this page.",
-    settle: "Record direct payout",
+    settle: "Pay agent",
     explain: "Record a transfer you have already made to the agent.",
     amount: "Amount paid (FCFA)",
     method: "Payment method",
@@ -124,7 +135,7 @@ const words = {
     commissions: "Commissions",
     payouts: "Historique des versements",
     none: "Aucun enregistrement sur cette page.",
-    settle: "Enregistrer un versement direct",
+    settle: "Payer l’agent",
     explain: "Enregistrez un transfert déjà effectué à l’agent.",
     amount: "Montant versé (FCFA)",
     method: "Mode de paiement",
@@ -203,6 +214,7 @@ export default function Ledger({
   const [batch, setBatch] = useState<Commission[] | null>();
   const [contactId, setContactId] = useState<string>();
   const [copied, setCopied] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("MTN_MOMO");
   const [expanded, setExpanded] = useState<string | null>(null);
   const balances = useResource<AgentBalance[]>(
     businessId && !focus && view === "commissions"
@@ -269,7 +281,15 @@ export default function Ledger({
     const form = new FormData(event.currentTarget);
     await mutation.run(async () => {
       if (action === "payout" && businessId) {
-        await read(
+        const attachment = form.get("evidence");
+        if (
+          attachment instanceof File &&
+          attachment.size &&
+          (attachment.size > 2097152 ||
+            !["image/jpeg", "image/png", "image/webp"].includes(attachment.type))
+        )
+          throw new ApiError(400);
+        const recorded = await read<Payout>(
           api,
           base + "/payouts",
           json("POST", {
@@ -282,6 +302,12 @@ export default function Ledger({
             paidOn: form.get("paidOn"),
           }),
         );
+        const evidence = form.get("evidence");
+        if (evidence instanceof File && evidence.size) {
+          const body = new FormData();
+          body.set("evidence", evidence);
+          await read(api, base + "/payouts/" + recorded.id + "/evidence", { method: "POST", body });
+        }
       } else {
         await read(
           api,
@@ -330,7 +356,12 @@ export default function Ledger({
             </Label>
             <Label>
               {t.method}
-              <select className={selectClass} name="method">
+              <select
+                className={selectClass}
+                name="method"
+                value={paymentMethod}
+                onChange={(event) => setPaymentMethod(event.target.value)}
+              >
                 {["MTN_MOMO", "ORANGE_MONEY", "BANK", "CASH"].map((v) => (
                   <option key={v} value={v}>
                     {methodLabel(v, language)}
@@ -338,13 +369,42 @@ export default function Ledger({
                 ))}
               </select>
             </Label>
+            {(paymentMethod === "MTN_MOMO" || paymentMethod === "ORANGE_MONEY") && (
+              <Button asChild variant="outline">
+                <a href={"tel:" + (paymentMethod === "MTN_MOMO" ? "*126%23" : "%23150%23")}>
+                  {language === "fr" ? "Composer " : "Dial "}
+                  {paymentMethod === "MTN_MOMO" ? "*126#" : "#150#"}
+                </a>
+              </Button>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {language === "fr"
+                ? "Versez le montant exact indiqué. Les frais opérateur restent à votre charge et ne sont pas déduits de la commission."
+                : "Send the exact amount shown. You cover operator charges; they must not be deducted from the agent’s commission."}
+            </p>
+            <Label>
+              {language === "fr"
+                ? "Capture du paiement (2 Mo maximum)"
+                : "Payment screenshot (up to 2 MB)"}
+              <Input name="evidence" type="file" accept="image/png,image/jpeg,image/webp" />
+            </Label>
             <Label>
               {t.reference}
               <Input required maxLength={100} name="reference" />
             </Label>
             <Label>
               {t.paidOn}
-              <Input name="paidOn" required type="date" />
+              <Input
+                name="paidOn"
+                required
+                type="date"
+                defaultValue={new Intl.DateTimeFormat("en-CA", {
+                  timeZone: "Africa/Douala",
+                  year: "numeric",
+                  month: "2-digit",
+                  day: "2-digit",
+                }).format(new Date())}
+              />
             </Label>
           </>
         ) : (
@@ -509,6 +569,11 @@ export default function Ledger({
           </a>
         </Button>
       )}
+      <p className="text-sm text-muted-foreground">
+        {language === "fr"
+          ? "Les commissions sont versées intégralement. Les frais opérateur ne sont pas déduits."
+          : "Commissions are paid in full. Operator charges are not deducted."}
+      </p>
       {!focus && (
         <div className="flex flex-wrap gap-2">
           {(["commissions", "payouts"] as const).map((v) => (
@@ -814,6 +879,14 @@ export default function Ledger({
                   {(expanded === p.id || focus) && (
                     <TableRow>
                       <TableCell colSpan={4} className="bg-secondary/20 p-4 align-top">
+                        <PayoutEvidence
+                          payoutId={p.id}
+                          canUpload={manage}
+                          onChanged={mutation.refresh}
+                          hasEvidence={p.hasEvidence}
+                          businessId={businessId}
+                          language={language}
+                        />
                         <PayoutResponse
                           receipt={p}
                           businessId={businessId}

@@ -15,6 +15,8 @@ export type CheckoutReservation = {
   total: number;
   reservationExpiresAt: string;
   serverTime: string;
+  createdAt?: string;
+  withdrawalFee?: number;
 };
 
 type Method = { id: string; type: string; recipientName: string; paymentNumber: string };
@@ -226,6 +228,10 @@ export default function CheckoutPayment({
         <p className="font-mono text-sm">{reservation.reference}</p>
         <h1 className="display-title text-4xl">{t.title}</h1>
         <p className="text-2xl font-bold tabular-nums">{formatMoney(reservation.total)}</p>
+        <p className="text-sm">
+          {language === "fr" ? "Frais de retrait inclus : " : "Withdrawal charge included: "}
+          {formatMoney(reservation.withdrawalFee ?? 0)}
+        </p>
         {!expired && (
           <p className="flex items-center gap-2 text-sm text-primary-foreground/85">
             <Clock3 className="size-4" aria-hidden="true" />

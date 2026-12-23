@@ -31,7 +31,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { updateWithViewTransition } from "@/lib/view-transition";
-import ShareOrder, { type ShareableOrder } from "../orders/ShareOrder";
+import { type ShareableOrder } from "../orders/ShareOrder";
+import CustomerReceipt from "./CustomerReceipt";
+import LogoPreview from "../components/LogoPreview";
 import CheckoutPayment, { type CheckoutReservation } from "./CheckoutPayment";
 
 type Product = {
@@ -45,7 +47,7 @@ type Product = {
   imageUrls?: string[];
 };
 
-type PaymentMethod = { id: string; type: string };
+type PaymentMethod = { id: string; type: string; withdrawalFee?: number };
 
 type Store = {
   name: string;
@@ -450,7 +452,11 @@ export default function StorefrontPage() {
     0n,
   );
   const deliveryFee = method === "DELIVERY" ? (store?.deliveryFee ?? 0) : 0;
-  const total = subtotal + minorUnits(deliveryFee);
+  const withdrawalFee = minorUnits(
+    (paymentMethods.find((option) => option.id === checkoutMethod) ?? paymentMethods[0])
+      ?.withdrawalFee ?? 0,
+  );
+  const total = subtotal + minorUnits(deliveryFee) + withdrawalFee;
   const paymentMethodId =
     paymentMethods.find((option) => option.id === checkoutMethod)?.id ?? paymentMethods[0]?.id;
   const location = store ? [store.city, store.region].filter(Boolean).join(", ") : "";
@@ -565,9 +571,14 @@ export default function StorefrontPage() {
       setReservation(created);
       setShareOrder({
         ...created,
+        createdAt: created.createdAt ?? created.serverTime,
+        customerName: name,
+        deliveryFee,
+        withdrawalFee: created.withdrawalFee ?? Number(withdrawalFee) / 100,
         items: orderLines.map((product) => ({
           name: product.name,
           quantity: lineQuantity(product),
+          unitPrice: product.price,
         })),
       });
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -725,7 +736,7 @@ export default function StorefrontPage() {
           </div>
           {shareOrder?.statusUrl && (
             <div className="mt-4">
-              <ShareOrder order={shareOrder} storeName={store.name} phone={phone} language={lang} />
+              <CustomerReceipt order={shareOrder} storeName={store.name} language={lang} />
             </div>
           )}
         </section>
@@ -763,7 +774,7 @@ export default function StorefrontPage() {
           />
           {shareOrder?.statusUrl && (
             <div className="mt-4">
-              <ShareOrder order={shareOrder} storeName={store.name} phone={phone} language={lang} />
+              <CustomerReceipt order={shareOrder} storeName={store.name} language={lang} />
             </div>
           )}
         </section>
@@ -907,6 +918,10 @@ export default function StorefrontPage() {
                     <span className="tabular-nums">{displayAmount(total)}</span>
                   </p>
 
+                  <p className="text-sm">
+                    {lang === "fr" ? "Frais de retrait inclus : " : "Withdrawal charge included: "}
+                    {displayAmount(withdrawalFee)}
+                  </p>
                   <Button
                     className="w-full rounded-full"
                     size="lg"
@@ -1003,6 +1018,10 @@ export default function StorefrontPage() {
                       </li>
                     ))}
                   </ul>
+                  <p className="text-sm">
+                    {lang === "fr" ? "Frais de retrait : " : "Withdrawal charge: "}
+                    {displayAmount(withdrawalFee)}
+                  </p>
                   <dl className="mt-5 space-y-2 border-t border-border/70 pt-4 text-xs">
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-muted-foreground">{t.subtotal}</dt>
@@ -1315,11 +1334,11 @@ export default function StorefrontPage() {
         <div className="mx-auto grid w-full max-w-7xl grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-4 py-6 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-x-6 sm:px-6 sm:py-8">
           <div className="grid size-18 place-items-center overflow-hidden rounded-2xl border border-border/70 bg-white p-3 sm:size-24">
             {store.logoUrl && !failedImages.has(store.logoUrl) ? (
-              <img
+              <LogoPreview
                 src={store.logoUrl}
-                alt={store.name}
+                name={store.name}
+                language={lang}
                 onError={() => setFailedImages((current) => new Set(current).add(store.logoUrl!))}
-                className="size-full object-contain"
               />
             ) : (
               <span className="font-display text-4xl font-semibold text-brand-forest">

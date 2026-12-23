@@ -33,6 +33,23 @@ public class VendorPaymentMethod {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
 
+  @Column(name = "withdrawal_fee", nullable = false)
+  private java.math.BigDecimal withdrawalFee = java.math.BigDecimal.ZERO;
+
+  public java.math.BigDecimal getWithdrawalFee() {
+    return withdrawalFee;
+  }
+
+  public void setWithdrawalFee(java.math.BigDecimal fee) {
+    if (fee == null
+        || fee.signum() < 0
+        || fee.compareTo(new java.math.BigDecimal("100000")) > 0
+        || fee.stripTrailingZeros().scale() > 0)
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid withdrawal charge.");
+    withdrawalFee = fee;
+  }
+
   protected VendorPaymentMethod() {}
 
   public VendorPaymentMethod(

@@ -78,7 +78,14 @@ public class PaymentService {
             .findBySlug(slug)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     return methods.findAllByBusinessIdAndEnabledTrueOrderByMethodType(business.getId()).stream()
-        .map(method -> new PaymentMethodView(method.getId(), method.getMethodType(), null, null))
+        .map(method ->
+            new PaymentMethodView(
+                method.getId(),
+                method.getMethodType(),
+                null,
+                null,
+                true,
+                method.getWithdrawalFee()))
         .toList();
   }
 
@@ -90,6 +97,19 @@ public class PaymentService {
       String recipientName,
       String paymentNumber,
       boolean enabled) {
+    return saveMethod(
+        jwt, businessId, type, recipientName, paymentNumber, enabled, java.math.BigDecimal.ZERO);
+  }
+
+  @Transactional
+  public PaymentMethodView saveMethod(
+      Jwt jwt,
+      UUID businessId,
+      String type,
+      String recipientName,
+      String paymentNumber,
+      boolean enabled,
+      java.math.BigDecimal withdrawalFee) {
     authorization.requireMembership(jwt, businessId, Set.of(BusinessRole.OWNER));
     String normalized = type == null ? "" : type.trim().toUpperCase(java.util.Locale.ROOT);
     if (!Set.of("MTN_MOMO", "ORANGE_MONEY").contains(normalized)
@@ -109,13 +129,15 @@ public class PaymentService {
                 methods.save(
                     new VendorPaymentMethod(
                         businessId, normalized, recipientName.trim(), paymentNumber.trim())));
+    method.setWithdrawalFee(withdrawalFee == null ? java.math.BigDecimal.ZERO : withdrawalFee);
     method.update(recipientName.trim(), paymentNumber.trim(), enabled);
     return new PaymentMethodView(
         method.getId(),
         method.getMethodType(),
         method.getRecipientName(),
         method.getPaymentNumber(),
-        method.isEnabled());
+        method.isEnabled(),
+        method.getWithdrawalFee());
   }
 
   @Transactional(readOnly = true)
@@ -128,7 +150,8 @@ public class PaymentService {
                 method.getMethodType(),
                 method.getRecipientName(),
                 method.getPaymentNumber(),
-                method.isEnabled()))
+                method.isEnabled(),
+                method.getWithdrawalFee()))
         .toList();
   }
 
@@ -492,7 +515,17 @@ public class PaymentService {
   }
 
   public record PaymentMethodView(
-      UUID id, String type, String recipientName, String paymentNumber, boolean enabled) {
+      UUID id,
+      String type,
+      String recipientName,
+      String paymentNumber,
+      boolean enabled,
+      java.math.BigDecimal withdrawalFee) {
+    public PaymentMethodView(
+        UUID id, String type, String recipientName, String paymentNumber, boolean enabled) {
+      this(id, type, recipientName, paymentNumber, enabled, java.math.BigDecimal.ZERO);
+    }
+
     public PaymentMethodView(UUID id, String type, String recipientName, String paymentNumber) {
       this(id, type, recipientName, paymentNumber, true);
     }

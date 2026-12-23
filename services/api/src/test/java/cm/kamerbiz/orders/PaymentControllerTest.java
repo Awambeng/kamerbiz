@@ -41,14 +41,21 @@ class PaymentControllerTest {
   void bindsPaymentMethodJsonBodyAndReturnsSavedMethod() throws Exception {
     UUID businessId = UUID.randomUUID();
     PaymentMethodView saved =
-        new PaymentMethodView(UUID.randomUUID(), "MTN_MOMO", "Grace Fashion", "677000000", true);
+        new PaymentMethodView(
+            UUID.randomUUID(),
+            "MTN_MOMO",
+            "Grace Fashion",
+            "677000000",
+            true,
+            new BigDecimal("100"));
     when(service.saveMethod(
             any(Jwt.class),
             eq(businessId),
             eq("MTN_MOMO"),
             eq("Grace Fashion"),
             eq("677000000"),
-            eq(true)))
+            eq(true),
+            eq(new BigDecimal("100"))))
         .thenReturn(saved);
 
     mockMvc
@@ -62,14 +69,16 @@ class PaymentControllerTest {
                       "type": "MTN_MOMO",
                       "recipientName": "Grace Fashion",
                       "paymentNumber": "677000000",
-                      "enabled": true
+                      "enabled": true,
+                      "withdrawalFee": 100
                     }
                     """))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.type").value("MTN_MOMO"))
         .andExpect(jsonPath("$.recipientName").value("Grace Fashion"))
         .andExpect(jsonPath("$.paymentNumber").value("677000000"))
-        .andExpect(jsonPath("$.enabled").value(true));
+        .andExpect(jsonPath("$.enabled").value(true))
+        .andExpect(jsonPath("$.withdrawalFee").value(100));
 
     verify(service)
         .saveMethod(
@@ -78,7 +87,8 @@ class PaymentControllerTest {
             eq("MTN_MOMO"),
             eq("Grace Fashion"),
             eq("677000000"),
-            eq(true));
+            eq(true),
+            eq(new BigDecimal("100")));
   }
 
   @Test

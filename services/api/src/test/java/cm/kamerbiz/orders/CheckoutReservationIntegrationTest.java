@@ -71,6 +71,49 @@ class CheckoutReservationIntegrationTest {
   }
 
   @Test
+  void withdrawalChargeIsIncludedInQuoteAndFrozenForExistingOrders() {
+    payments.saveMethod(
+        vendor, business.id(), "MTN_MOMO", "Recipient", "000000000", true, new BigDecimal("300"));
+    assertThat(payments.publicMethods(business.slug()).getFirst().withdrawalFee())
+        .isEqualByComparingTo("300");
+    assertThatThrownBy(() -> orders.create(business.slug(), request(null)))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("TOTAL_CHANGED");
+    var request =
+        new OrderService.CreateOrderRequest(
+            "Shopper",
+            "000000000",
+            "PICKUP",
+            null,
+            null,
+            List.of(new OrderService.OrderLine(product.getId(), 1)),
+            null,
+            method.id(),
+            new BigDecimal("25300"));
+    var placed = orders.create(business.slug(), request);
+    assertThat(placed.total()).isEqualByComparingTo("25300");
+    assertThat(placed.withdrawalFee()).isEqualByComparingTo("300");
+    payments.saveMethod(
+        vendor, business.id(), "MTN_MOMO", "Recipient", "000000000", true, new BigDecimal("900"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT withdrawal_fee FROM customer_order WHERE reference=?",
+                BigDecimal.class,
+                placed.reference()))
+        .isEqualByComparingTo("300");
+    assertThatThrownBy(() ->
+            payments.saveMethod(
+                vendor,
+                business.id(),
+                "MTN_MOMO",
+                "Recipient",
+                "000000000",
+                true,
+                new BigDecimal("-1")))
+        .isInstanceOf(ResponseStatusException.class);
+  }
+
+  @Test
   void ownerCanDownloadBothReportsForTheSelectedPeriod() throws Exception {
     var placed = orders.create(business.slug(), request(null));
     var period = VendorSalesReport.Period.MONTH;

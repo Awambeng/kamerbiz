@@ -26,6 +26,7 @@ import { useApi } from "./auth/api";
 import { Logo } from "./components/brand/logo";
 import { ThemeToggle } from "./components/theme-toggle";
 import { ShopVerification } from "./account/Verification";
+import AccountSettings from "./account/AccountSettings";
 import { ProfileLogoUpload } from "./components/ProfileLogoUpload";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
@@ -97,6 +98,7 @@ type Section =
   | "customers"
   | "team"
   | "overview"
+  | "settings"
   | "profile"
   | "products"
   | "orders"
@@ -315,6 +317,7 @@ const vendorSections: Section[] = [
   "payments",
   "commissions",
   "profile",
+  "settings",
   "notifications",
   "admin",
 ];
@@ -324,9 +327,11 @@ function readWorkspaceLocation() {
   const [, workspace, slug] = url.pathname.split("/");
   const agent = workspace === "agent";
   const section = agent
-    ? slug === "notifications"
-      ? "notifications"
-      : "agent"
+    ? slug === "settings"
+      ? "settings"
+      : slug === "notifications"
+        ? "notifications"
+        : "agent"
     : vendorSections.includes(slug as Section)
       ? (slug as Section)
       : "overview";
@@ -364,7 +369,9 @@ function BusinessWorkspace() {
     location.agent ||
     Boolean(account?.value?.agent && !loadingBusinesses && businesses.length === 0);
   const activeSection =
-    agentScope && location.section !== "notifications" ? "agent" : location.section;
+    agentScope && location.section !== "notifications" && location.section !== "settings"
+      ? "agent"
+      : location.section;
   const [countRevision, setCountRevision] = useState(0);
   const refreshCounts = useCallback(() => setCountRevision((revision) => revision + 1), []);
   const unread = useResource<{ count: number }>(
@@ -399,7 +406,10 @@ function BusinessWorkspace() {
   }, [auth.authenticated, refreshCounts]);
 
   const globalSection =
-    activeSection === "agent" || activeSection === "admin" || activeSection === "notifications";
+    activeSection === "agent" ||
+    activeSection === "admin" ||
+    activeSection === "notifications" ||
+    activeSection === "settings";
   const [createOpen, setCreateOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -516,9 +526,11 @@ function BusinessWorkspace() {
 
   function navigate(section: Section, businessId = selected?.id, product?: string, focus?: string) {
     const path = agentScope
-      ? section === "notifications"
-        ? "/agent/notifications"
-        : "/agent"
+      ? section === "settings"
+        ? "/agent/settings"
+        : section === "notifications"
+          ? "/agent/notifications"
+          : "/agent"
       : "/workspace/" + section;
     const search = new URLSearchParams();
     if (businessId && !agentScope) search.set("business", businessId);
@@ -775,40 +787,14 @@ function BusinessWorkspace() {
             )}
           </span>
         </div>
-        <details className="rounded-lg text-xs">
-          <summary className="cursor-pointer rounded px-2 py-2 text-primary-foreground/75 hover:bg-white/8">
-            {language === "fr" ? "Paramètres du compte" : "Account settings"}
-          </summary>
-          <div className="space-y-3 py-2">
-            <button
-              type="button"
-              disabled={busy}
-              className="block rounded px-2 text-left text-xs underline"
-              onClick={async () => {
-                if (!window.confirm(t.confirmDeletion)) return;
-                setBusy(true);
-                try {
-                  const response = await apiFetch("/api/v1/account/deletion-request", {
-                    method: "POST",
-                  });
-                  if (!response.ok) throw new Error();
-                  auth.signOut();
-                } catch {
-                  setError(t.error);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {t.deletion}
-            </button>
-            {auth.accountUrl && (
-              <a className="block rounded px-2 text-xs underline" href={auth.accountUrl}>
-                {t.account}
-              </a>
-            )}
-          </div>
-        </details>
+        <Button
+          variant="ghost"
+          className="w-full justify-start text-primary-foreground"
+          onClick={() => navigate("settings")}
+        >
+          <Settings2 className="size-4" aria-hidden="true" />
+          {language === "fr" ? "Paramètres" : "Settings"}
+        </Button>
         <Button
           variant="ghost"
           size="sm"
@@ -850,7 +836,7 @@ function BusinessWorkspace() {
 
   if (!auth.authenticated) {
     return (
-      <div className="landing-surface flex min-h-screen flex-col">
+      <div className="landing-surface flex min-h-svh flex-col">
         <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <Logo compact className="sm:hidden" />
           <Logo className="hidden sm:inline-flex" />
@@ -1088,7 +1074,18 @@ function BusinessWorkspace() {
             </div>
           )}
 
-          {activeSection === "agent" ? (
+          {activeSection === "settings" ? (
+            <AccountSettings
+              language={language}
+              shop={
+                !agentScope && selected
+                  ? { name: selected.name, owner: selected.role === "OWNER" }
+                  : undefined
+              }
+              agent={agentScope}
+              navigate={navigate}
+            />
+          ) : activeSection === "agent" ? (
             <AgentPage language={language} focus={location.focus} payout={location.payout} />
           ) : activeSection === "notifications" ? (
             <Notifications language={language} onChanged={refreshCounts} />

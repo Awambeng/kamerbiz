@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/utils";
 import type { Language } from "@/lib/language";
-import AttentionPreferences from "./AttentionPreferences";
 import { displayAmount, minorUnits } from "@/storefront/checkoutAmounts.mjs";
 import { VerificationReview } from "./Verification";
 import EmailDelivery from "./EmailDelivery";
@@ -283,7 +282,6 @@ export function Notifications({
           {t.readAll}
         </Button>
       </div>
-      <AttentionPreferences language={language} />
       <div
         className="flex items-center gap-2"
         role="group"

@@ -6,7 +6,11 @@ export type ShareableOrder = {
   reference: string;
   total: number;
   statusUrl: string;
-  items: { name: string; quantity: number }[];
+  createdAt?: string;
+  customerName?: string;
+  deliveryFee?: number;
+  withdrawalFee?: number;
+  items: { name: string; quantity: number; unitPrice?: number }[];
 };
 
 export default function ShareOrder({

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
 import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 
 async function checkAccessibility(page: Page) {
   const scan = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
@@ -308,6 +309,16 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       guest = await customerContext.newPage();
     await register(vendor, "/", "Vendor", id);
     await setupStore(vendor, business, name);
+    const returnToProducts = vendor.url();
+    await vendor.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(vendor.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(
+      vendor.getByRole("button", { name: "Change password", exact: true }),
+    ).toBeVisible();
+    await expect(
+      vendor.getByRole("button", { name: "Payment methods and charges", exact: true }),
+    ).toBeVisible();
+    await vendor.goto(returnToProducts);
     const galleryPng = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
       "base64",
@@ -346,7 +357,9 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     const desktopNavigation = vendor.locator("aside .overflow-y-auto");
     await expect(desktopNavigation).toHaveCSS("scrollbar-width", "none");
     expect(
-      await desktopNavigation.evaluate((element) => element.offsetWidth - element.clientWidth),
+      await desktopNavigation.evaluate(
+        (element) => (element as HTMLElement).offsetWidth - element.clientWidth,
+      ),
     ).toBe(0);
     await desktopNavigation.getByRole("button", { name: "Notifications", exact: true }).focus();
     await expect
@@ -410,7 +423,15 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     });
     await agent.setViewportSize({ width: 1280, height: 900 });
     await kit.getByRole("button", { name: "Close", exact: true }).click();
+    await agent.evaluate(() => {
+      (window as unknown as { referralPageMarker: string }).referralPageMarker = "same document";
+    });
     await agent.getByRole("button", { name: "Create referral link" }).click();
+    expect(
+      await agent.evaluate(
+        () => (window as unknown as { referralPageMarker: string }).referralPageMarker,
+      ),
+    ).toBe("same document");
     const url = await agent.getByLabel("Your referral link").inputValue();
     expect(url).toContain("/api/v1/public/referrals/");
     await expect(agent.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
@@ -499,12 +520,14 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await guest.getByLabel("Phone number").fill("677000007");
     await guest.getByText("Pickup", { exact: true }).first().click();
     await guest.getByRole("button", { name: "Continue to payment" }).click();
-    const share = guest.getByRole("link", { name: "Open WhatsApp" });
-    await expect(share).toHaveAttribute("href", /^https:\/\/wa\.me\/237677000007\?text=/);
-    const draft = new URL((await share.getAttribute("href"))!).searchParams.get("text")!;
+    await expect(guest.getByRole("link", { name: "Open WhatsApp" })).toHaveCount(0);
+    const receiptDownload = guest.waitForEvent("download");
+    await guest.getByRole("button", { name: "Download receipt", exact: true }).click();
+    const receiptFile = await receiptDownload;
+    const draft = await readFile((await receiptFile.path())!, "utf8");
     expect(draft).toContain("1 × " + name);
     expect(draft).toContain(business);
-    const sharedUrl = draft.split("\n").at(-1)!;
+    const sharedUrl = draft.match(/https?:\/\/[^<\s]+\/order-status\/[a-z0-9-]+/i)![0];
     expect(new URL(sharedUrl).pathname).toMatch(/^\/order-status\//);
     const statusPage = await guest.context().newPage();
     await statusPage.goto(sharedUrl);
@@ -520,10 +543,10 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       .setInputFiles({ name: "synthetic-receipt.png", mimeType: "image/png", buffer: png });
     await guest.getByRole("button", { name: "Submit payment for review" }).click();
     await expect(guest.getByRole("heading", { name: "Payment under review" })).toBeVisible();
-    await expect(share).toHaveAttribute(
-      "href",
-      "https://wa.me/237677000007?text=" + encodeURIComponent(draft),
-    );
+    await expect(
+      guest.getByRole("button", { name: "Download receipt", exact: true }),
+    ).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Open WhatsApp" })).toHaveCount(0);
     await guest.getByRole("link", { name: "Track your order" }).click();
     await expect(guest.getByText("KB-", { exact: false }).first()).toBeVisible();
     await agent.getByRole("button", { name: "My activity" }).click();
@@ -577,10 +600,13 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       .getByRole("table", { name: "Orders" })
       .getByRole("button", { name: /^KB-/ })
       .click();
-    await expect(vendor.getByRole("link", { name: "Open WhatsApp" })).toHaveAttribute(
-      "href",
-      "https://wa.me/237677000007?text=" + encodeURIComponent(draft),
+    const sellerShare = new URL(
+      (await vendor.getByRole("link", { name: "Open WhatsApp" }).getAttribute("href"))!,
     );
+    expect(sellerShare.hostname).toBe("wa.me");
+    expect(sellerShare.pathname).toBe("/237677000007");
+    expect(sellerShare.searchParams.get("text")).toContain("1 × " + name);
+    expect(sellerShare.searchParams.get("text")).toContain(sharedUrl);
     await statusPage.reload();
     await expect(statusPage.getByText("Payment verified")).toBeVisible();
     await statusPage.close();
@@ -643,6 +669,13 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await expect(vendor.getByRole("heading", { name: "Balances by agent" })).toBeVisible();
     await vendor.getByRole("button", { name: "Record a batch payout (1)" }).click();
     await expect(vendor.getByText(/QA Recipient/)).toBeVisible();
+    await expect(vendor.getByRole("link", { name: "Dial *126#", exact: true })).toHaveAttribute(
+      "href",
+      "tel:*126%23",
+    );
+    await vendor
+      .getByLabel("Payment screenshot (up to 2 MB)")
+      .setInputFiles({ name: "payout.png", mimeType: "image/png", buffer: galleryPng });
     await vendor.getByLabel("Transfer reference").fill("PAY-" + id);
     await vendor.getByLabel("Payment date").fill(new Date().toISOString().slice(0, 10));
     await vendor.getByRole("button", { name: "Save record" }).click();
@@ -657,6 +690,16 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     const payoutNotice = agent.getByRole("article", { name: "Payout recorded", exact: true });
     await payoutNotice.getByRole("link", { name: "Open record" }).click();
     await expect(agent).toHaveURL(/tab=activity&ledger=payouts&focus=.+/);
+    await agent.getByRole("button", { name: "View payment proof", exact: true }).click();
+    await expect(
+      agent.getByRole("dialog", { name: "Payout proof" }).getByRole("img"),
+    ).toBeVisible();
+    await agent.keyboard.press("Escape");
+    await agent.getByRole("button", { name: "Confirm receipt", exact: true }).click();
+    await agent.getByLabel("I received the full amount shown.").check();
+    await agent.getByRole("button", { name: "Save response", exact: true }).click();
+    await expect(agent.getByText("Receipt confirmed", { exact: true }).first()).toBeVisible();
+
     await expect(agent.getByText(new RegExp("PAY-" + id))).toBeVisible();
     await vendor.getByRole("button", { name: "Orders", exact: true }).click();
     await vendor.getByLabel("Find an order").fill("677000007");

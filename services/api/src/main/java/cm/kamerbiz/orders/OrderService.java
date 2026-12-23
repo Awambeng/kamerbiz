@@ -177,6 +177,7 @@ public class OrderService {
       total = total.add(product.getPrice().multiply(BigDecimal.valueOf(line.quantity())));
       selected.add(product);
     }
+    total = total.add(method.getWithdrawalFee());
     if (request.expectedTotal() != null && total.compareTo(request.expectedTotal()) != 0) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "TOTAL_CHANGED");
     }
@@ -247,7 +248,9 @@ public class OrderService {
         order.publicStatusUrl(),
         order.getTotalAmount(),
         order.getReservationExpiresAt(),
-        Instant.now());
+        Instant.now(),
+        order.getCreatedAt(),
+        order.getWithdrawalFee());
   }
 
   @Transactional
@@ -539,7 +542,9 @@ public class OrderService {
       String statusUrl,
       BigDecimal total,
       Instant reservationExpiresAt,
-      Instant serverTime) {}
+      Instant serverTime,
+      Instant createdAt,
+      BigDecimal withdrawalFee) {}
 
   public record TrackingResponse(
       String reference,

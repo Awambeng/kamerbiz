@@ -34,12 +34,8 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": [
-        "${WEB_ORIGIN}/*"
-      ],
-      "webOrigins": [
-        "${WEB_ORIGIN}"
-      ],
+      "redirectUris": ["${WEB_ORIGIN}/*"],
+      "webOrigins": ["${WEB_ORIGIN}"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "${WEB_ORIGIN}/*"
@@ -57,7 +53,8 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "fullScopeAllowed": false
     },
     {
       "clientId": "kamerbiz-api",
@@ -68,7 +65,8 @@
       "publicClient": false,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false
     }
   ],
   "revokeRefreshToken": true,
@@ -76,12 +74,6 @@
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 28800,
-  "internationalizationEnabled": true,
-  "supportedLocales": [
-    "en",
-    "fr"
-  ],
-  "defaultLocale": "en",
   "smtpServer": {
     "host": "${SMTP_HOST}",
     "port": "${SMTP_PORT}",

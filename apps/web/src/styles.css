@@ -189,7 +189,7 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
     min-width: 320px;
-    min-height: 100vh;
+    min-height: 100svh;
     font-feature-settings:
       "cv02" 1,
       "cv03" 1,
@@ -325,7 +325,8 @@
 
   /* The tilted hero card is projected outside its box; clip it so it cannot widen the page. */
   .landing-surface {
-    overflow-x: hidden;
+    overflow-x: clip;
+    min-height: 100svh;
   }
 
   :focus-visible {
@@ -541,4 +542,13 @@
 }
 :lang(fr) > .brand-tagline-fr {
   display: inline;
+}
+
+/* The SSO probe must never contribute an inline line box below the footer. */
+iframe[title="keycloak-silent-check-sso"] {
+  display: none;
+}
+
+.landing-surface > footer {
+  padding-bottom: env(safe-area-inset-bottom);
 }

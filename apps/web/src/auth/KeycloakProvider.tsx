@@ -17,7 +17,11 @@ type AuthContextValue = {
   error: string | null;
   signIn: (locale: string) => void;
   register: (locale: string, path: string) => void;
-  accountUrl: string | null;
+  updateAccount: (
+    action:
+      "UPDATE_PROFILE" | "UPDATE_PASSWORD" | "UPDATE_EMAIL" | "VERIFY_EMAIL" | "CONFIGURE_TOTP",
+    locale: string,
+  ) => void;
   signOut: () => void;
   getAccessToken: () => Promise<string>;
 };
@@ -114,7 +118,15 @@ export function KeycloakProvider({ children }: { children: ReactNode }) {
       displayName: keycloak?.tokenParsed?.name ?? keycloak?.tokenParsed?.preferred_username ?? null,
       error,
       register,
-      accountUrl: authenticated ? (keycloak?.createAccountUrl() ?? null) : null,
+      updateAccount: (action, locale) => {
+        void keycloak
+          ?.login({
+            action,
+            locale,
+            redirectUri: window.location.origin + window.location.pathname,
+          })
+          .catch(() => setError("identity"));
+      },
       signIn,
       signOut,
       getAccessToken,

@@ -52,6 +52,7 @@ async function ledger({
     null,
     contact ? row.id : undefined,
     false,
+    "MTN_MOMO",
     row.id,
   ];
   let index = 0;
@@ -79,6 +80,7 @@ async function ledger({
     },
     formatMoney: (value) => value + " FCFA",
     data: {
+      ApiError: class extends Error {},
       Feedback: () => null,
       Pager: () => null,
       selectClass: "",
@@ -91,6 +93,7 @@ async function ledger({
     },
   };
   const source = (await readFile(new URL("./Ledger.tsx", import.meta.url), "utf8"))
+    .replace('import PayoutEvidence from "./PayoutEvidence";', "const PayoutEvidence = () => null;")
     .replace(
       'import PayoutResponse, { receiptLabel } from "./PayoutResponse";',
       'const PayoutResponse = () => null; const receiptLabel = () => "Awaiting agent confirmation";',
@@ -139,28 +142,28 @@ function findElement(tree, type) {
 
 test("vendors can record a payable commission or report a discrepancy", async () => {
   const { html } = await ledger({ businessId: "store-a" });
-  assert.match(html, /Record direct payout/);
+  assert.match(html, /Pay agent/);
   assert.match(html, /Report a discrepancy/);
 });
 
 test("paid vendor commissions remain disputable without offering another payout", async () => {
   const { html } = await ledger({ businessId: "store-a", status: "PAID" });
   assert.match(html, /Report a discrepancy/);
-  assert.doesNotMatch(html, /Record direct payout/);
+  assert.doesNotMatch(html, /Pay agent/);
 });
 
 test("agents see translated disputes and never receive vendor payout controls", async () => {
   const { html } = await ledger({ language: "fr" });
   assert.match(html, /Signaler un écart/);
   assert.match(html, /À verser/);
-  assert.doesNotMatch(html, /Enregistrer un versement direct/);
+  assert.doesNotMatch(html, /Payer l’agent/);
   assert.doesNotMatch(html, /237600000001/);
 });
 
 test("read-only and already disputed commissions hide financial actions", async () => {
   for (const props of [{ businessId: "store-a", manage: false }, { status: "DISPUTED" }]) {
     const { html } = await ledger(props);
-    assert.doesNotMatch(html, /Report a discrepancy|Record direct payout/);
+    assert.doesNotMatch(html, /Report a discrepancy|Pay agent/);
   }
 });
 
@@ -246,5 +249,5 @@ test("only payable agent entries expose a copyable business contact", async () =
 test("a disputed commission retains its recorded payout marker", async () => {
   const { html } = await ledger({ businessId: "store-a", status: "DISPUTED", settled: true });
   assert.match(html, /Payout recorded/);
-  assert.doesNotMatch(html, /Record direct payout/);
+  assert.doesNotMatch(html, /Pay agent/);
 });

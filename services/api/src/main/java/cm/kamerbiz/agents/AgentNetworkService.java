@@ -163,13 +163,34 @@ public class AgentNetworkService {
         request.payoutPhone().length() == 9
             ? "+237" + request.payoutPhone()
             : request.payoutPhone();
-    db.sql(
-            """
-            INSERT INTO agent_profile(user_id,payout_phone,payout_name) VALUES(?,?,?)
-            ON CONFLICT (user_id) DO UPDATE SET payout_phone=excluded.payout_phone,payout_name=excluded.payout_name
-            """)
-        .params(id, phone, payoutName)
-        .update();
+    int changed =
+        db.sql("UPDATE agent_profile SET payout_phone=?,payout_name=? WHERE user_id=?")
+            .params(phone, payoutName, id)
+            .update();
+    if (changed == 0) {
+      String name =
+          java.text.Normalizer.normalize(
+                  java.util.Objects.toString(jwt.getClaimAsString("given_name"), payoutName)
+                      .strip()
+                      .split("\\s+")[0],
+                  java.text.Normalizer.Form.NFD)
+              .replaceAll("[^a-zA-Z]", "")
+              .toUpperCase(java.util.Locale.ROOT);
+      if (name.isEmpty()) name = "AGENT";
+      name = name.substring(0, Math.min(8, name.length()));
+      boolean inserted = false;
+      for (int attempt = 0; attempt < 20 && !inserted; attempt++) {
+        String code = name + "-" + (100000 + new java.security.SecureRandom().nextInt(900000));
+        inserted =
+            db.sql(
+                        "INSERT INTO agent_profile(user_id,payout_phone,payout_name,sales_code) VALUES(?,?,?,?) ON CONFLICT DO NOTHING")
+                    .params(id, phone, payoutName, code)
+                    .update()
+                == 1;
+      }
+      if (!inserted)
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "Please retry agent enrollment.");
+    }
     db.sql(
             """
             INSERT INTO user_platform_role(id,user_id,role) VALUES(gen_random_uuid(),?,'AGENT')
