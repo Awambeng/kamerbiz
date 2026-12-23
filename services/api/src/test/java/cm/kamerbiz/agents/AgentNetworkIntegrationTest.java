@@ -83,6 +83,95 @@ class AgentNetworkIntegrationTest {
   }
 
   @Test
+  void promotionDashboardIncludesUnclickedLinksAndPreservesPausedHistory() throws Exception {
+    assertThat(ledger.agentPerformance(agent, 0)).isEmpty();
+    String token = link(agent);
+    String category = "Promotion QA " + UUID.randomUUID();
+    jdbc.update("UPDATE product SET category=? WHERE id=?", category, product.getId());
+    assertThat(network.categories(agent)).contains(category);
+    assertThat(network.offers(agent, "Basket", category.toLowerCase(), 0))
+        .extracting(AgentNetworkService.Offer::productId)
+        .contains(product.getId());
+    http.perform(get("/api/v1/agent/offer-categories").with(jwt().jwt(agent)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", org.hamcrest.Matchers.hasItem(category)));
+    http.perform(get("/api/v1/agent/performance").with(jwt().jwt(agent)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].referralUrl").value("/api/v1/public/referrals/" + token))
+        .andExpect(jsonPath("$[0].attributionDays").value(30))
+        .andExpect(jsonPath("$[0].available").value(true));
+    assertThat(ledger.agentPerformance(agent, 0))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.businessName()).isEqualTo(shop.name());
+          assertThat(row.category()).isEqualTo(category);
+          assertThat(row.clicks()).isZero();
+          assertThat(row.pending()).isZero();
+          assertThat(row.trafficComparisonReady()).isFalse();
+        });
+    assertThat(ledger.agentPerformance(rival, 0)).isEmpty();
+    network.configure(
+        vendor,
+        shop.id(),
+        product.getId(),
+        new AgentNetworkService.Terms(false, "FIXED", BigDecimal.ZERO, null));
+    assertThat(network.categories(agent)).doesNotContain(category);
+    assertThat(ledger.agentPerformance(agent, 0))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.available()).isFalse();
+          assertThat(row.referralUrl()).endsWith(token);
+        });
+  }
+
+  @Test
+  void dailyTrafficCountsValidClicksAndComparesCompleteCameroonDays() {
+    String token = link(agent);
+    network.visit(token, null);
+    network.visit(token, null);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT clicks FROM referral_daily_traffic WHERE token=?", Long.class, token))
+        .isEqualTo(2);
+    jdbc.update(
+        "UPDATE referral_link SET traffic_started_at=now()-interval '16 days' WHERE token=?",
+        token);
+    jdbc.update(
+        """
+        INSERT INTO referral_daily_traffic(token,day,clicks) VALUES
+          (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-1,5),
+          (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-7,3),
+          (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-8,4),
+          (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-14,2),
+          (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-15,100)
+        """,
+        token,
+        token,
+        token,
+        token,
+        token);
+    assertThat(ledger.agentPerformance(agent, 0))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.recentClicks()).isEqualTo(8);
+          assertThat(row.previousClicks()).isEqualTo(6);
+          assertThat(row.trafficComparisonReady()).isTrue();
+          assertThat(row.clicks()).isEqualTo(2);
+        });
+    network.configure(
+        vendor,
+        shop.id(),
+        product.getId(),
+        new AgentNetworkService.Terms(false, "FIXED", BigDecimal.ZERO, null));
+    assertThatThrownBy(() -> network.visit(token, null))
+        .isInstanceOf(ResponseStatusException.class);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT sum(clicks) FROM referral_daily_traffic WHERE token=?", Long.class, token))
+        .isEqualTo(116);
+  }
+
+  @Test
   void memorableCodesStayStableWhenPayoutDetailsChange() {
     String code = network.profile(agent).salesCode();
     assertThat(code).matches("QA-[0-9]{6}");
@@ -457,6 +546,9 @@ class AgentNetworkIntegrationTest {
       jdbc.update("delete from commission_event where commission_id=?", commission.id());
       jdbc.update("delete from agent_commission where id=?", commission.id());
       jdbc.update("delete from referral_attribution where product_id=?", product.getId());
+      jdbc.update(
+          "delete from referral_daily_traffic where token in (select token from referral_link where product_id=?)",
+          product.getId());
       jdbc.update("delete from referral_link where product_id=?", product.getId());
       jdbc.update("delete from product_promotion where product_id=?", product.getId());
       jdbc.update("delete from payment_review where business_id=?", shop.id());

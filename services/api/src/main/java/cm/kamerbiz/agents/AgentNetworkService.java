@@ -34,11 +34,12 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional
 public class AgentNetworkService {
+  static final int ATTRIBUTION_DAYS = 30;
   static final Set<BusinessRole> COMMISSION_OWNERS = Set.of(BusinessRole.OWNER);
   private static final SecureRandom RANDOM = new SecureRandom();
   private final cm.kamerbiz.verification.VerificationService verification;
 
-  private String eligible() {
+  String eligible() {
     return ELIGIBLE
         + (verification.promotionRequired()
             ? " AND " + cm.kamerbiz.verification.VerificationService.VERIFIED_SQL
@@ -102,7 +103,8 @@ public class AgentNetworkService {
       String storeSlug,
       String kind,
       BigDecimal value,
-      String conditions) {}
+      String conditions,
+      int attributionDays) {}
 
   public record Link(String url) {}
 
@@ -262,14 +264,14 @@ public class AgentNetworkService {
     return db.sql(
             """
             SELECT p.id AS product_id,p.name,p.description,p.category,p.price,p.image_url,
-              b.name AS business_name,b.slug AS store_slug,pr.kind,pr.value,pr.conditions
+              b.name AS business_name,b.slug AS store_slug,pr.kind,pr.value,pr.conditions,30 AS attribution_days
             FROM product p JOIN product_promotion pr ON pr.product_id=p.id
             JOIN business_account b ON b.id=p.business_id WHERE
             """
                 + eligible()
                 + """
                  AND strpos(lower(p.name || ' ' || b.name),lower(:q))>0
-                 AND (:cat='' OR lower(p.category)=lower(:cat))
+                 AND (:cat='' OR lower(btrim(p.category))=lower(:cat))
                  ORDER BY p.name,p.id LIMIT 50 OFFSET :offset
                 """)
         .param("agent", agentId(jwt))
@@ -277,6 +279,17 @@ public class AgentNetworkService {
         .param("cat", category.strip())
         .param("offset", offset(page))
         .query(Offer.class)
+        .list();
+  }
+
+  public List<String> categories(Jwt jwt) {
+    return db.sql(
+            "SELECT min(btrim(p.category)) FROM product p "
+                + "JOIN product_promotion pr ON pr.product_id=p.id JOIN business_account b ON b.id=p.business_id WHERE "
+                + eligible()
+                + " AND nullif(btrim(p.category),'') IS NOT NULL GROUP BY lower(btrim(p.category)) ORDER BY lower(btrim(p.category))")
+        .param("agent", agentId(jwt))
+        .query(String.class)
         .list();
   }
 
@@ -346,6 +359,14 @@ public class AgentNetworkService {
         .update();
     db.sql(
             "UPDATE referral_link SET clicks=clicks+1,measured_clicks=measured_clicks+1 WHERE token=?")
+        .param(referral)
+        .update();
+    db.sql(
+            """
+            INSERT INTO referral_daily_traffic(token,day,clicks)
+            VALUES (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date,1)
+            ON CONFLICT(token,day) DO UPDATE SET clicks=referral_daily_traffic.clicks+1
+            """)
         .param(referral)
         .update();
     return new Visit(r.storeSlug(), r.productId(), bearer);

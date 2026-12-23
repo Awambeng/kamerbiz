@@ -312,20 +312,62 @@ public class CommissionService {
   private static final String RANKING =
       " ORDER BY completed_orders DESC, attributed_orders DESC,id LIMIT 50 OFFSET :offset";
 
-  public List<Performance> agentPerformance(Jwt jwt, int page) {
+  public record PromotedProduct(
+      UUID id,
+      String name,
+      String category,
+      String businessName,
+      String storeSlug,
+      String referralUrl,
+      boolean available,
+      String kind,
+      BigDecimal value,
+      String conditions,
+      int attributionDays,
+      long recentClicks,
+      long previousClicks,
+      boolean trafficComparisonReady,
+      long clicks,
+      long measuredClicks,
+      long convertedClicks,
+      long attributedOrders,
+      long completedOrders,
+      BigDecimal verifiedMerchandise,
+      BigDecimal pending,
+      BigDecimal payable,
+      BigDecimal paid) {}
+
+  public List<PromotedProduct> agentPerformance(Jwt jwt, int page) {
     return db.sql(
-            "SELECT p.id,p.name,l.clicks,l.measured_clicks,"
+            "SELECT p.id,p.name,p.category,b.name AS business_name,b.slug AS store_slug,"
+                + "'/api/v1/public/referrals/'||l.token AS referral_url,"
+                + "coalesce(("
+                + agents.eligible()
+                + "),false) AS available,pr.kind,pr.value,pr.conditions,"
+                + "30 AS attribution_days,t.recent_clicks,t.previous_clicks,"
+                + "((l.traffic_started_at AT TIME ZONE 'Africa/Douala')::date < "
+                + "(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-14) AS traffic_comparison_ready,"
+                + "l.clicks,l.measured_clicks,"
                 + EARNINGS
                 + """
                 FROM referral_link l JOIN product p ON p.id=l.product_id
+                JOIN business_account b ON b.id=p.business_id
+                LEFT JOIN LATERAL (
+                  SELECT coalesce(sum(d.clicks) FILTER (WHERE d.day>=clock.today-7),0) AS recent_clicks,
+                    coalesce(sum(d.clicks) FILTER (WHERE d.day<clock.today-7),0) AS previous_clicks
+                  FROM referral_daily_traffic d
+                  CROSS JOIN (SELECT (statement_timestamp() AT TIME ZONE 'Africa/Douala')::date AS today) clock
+                  WHERE d.token=l.token AND d.day>=clock.today-14 AND d.day<clock.today
+                ) t ON true
+                LEFT JOIN product_promotion pr ON pr.product_id=p.id
                 LEFT JOIN agent_commission c ON c.token=l.token
                 """
                 + EARNING_JOINS
-                + " WHERE l.agent_id=:agent GROUP BY p.id,l.clicks,l.measured_clicks"
+                + " WHERE l.agent_id=:agent GROUP BY p.id,b.id,pr.product_id,l.token,l.clicks,l.measured_clicks,t.recent_clicks,t.previous_clicks"
                 + RANKING)
         .param("agent", agents.agentId(jwt))
         .param("offset", AgentNetworkService.offset(page))
-        .query(Performance.class)
+        .query(PromotedProduct.class)
         .list();
   }
 

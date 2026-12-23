@@ -56,6 +56,11 @@ public class AgentNetworkController {
     return agents.offers(jwt, q, category, page);
   }
 
+  @GetMapping("/agent/offer-categories")
+  public List<String> categories(@AuthenticationPrincipal Jwt jwt) {
+    return agents.categories(jwt);
+  }
+
   @PostMapping("/agent/links/{productId}")
   public AgentNetworkService.Link link(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId) {
@@ -75,7 +80,7 @@ public class AgentNetworkController {
                 .secure(true)
                 .sameSite("Lax")
                 .path("/api/v1/public")
-                .maxAge(Duration.ofDays(30))
+                .maxAge(Duration.ofDays(AgentNetworkService.ATTRIBUTION_DAYS))
                 .build()
                 .toString())
         .cacheControl(CacheControl.noStore())
@@ -161,7 +166,7 @@ public class AgentNetworkController {
   }
 
   @GetMapping("/agent/performance")
-  public List<CommissionService.Performance> agentPerformance(
+  public List<CommissionService.PromotedProduct> agentPerformance(
       @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {
     return ledger.agentPerformance(jwt, page);
   }

@@ -185,3 +185,46 @@ These safeguards should not become a manual approval process for every new agent
 - Disputes, cancellations, returns and suspected abuse.
 
 Do not treat clicks, sign-ups or placed orders as successful sales. Track confirmed payments and completed fulfilment separately.
+
+## Promotion discovery and agent dashboard
+
+The pilot keeps a platform-wide **30-day attribution window**. Vendors configure each
+product's participation, commission and conditions; they do not configure cookie
+lifetimes. The offer cards and My promotions view show the attribution window and
+its browser/product scope. The browser cookie identifies the visitor; each
+product's server-side attribution still expires independently.
+
+Agents choose an existing vendor product category from a dropdown when browsing
+eligible offers. Categories come from all currently eligible products, rather
+than just the current page, and use case-insensitive matching with surrounding
+spaces removed. Uncategorized products remain available under All categories.
+This reuses the vendor catalogue categories; it does not create a separate agent
+taxonomy or private agent collections.
+
+My promotions lists products for which the signed-in agent has created a referral
+link, including links with no clicks or sales. Each entry shows the seller,
+category, current commission terms, attribution window, reusable referral URL,
+direct product link, lifetime clicks, and pending/payable/paid earnings. Expand
+an entry for attributed orders, completed purchases, net verified merchandise,
+conversion and traffic comparisons. Unavailable products remain visible with an
+availability notice; their prior earnings and links are retained. Current terms
+are labelled separately from the original terms preserved by existing earnings.
+
+Daily traffic recording begins with this feature. After 14 complete days of
+coverage, the dashboard compares the last seven complete Cameroon calendar days
+with the preceding seven. Today's partial day is excluded. Existing lifetime
+clicks are preserved and are not assigned invented historical dates. Clicks count
+visits, including repeats; they do not measure unique people or guarantee sales.
+Daily totals store only the referral token, date and count, with no visitor or
+customer identifiers.
+
+### Link shortening assessment
+
+A separate shortening service is unnecessary for the pilot: existing first-party
+referral URLs already redirect to the product and are stable and reusable. Their
+main verbosity is the `/api/v1/public/referrals/` path. If sharing feedback warrants
+shorter branded URLs, add a first-party `/r/{token}` alias to the existing referral
+handler while retaining the existing URLs and token. This is a future usability
+improvement; no shortened route or external shortening dependency is introduced
+here. Preview products through the direct product link so viewing details does
+not record a referral click.
