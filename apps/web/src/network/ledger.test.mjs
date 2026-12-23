@@ -96,6 +96,10 @@ async function ledger({
     },
   };
   const source = (await readFile(new URL("./Ledger.tsx", import.meta.url), "utf8"))
+    .replace(
+      'import PaymentProofPreview from "./PaymentProofPreview";',
+      "const PaymentProofPreview = () => null;",
+    )
     .replace('import PayoutEvidence from "./PayoutEvidence";', "const PayoutEvidence = () => null;")
     .replace(
       'import PayoutResponse, { receiptLabel } from "./PayoutResponse";',

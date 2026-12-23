@@ -320,7 +320,7 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     ).toBeVisible();
     await vendor.goto(returnToProducts);
     const galleryPng = Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
+      "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",
       "base64",
     );
     await vendor.getByRole("button", { name: "Photos", exact: true }).click();
@@ -471,7 +471,7 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       name: "agent.png",
       mimeType: "image/png",
       buffer: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",
         "base64",
       ),
     });
@@ -535,7 +535,7 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await expect(statusPage.getByRole("button", { name: "Cancel unpaid checkout" })).toHaveCount(0);
     await guest.getByLabel("Mobile Money transaction reference").fill("SYN-" + id);
     const png = Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
+      "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",
       "base64",
     );
     await guest
@@ -706,6 +706,27 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       name: "oversized.png",
       mimeType: "image/png",
       buffer: Buffer.alloc(2097153),
+    });
+    await expect(
+      vendor.getByText("Choose a JPEG, PNG or WebP image up to 2 MB.", { exact: true }),
+    ).toBeVisible();
+    await expect(vendor.getByRole("button", { name: "Save record", exact: true })).toBeDisabled();
+    await proofInput.setInputFiles({
+      name: "spoofed.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("<html><script>window.proofExecuted=true</script></html>"),
+    });
+    await expect(
+      vendor.getByText("Choose a JPEG, PNG or WebP image up to 2 MB.", { exact: true }),
+    ).toBeVisible();
+    await expect(vendor.getByRole("button", { name: "Save record", exact: true })).toBeDisabled();
+    expect(
+      await vendor.evaluate(() => (window as unknown as { proofExecuted?: boolean }).proofExecuted),
+    ).toBeUndefined();
+    await proofInput.setInputFiles({
+      name: "corrupt.png",
+      mimeType: "image/png",
+      buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]),
     });
     await expect(
       vendor.getByText("Choose a JPEG, PNG or WebP image up to 2 MB.", { exact: true }),
@@ -1386,6 +1407,37 @@ test("settlement schedules and agent receipt responses preserve separate financi
     );
     await owner.getByRole("button", { name: "Payout history", exact: true }).click();
     await expect(owner.getByText("Awaiting agent confirmation", { exact: true })).toBeVisible();
+    await owner.getByText("SETTLEMENT-" + id, { exact: true }).click();
+    const historyProof = owner.getByLabel("Attach payment proof (up to 2 MB)");
+    await historyProof.setInputFiles({
+      name: "spoofed.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" onload="window.proofExecuted=true"/>',
+      ),
+    });
+    await expect(
+      owner.getByText("Choose a JPEG, PNG or WebP image up to 2 MB.", { exact: true }),
+    ).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Save proof", exact: true })).toBeDisabled();
+    await historyProof.setInputFiles({
+      name: "proof.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",
+        "base64",
+      ),
+    });
+    await expect(
+      owner.getByRole("img", { name: "Payment proof preview", exact: true }),
+    ).toBeVisible();
+    await owner.getByRole("button", { name: "Save proof", exact: true }).click();
+    await expect(
+      owner.getByRole("button", { name: "View payment proof", exact: true }),
+    ).toBeVisible();
+    expect(
+      await owner.evaluate(() => (window as unknown as { proofExecuted?: boolean }).proofExecuted),
+    ).toBeUndefined();
     await agent.getByRole("button", { name: "Payout history", exact: true }).click();
     await agent.getByText("SETTLEMENT-" + id, { exact: true }).click();
     await agent.getByRole("button", { name: "Confirm receipt", exact: true }).click();
@@ -1565,7 +1617,7 @@ test("owner submits fictional ID and shop evidence, administrator reviews it and
       name: "fictional-id.png",
       mimeType: "image/png",
       buffer: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+tN+0AAAAASUVORK5CYII=",
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",
         "base64",
       ),
     };

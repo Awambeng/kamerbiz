@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import PayoutEvidence from "./PayoutEvidence";
+import PaymentProofPreview from "./PaymentProofPreview";
 import PayoutResponse, { receiptLabel } from "./PayoutResponse";
 import { dueDate, wholeMoney } from "./Settlement";
 import { useApi } from "@/auth/api";
@@ -201,14 +202,8 @@ export default function Ledger({
   const api = useApi();
   const t = words[language];
   const base = businessId ? "/businesses/" + businessId : "/agent";
-  const [proofPreview, setProofPreview] = useState("");
-  const [proofInvalid, setProofInvalid] = useState(false);
-  useEffect(
-    () => () => {
-      if (proofPreview) URL.revokeObjectURL(proofPreview);
-    },
-    [proofPreview],
-  );
+  const [proofPreview, setProofPreview] = useState<File | null>(null);
+  const [proofInvalid, setProofInvalid] = useState<boolean | null>(false);
   const [view, setView] = useState<"commissions" | "payouts">(payout ? "payouts" : "commissions");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Commission | null>(null);
@@ -269,7 +264,7 @@ export default function Ledger({
     mutation.revision,
   );
   useEffect(() => {
-    setProofPreview("");
+    setProofPreview(null);
     setProofInvalid(false);
   }, [selected?.id]);
   const siblings = (batch ?? commissions?.value ?? []).filter(
@@ -289,7 +284,7 @@ export default function Ledger({
   const resource = view === "commissions" ? commissions : payouts;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected || mutation.busy || proofInvalid) return;
+    if (!selected || mutation.busy || proofInvalid !== false) return;
     const form = new FormData(event.currentTarget);
     await mutation.run(async () => {
       if (action === "payout" && businessId) {
@@ -414,19 +409,19 @@ export default function Ledger({
                       file.size > 2097152 ||
                       file.size === 0),
                   );
-                  setProofInvalid(invalid);
-                  setProofPreview(file && !invalid ? URL.createObjectURL(file) : "");
+                  setProofInvalid(file && !invalid ? null : invalid);
+                  setProofPreview(file && !invalid ? file : null);
                 }}
               />
             </Label>
             {proofPreview && (
-              <img
-                src={proofPreview}
-                alt={language === "fr" ? "Aperçu de la preuve" : "Payment proof preview"}
-                className="max-h-48 w-full rounded-lg object-contain"
+              <PaymentProofPreview
+                file={proofPreview}
+                language={language}
+                onInvalid={setProofInvalid}
               />
             )}
-            {proofInvalid && (
+            {proofInvalid === true && (
               <p role="alert" className="text-sm text-destructive">
                 {language === "fr"
                   ? "Choisissez une image JPEG, PNG ou WebP de 2 Mo maximum."
@@ -464,7 +459,7 @@ export default function Ledger({
               {language === "fr" ? "Enregistrement…" : "Saving…"}
             </p>
           )}
-          <Button type="submit" disabled={mutation.busy || proofInvalid}>
+          <Button type="submit" disabled={mutation.busy || proofInvalid !== false}>
             {t.save}
           </Button>
           <Button

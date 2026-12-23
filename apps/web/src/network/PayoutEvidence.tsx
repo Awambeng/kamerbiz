@@ -1,3 +1,4 @@
+import PaymentProofPreview from "./PaymentProofPreview";
 import { useEffect, useState } from "react";
 import { useApi } from "@/auth/api";
 import { Input } from "@/components/ui/input";
@@ -26,8 +27,8 @@ export default function PayoutEvidence({
   onChanged?: () => void;
 }) {
   const api = useApi();
-  const [preview, setPreview] = useState("");
-  const [fileError, setFileError] = useState(false);
+  const [preview, setPreview] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<boolean | null>(false);
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,19 +38,13 @@ export default function PayoutEvidence({
     },
     [url],
   );
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
   if (!hasEvidence)
     return businessId && canUpload ? (
       <form
         className="mt-3 space-y-2"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (busy || fileError || !preview) return;
+          if (busy || fileError !== false || !preview) return;
           const body = new FormData(event.currentTarget);
           setBusy(true);
           setFailed(false);
@@ -86,19 +81,15 @@ export default function PayoutEvidence({
                   file.size === 0 ||
                   file.size > 2097152),
               );
-              setFileError(invalid);
-              setPreview(file && !invalid ? URL.createObjectURL(file) : "");
+              setFileError(file && !invalid ? null : invalid);
+              setPreview(file && !invalid ? file : null);
             }}
           />
         </Label>
         {preview && (
-          <img
-            src={preview}
-            alt={language === "fr" ? "Aperçu de la preuve" : "Payment proof preview"}
-            className="max-h-48 w-full rounded-lg object-contain"
-          />
+          <PaymentProofPreview file={preview} language={language} onInvalid={setFileError} />
         )}
-        {fileError && (
+        {fileError === true && (
           <p role="alert" className="text-sm text-destructive">
             {language === "fr"
               ? "Choisissez une image JPEG, PNG ou WebP de 2 Mo maximum."
@@ -110,7 +101,7 @@ export default function PayoutEvidence({
             {language === "fr" ? "Envoi de la preuve…" : "Uploading proof…"}
           </p>
         )}
-        <Button size="sm" disabled={busy || fileError || !preview}>
+        <Button size="sm" disabled={busy || fileError !== false || !preview}>
           {language === "fr" ? "Enregistrer la preuve" : "Save proof"}
         </Button>
         {failed && (
