@@ -45,17 +45,14 @@ const words = {
       "days after the last valid click, for this product and browser. Clearing cookies or changing devices loses attribution.",
     view: "View product",
     link: "Your reusable referral URL",
-    unavailable:
-      "Currently unavailable for new referrals. Existing earnings remain in your ledger.",
+    unavailable: "Sharing paused. Existing earnings are retained.",
     terms: "Current commission terms",
     perUnit: "per unit",
     details: "Traffic and earnings details",
     recent: "Clicks · last 7 complete days",
     previous: "Clicks · preceding 7 days",
-    trafficHelp:
-      "Daily tracking is collecting data. A comparison appears after 14 complete days. Historical clicks remain in lifetime totals.",
-    trafficNote:
-      "Cameroon calendar days. Clicks count visits, including repeat visits; they are not unique visitors or sales.",
+    trafficHelp: "Comparison available after 14 complete days.",
+    trafficNote: "Clicks include repeat visits. Dates use Cameroon time.",
     none: "No promotions on this page. Create a referral link from Products to promote to start.",
     clicks: "Lifetime referral clicks",
     attributedOrders: "Attributed orders",
@@ -87,8 +84,7 @@ const words = {
     newTraffic: "New traffic; no clicks in the preceding period.",
     earningsHelp:
       "Pending: awaiting sale eligibility. Payable: ready for vendor payment. Paid: an external payout recorded by the vendor; check your payout receipt for confirmation.",
-    termsHelp:
-      "Each valid click keeps its terms until expiry. Existing earnings retain their original terms.",
+    help: "Attribution and earnings explained",
     days: "days",
   },
   fr: {
@@ -102,17 +98,14 @@ const words = {
       "jours après le dernier clic valide, pour ce produit et ce navigateur. Supprimer les cookies ou changer d’appareil fait perdre l’attribution.",
     view: "Voir le produit",
     link: "Votre URL de parrainage réutilisable",
-    unavailable:
-      "Actuellement indisponible pour de nouveaux parrainages. Les commissions existantes restent dans votre registre.",
+    unavailable: "Partage suspendu. Commissions conservées.",
     terms: "Conditions actuelles de commission",
     perUnit: "par unité",
     details: "Détails du trafic et des commissions",
     recent: "Clics · 7 derniers jours complets",
     previous: "Clics · 7 jours précédents",
-    trafficHelp:
-      "Collecte du trafic quotidien en cours. La comparaison apparaîtra après 14 jours complets. Les clics historiques restent dans le total cumulé.",
-    trafficNote:
-      "Jours calendaires du Cameroun. Les clics comptent les visites, y compris répétées ; ce ne sont pas des visiteurs uniques ni des ventes.",
+    trafficHelp: "Comparaison disponible après 14 jours complets.",
+    trafficNote: "Les clics incluent les visites répétées. Heure du Cameroun.",
     none: "Aucune promotion sur cette page. Créez un lien depuis Produits à promouvoir pour commencer.",
     clicks: "Clics cumulés",
     attributedOrders: "Commandes attribuées",
@@ -144,8 +137,7 @@ const words = {
     newTraffic: "Nouveau trafic ; aucun clic sur la période précédente.",
     earningsHelp:
       "En attente : vente pas encore admissible. À verser : paiement dû par le vendeur. Versées : versement externe enregistré par le vendeur ; vérifiez votre reçu pour confirmer.",
-    termsHelp:
-      "Chaque clic valide conserve ses conditions jusqu’à expiration. Les commissions existantes conservent leurs conditions d’origine.",
+    help: "Comprendre l’attribution et les commissions",
     days: "jours",
   },
 };
@@ -423,12 +415,7 @@ function PromotionCard({
       <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">{t.details}</summary>
         <div className="space-y-3 text-sm">
-          <p className="text-muted-foreground">
-            {p.attributionDays} {t.windowHelp}
-          </p>
           {p.conditions && <p className="break-words">{p.conditions}</p>}
-          <p className="text-muted-foreground">{t.termsHelp}</p>
-          <p className="text-muted-foreground">{t.earningsHelp}</p>
           <Metrics p={p} language={language} summary={false} />
           {p.trafficComparisonReady ? (
             <>
@@ -459,7 +446,16 @@ function PromotionCard({
           {expanded && (
             <PromotionTraffic productId={p.id} language={language} revision={revision} />
           )}
-          <p className="text-muted-foreground">{t.trafficNote}</p>
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer py-2">{t.help}</summary>
+            <div className="space-y-2 pb-2">
+              <p>
+                {p.attributionDays} {t.windowHelp}
+              </p>
+              <p>{t.earningsHelp}</p>
+              <p>{t.trafficNote}</p>
+            </div>
+          </details>
         </div>
       </details>
     </Card>

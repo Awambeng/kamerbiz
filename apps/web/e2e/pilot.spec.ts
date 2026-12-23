@@ -480,9 +480,11 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await agent.getByText("Filter and sort promotions · Filters active", { exact: true }).click();
     await agent.getByText("Traffic and earnings details", { exact: true }).click();
     await expect(
-      agent.getByRole("img", { name: "Daily traffic · 14 complete days" }),
+      agent.getByText("Traffic appears after your first complete day.", { exact: true }),
     ).toBeVisible();
-    await expect(agent.getByText(/A comparison appears after 14 complete days/)).toBeVisible();
+    await expect(
+      agent.getByText("Comparison available after 14 complete days.", { exact: true }),
+    ).toBeVisible();
     await checkAccessibility(agent);
     await agent.setViewportSize({ width: 390, height: 844 });
     await expect

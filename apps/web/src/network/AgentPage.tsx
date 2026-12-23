@@ -254,8 +254,8 @@ function Offers({ language }: { language: Language }) {
             </p>
             <p className="text-sm text-muted-foreground">
               {language === "fr"
-                ? `Durée d’attribution : ${o.attributionDays} jours après le dernier clic valide, pour ce produit et ce navigateur.`
-                : `Attribution window: ${o.attributionDays} days after the last valid click, for this product and browser.`}
+                ? `Durée d’attribution · ${o.attributionDays} jours`
+                : `Attribution window · ${o.attributionDays} days`}
             </p>
             {o.conditions && <p className="text-sm">{o.conditions}</p>}
             {o.imageUrl && (

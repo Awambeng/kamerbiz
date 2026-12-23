@@ -25,6 +25,7 @@ export default function PromotionTraffic({
       month: "short",
       timeZone: "Africa/Douala",
     }).format(new Date(value + "T12:00:00Z"));
+  const measured = data?.value?.some((day) => day.clicks !== null);
   const max = Math.max(1, ...(data?.value ?? []).map((day) => day.clicks ?? 0));
   return (
     <figure className="min-w-0 space-y-2 rounded-xl border p-3">
@@ -35,7 +36,14 @@ export default function PromotionTraffic({
         status={data?.status}
         retry={() => setRetry((n) => n + 1)}
       />
-      {data?.value && (
+      {data?.value && !measured && (
+        <p className="text-sm text-muted-foreground">
+          {french
+            ? "Le trafic apparaîtra après une journée complète."
+            : "Traffic appears after your first complete day."}
+        </p>
+      )}
+      {data?.value && measured && (
         <>
           <svg viewBox="0 0 420 130" className="w-full text-primary" role="img" aria-label={title}>
             <title>{title}</title>
@@ -69,11 +77,11 @@ export default function PromotionTraffic({
               <span>{date(data.value[data.value.length - 1].day)}</span>
             </div>
           )}
-          <p className="text-xs text-muted-foreground">
-            {french
-              ? "Les jours en pointillés ne sont pas entièrement mesurés."
-              : "Dashed days are not fully measured."}
-          </p>
+          {data.value.some((day) => day.clicks === null) && (
+            <p className="text-xs text-muted-foreground">
+              {french ? "Pointillés : mesure incomplète." : "Dashed: not fully measured."}
+            </p>
+          )}
           <details className="text-sm">
             <summary className="cursor-pointer">
               {french ? "Voir les valeurs quotidiennes" : "View daily values"}

@@ -98,7 +98,7 @@ test("agents see product URLs, terms, earnings and comparable traffic in both la
 test("paused products preserve earnings and immature traffic does not claim a comparison", () => {
   rows = [{ ...product, available: false, trafficComparisonReady: false }];
   const html = render();
-  assert.match(html, /Currently unavailable/);
+  assert.match(html, /Sharing paused/);
   assert.match(html, /100 FCFA/);
   assert.match(html, /14 complete days/);
   assert.doesNotMatch(html, /Clicks · preceding 7 days/);
