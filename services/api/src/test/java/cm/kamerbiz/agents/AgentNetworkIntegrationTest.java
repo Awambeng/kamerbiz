@@ -83,6 +83,177 @@ class AgentNetworkIntegrationTest {
   }
 
   @Test
+  void savedPromotionFiltersApplyBeforePaginationAndRemainAgentScoped() throws Exception {
+    String prefix = "Polish " + UUID.randomUUID();
+    String category = "Category " + UUID.randomUUID();
+    for (int index = 0; index < 52; index++) {
+      var item =
+          products.saveAndFlush(
+              new Product(
+                  shop.id(),
+                  "POL" + index,
+                  prefix + String.format(" %02d", index),
+                  null,
+                  category,
+                  new BigDecimal("250"),
+                  20,
+                  null));
+      network.configure(
+          vendor,
+          shop.id(),
+          item.getId(),
+          new AgentNetworkService.Terms(true, "FIXED", BigDecimal.TEN, ""));
+      network.link(agent, item.getId());
+    }
+    assertThat(ledger.agentPerformance(agent, 0)).hasSize(50);
+    assertThat(ledger.agentPerformance(agent, 1)).hasSize(2);
+    assertThat(
+            ledger.agentPerformance(
+                agent, 0, prefix + " 51", category.toLowerCase(), shop.slug(), "AVAILABLE", "name"))
+        .singleElement()
+        .satisfies(row -> assertThat(row.name()).isEqualTo(prefix + " 51"));
+    assertThat(ledger.agentPerformance(agent, 0, "", category, "other-vendor", "ALL", "orders"))
+        .isEmpty();
+    assertThat(ledger.agentPerformance(agent, 0, "", category, "", "UNAVAILABLE", "clicks"))
+        .isEmpty();
+    jdbc.update(
+        "UPDATE referral_link SET clicks=77 WHERE agent_id=? AND product_id=(SELECT id FROM product WHERE name=?)",
+        network.agentId(agent),
+        prefix + " 51");
+    var mostClicked = ledger.agentPerformance(agent, 0, "", "", "", "ALL", "clicks").getFirst();
+    assertThat(mostClicked.name()).isEqualTo(prefix + " 51");
+    network.configure(
+        vendor,
+        shop.id(),
+        mostClicked.id(),
+        new AgentNetworkService.Terms(false, "FIXED", BigDecimal.ZERO, null));
+    assertThat(ledger.agentPerformance(agent, 0, "", category, "", "UNAVAILABLE", "clicks"))
+        .singleElement()
+        .satisfies(row -> assertThat(row.id()).isEqualTo(mostClicked.id()));
+    var purchase = buy(network.visit(link(agent), null).browserToken(), "600000003", 1);
+    var payment = payments.submit(purchase.trackingUrl().substring(7), method, "POLISH", null);
+    payments.review(vendor, shop.id(), payment.id(), "VERIFIED", null);
+    var order = orders.list(vendor, shop.id()).getFirst();
+    orders.fulfil(vendor, shop.id(), order.id(), "READY_FOR_PICKUP");
+    orders.fulfil(vendor, shop.id(), order.id(), "COMPLETED");
+    assertThat(ledger.agentPerformance(agent, 0, "", "", "", "ALL", "earnings").getFirst().id())
+        .isEqualTo(product.getId());
+    assertThat(ledger.promotionFilters(agent).categories()).contains(category);
+    assertThat(ledger.promotionFilters(agent).vendors())
+        .extracting(CommissionService.PromotionVendor::slug)
+        .containsExactly(shop.slug());
+    assertThat(ledger.promotionFilters(rival).vendors()).isEmpty();
+    assertThat(ledger.agentPerformance(rival, 0, prefix, "", "", "ALL", "earnings")).isEmpty();
+    http.perform(get("/api/v1/agent/performance").param("sort", "invalid").with(jwt().jwt(agent)))
+        .andExpect(status().isBadRequest());
+    http.perform(
+            get("/api/v1/agent/performance")
+                .param("availability", "invalid")
+                .with(jwt().jwt(agent)))
+        .andExpect(status().isBadRequest());
+    http.perform(get("/api/v1/agent/performance").param("page", "-1").with(jwt().jwt(agent)))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void promotionDashboardIncludesUnclickedLinksAndPreservesPausedHistory() throws Exception {
+    assertThat(ledger.agentPerformance(agent, 0)).isEmpty();
+    String token = link(agent);
+    String category = "Promotion QA " + UUID.randomUUID();
+    jdbc.update("UPDATE product SET category=? WHERE id=?", category, product.getId());
+    assertThat(network.categories(agent)).contains(category);
+    assertThat(network.offers(agent, "Basket", category.toLowerCase(), 0))
+        .extracting(AgentNetworkService.Offer::productId)
+        .contains(product.getId());
+    http.perform(get("/api/v1/agent/offer-categories").with(jwt().jwt(agent)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", org.hamcrest.Matchers.hasItem(category)));
+    http.perform(get("/api/v1/agent/performance").with(jwt().jwt(agent)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].referralUrl").value("/api/v1/public/referrals/" + token))
+        .andExpect(jsonPath("$[0].attributionDays").value(30))
+        .andExpect(jsonPath("$[0].available").value(true));
+    assertThat(ledger.agentPerformance(agent, 0))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.businessName()).isEqualTo(shop.name());
+          assertThat(row.category()).isEqualTo(category);
+          assertThat(row.clicks()).isZero();
+          assertThat(row.pending()).isZero();
+          assertThat(row.trafficComparisonReady()).isFalse();
+        });
+    assertThat(ledger.agentPerformance(rival, 0)).isEmpty();
+    network.configure(
+        vendor,
+        shop.id(),
+        product.getId(),
+        new AgentNetworkService.Terms(false, "FIXED", BigDecimal.ZERO, null));
+    assertThat(network.categories(agent)).doesNotContain(category);
+    assertThat(ledger.agentPerformance(agent, 0))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.available()).isFalse();
+          assertThat(row.referralUrl()).endsWith(token);
+        });
+  }
+
+  @Test
+  void dailyTrafficCountsValidClicksAndComparesCompleteCameroonDays() {
+    String token = link(agent);
+    network.visit(token, null);
+    network.visit(token, null);
+    assertThat(ledger.promotionTraffic(agent, product.getId()))
+        .hasSize(14)
+        .allSatisfy(day -> assertThat(day.clicks()).isNull());
+    assertThatThrownBy(() -> ledger.promotionTraffic(rival, product.getId()))
+        .isInstanceOf(ResponseStatusException.class);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT clicks FROM referral_daily_traffic WHERE token=?", Long.class, token))
+        .isEqualTo(2);
+    jdbc.update(
+        "UPDATE referral_link SET traffic_started_at=now()-interval '16 days' WHERE token=?",
+        token);
+    jdbc.update(
+        """
+        INSERT INTO referral_daily_traffic(token,day,clicks) VALUES
+          (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-1,5),
+          (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-7,3),
+          (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-8,4),
+          (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-14,2),
+          (?,(statement_timestamp() AT TIME ZONE 'Africa/Douala')::date-15,100)
+        """,
+        token,
+        token,
+        token,
+        token,
+        token);
+    assertThat(ledger.agentPerformance(agent, 0))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.recentClicks()).isEqualTo(8);
+          assertThat(row.previousClicks()).isEqualTo(6);
+          assertThat(row.trafficComparisonReady()).isTrue();
+          assertThat(row.clicks()).isEqualTo(2);
+        });
+    assertThat(ledger.promotionTraffic(agent, product.getId()))
+        .hasSize(14)
+        .allSatisfy(day -> assertThat(day.clicks()).isNotNull());
+    assertThat(ledger.promotionTraffic(agent, product.getId()).getLast().clicks()).isEqualTo(5);
+    network.configure(
+        vendor,
+        shop.id(),
+        product.getId(),
+        new AgentNetworkService.Terms(false, "FIXED", BigDecimal.ZERO, null));
+    assertThatThrownBy(() -> network.visit(token, null))
+        .isInstanceOf(ResponseStatusException.class);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT sum(clicks) FROM referral_daily_traffic WHERE token=?", Long.class, token))
+        .isEqualTo(116);
+  }
+
+  @Test
   void memorableCodesStayStableWhenPayoutDetailsChange() {
     String code = network.profile(agent).salesCode();
     assertThat(code).matches("QA-[0-9]{6}");
@@ -457,6 +628,9 @@ class AgentNetworkIntegrationTest {
       jdbc.update("delete from commission_event where commission_id=?", commission.id());
       jdbc.update("delete from agent_commission where id=?", commission.id());
       jdbc.update("delete from referral_attribution where product_id=?", product.getId());
+      jdbc.update(
+          "delete from referral_daily_traffic where token in (select token from referral_link where product_id=?)",
+          product.getId());
       jdbc.update("delete from referral_link where product_id=?", product.getId());
       jdbc.update("delete from product_promotion where product_id=?", product.getId());
       jdbc.update("delete from payment_review where business_id=?", shop.id());

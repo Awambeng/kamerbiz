@@ -440,6 +440,100 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       "href",
       new RegExp(encodeURIComponent(url)),
     );
+    await agent.getByRole("button", { name: "My promotions", exact: true }).click();
+    await expect(agent.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect(agent.getByLabel("Your reusable referral URL")).toHaveValue(url);
+    await agentContext.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await agent.getByRole("button", { name: "Copy link", exact: true }).click();
+    await expect(agent.getByText("Link copied", { exact: true })).toBeVisible();
+    expect(await agent.evaluate(() => navigator.clipboard.readText())).toBe(url);
+    await expect(agent.getByRole("link", { name: "WhatsApp", exact: true })).toHaveAttribute(
+      "href",
+      new RegExp(encodeURIComponent(url)),
+    );
+    await agent.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async () => {
+            throw new DOMException("Synthetic permission denial", "NotAllowedError");
+          },
+        },
+      });
+    });
+    await agent.getByRole("button", { name: "Copy link", exact: true }).click();
+    await expect(
+      agent.getByText("Select the referral URL and copy it to share.", { exact: true }),
+    ).toBeVisible();
+    await agent.getByText("Filter and sort promotions", { exact: true }).click();
+    await agent.getByLabel("Search my promotions").fill("no-matching-promotion-" + id);
+    await agent.getByRole("button", { name: "Apply filters", exact: true }).click();
+    await expect(agent.getByText("No promotions match these filters.")).toBeVisible();
+    await agent.getByRole("button", { name: "Clear filters", exact: true }).click();
+    await expect(agent.getByRole("heading", { name, exact: true })).toBeVisible();
+    await agent.getByLabel("Category", { exact: true }).selectOption("Cocoa");
+    await agent.getByLabel("Vendor", { exact: true }).selectOption({ label: business });
+    await agent.getByLabel("Availability", { exact: true }).selectOption("AVAILABLE");
+    await agent.getByLabel("Sort by", { exact: true }).selectOption("clicks");
+    await agent.getByRole("button", { name: "Apply filters", exact: true }).click();
+    await expect(agent.getByRole("heading", { name, exact: true })).toBeVisible();
+    await agent.getByText("Filter and sort promotions · Filters active", { exact: true }).click();
+    await agent.getByText("Traffic and earnings details", { exact: true }).click();
+    await expect(
+      agent.getByText("Traffic appears after your first complete day.", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      agent.getByText("Comparison available after 14 complete days.", { exact: true }),
+    ).toBeVisible();
+    await checkAccessibility(agent);
+    await agent.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await checkAccessibility(agent);
+    await agent.screenshot({
+      path: test.info().outputPath("my-promotions-mobile.png"),
+      fullPage: true,
+    });
+
+    // UI-only historical traffic fixture: no invented history is persisted.
+    await agent.route("**/api/v1/agent/performance?**", async (route) => {
+      const response = await route.fetch();
+      const rows = await response.json();
+      await route.fulfill({
+        response,
+        json: rows.map((row: Record<string, unknown>) => ({
+          ...row,
+          recentClicks: 12,
+          previousClicks: 8,
+          trafficComparisonReady: true,
+        })),
+      });
+    });
+    await agent.route("**/api/v1/agent/performance/*/traffic", async (route) => {
+      const counts = [2, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 1, 1];
+      const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala" });
+      await route.fulfill({
+        json: counts.map((clicks, index) => ({
+          day: dayFormat.format(new Date(Date.now() - (14 - index) * 86400000)),
+          clicks,
+        })),
+      });
+    });
+    await agent.reload();
+    await agent.getByText("Traffic and earnings details", { exact: true }).click();
+    await expect(agent.getByText("Traffic change: +50%", { exact: true })).toBeVisible();
+    await agent.getByText("View daily values", { exact: true }).click();
+    await expect(
+      agent.getByRole("table", { name: "Daily traffic · 14 complete days" }),
+    ).toBeVisible();
+    await expect
+      .poll(() => agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await checkAccessibility(agent);
+    await agent.unroute("**/api/v1/agent/performance?**");
+    await agent.unroute("**/api/v1/agent/performance/*/traffic");
+    await agent.setViewportSize({ width: 1280, height: 900 });
     await agent.getByRole("button", { name: "My storefront", exact: true }).click();
     await agent.getByRole("button", { name: "Create my storefront", exact: true }).click();
     let storefrontDialog = agent.getByRole("dialog");

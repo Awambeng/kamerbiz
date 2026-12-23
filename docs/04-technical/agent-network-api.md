@@ -132,3 +132,45 @@ Team invitation creation marks delivery pending only when email is enabled. A po
 Reads return the stored image content type, `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. There is no public proof URL. Proof attachment records evidence of an external transfer; it does not initiate or independently verify payment. Receipt confirmation/dispute remains a separate agent action.
 
 Browser previews check raster signatures and decode into a canvas; uploaded files never become preview document URLs. Saving waits for decoding. The original file is still independently validated by the server. See UX26–UX28 for guided acceptance.
+
+## Promotion dashboard and traffic
+
+`GET /api/v1/agent/offer-categories` returns the nonempty categories of all offers
+eligible for the signed-in agent. Case and surrounding whitespace are normalized
+for grouping and filtering; the response preserves one display label per group.
+`GET /api/v1/agent/offers` also returns `attributionDays` (30 for the pilot).
+
+`GET /api/v1/agent/performance` retains its existing metric fields and additionally
+returns `category`, `businessName`, `storeSlug`, `referralUrl`, `available`,
+`kind`, `value`, `conditions`, `attributionDays`, `recentClicks`, `previousClicks`
+and `trafficComparisonReady`. Entries are scoped to the authenticated agent's
+saved referral links, including unclicked and currently unavailable products.
+Vendor performance responses keep their existing shape. Pagination remains 50
+entries, ranked by completed orders, attributed orders and product ID.
+
+Migration V820 starts daily measurement for existing referral links and creates
+`referral_daily_traffic`. A valid referral visit increments its lifetime,
+measured and daily counters in the same transaction as attribution. Daily
+upserts serialize increments for each token/date. The two comparison periods
+are `[today-7,today)` and `[today-14,today-7)` using Africa/Douala dates. Comparison
+is enabled only when measurement began before the first comparison date;
+clients must check `trafficComparisonReady`. No historical traffic is backfilled.
+
+The agent performance endpoint accepts `q`, `category`, `vendor` (store slug),
+`availability` (`ALL`, `AVAILABLE`, `UNAVAILABLE`) and `sort` (`orders`, `clicks`,
+`earnings`, `name`) in addition to `page`. Defaults preserve the original order.
+`earnings` sorts by payable plus recorded paid commissions, excluding pending
+amounts. All filters apply before the 50-row page limit; sort values are
+allowlisted. Product ID breaks ranking ties.
+
+`GET /api/v1/agent/promotion-filters` returns `{categories, vendors}` from the
+signed-in agent's saved links, including unavailable products. Each vendor has
+`slug` and `name` fields. This differs from offer categories, which describe
+currently eligible discovery products across vendors.
+
+`GET /api/v1/agent/performance/{product}/traffic` returns the last 14 complete
+Cameroon calendar dates as `{day, clicks}`. Missing measured days return zero;
+days on or before the measurement-start date return null because they do not
+have complete coverage. Requesting another agent's unsaved product returns 404.
+The browser requests this series only when a promotion's details are expanded.
+No additional schema change is needed beyond V820.
