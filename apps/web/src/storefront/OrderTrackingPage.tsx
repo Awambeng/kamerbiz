@@ -1,6 +1,7 @@
+import { request, recoveryMessage, requestErrorStatus } from "../network/request.mjs";
 import OrderHistory from "./OrderHistory";
 import { useLanguage } from "../lib/language";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, CreditCard, Package, ShieldCheck, Truck, Upload } from "lucide-react";
 import { orderStatusLabel } from "../orders/orderStatus";
 import { Badge } from "@/components/ui/badge";
@@ -48,7 +49,8 @@ const words = {
     noMethods: "The store has not added a Mobile Money number yet. Contact them directly.",
     upload: "JPG, PNG or WebP · up to 5 MB.",
     chooseReceipt: "Choose an image",
-    failed: "Could not submit payment evidence. Please try again.",
+    failed:
+      "Submission was not confirmed. Check the payment status before submitting again. Do not send money again.",
     method: "Paid with",
     copy: "Copy number",
     note: "Send the money first. The store checks its own Mobile Money account before confirming your payment.",
@@ -56,7 +58,9 @@ const words = {
     loading: "Loading payment details...",
     tracking: "ORDER TRACKING",
     help: "This page updates as the store processes your order.",
-    invalid: "This tracking link is invalid or unavailable.",
+    invalid:
+      "Could not refresh this order. Check your connection or confirm the tracking link with the store.",
+    retry: "Refresh order",
     themeToggle: "Switch between light and dark mode",
     expired:
       "The stock reservation expired. If you sent money, contact the store with this order reference.",
@@ -84,7 +88,8 @@ const words = {
       "La boutique n'a pas encore ajouté de numéro Mobile Money. Contactez-la directement.",
     upload: "JPG, PNG ou WebP · 5 Mo maximum.",
     chooseReceipt: "Choisir une image",
-    failed: "Impossible d'envoyer la preuve. Veuillez réessayer.",
+    failed:
+      "Envoi non confirmé. Vérifiez l’état du paiement avant de renvoyer la preuve. Ne renvoyez pas d’argent.",
     method: "Payé avec",
     copy: "Copier le numéro",
     note: "Envoyez l'argent d'abord. La boutique vérifie son propre compte Mobile Money avant de confirmer le paiement.",
@@ -92,7 +97,9 @@ const words = {
     loading: "Chargement des informations de paiement...",
     tracking: "SUIVI DE COMMANDE",
     help: "Cette page se met à jour au fil du traitement de votre commande.",
-    invalid: "Lien de suivi invalide ou expiré.",
+    invalid:
+      "Impossible d’actualiser cette commande. Vérifiez votre connexion ou confirmez le lien de suivi auprès de la boutique.",
+    retry: "Actualiser la commande",
     themeToggle: "Passer en mode clair ou sombre",
     expired:
       "La réservation a expiré. Si vous avez payé, contactez la boutique avec la référence de commande.",
@@ -118,45 +125,82 @@ export default function OrderTrackingPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function refreshPayment() {
-    const [statusResponse, methodsResponse] = await Promise.all([
-      fetch(`/api/v1/public/orders/track/${encodeURIComponent(token)}/payment`),
-      fetch(`/api/v1/public/orders/track/${encodeURIComponent(token)}/payment-methods`),
+  const [refreshRevision, setRefreshRevision] = useState(0);
+  const orderRevision = useRef(0);
+  const paymentRevision = useRef(0);
+
+  async function refreshPayment(signal?: AbortSignal) {
+    const revision = ++paymentRevision.current;
+    const [statusResult, methodsResult] = await Promise.allSettled([
+      request(`/api/v1/public/orders/track/${encodeURIComponent(token)}/payment`, {
+        signal,
+        cache: "no-store",
+      }).then(async (response) => {
+        if (!response.ok) throw new Error();
+        return (await response.json()) as PaymentStatus;
+      }),
+      request(`/api/v1/public/orders/track/${encodeURIComponent(token)}/payment-methods`, {
+        signal,
+        cache: "no-store",
+      }).then(async (response) => {
+        if (!response.ok) throw new Error();
+        return (await response.json()) as Method[];
+      }),
     ]);
-    if (!statusResponse.ok || !methodsResponse.ok) throw new Error();
-    setPayment((await statusResponse.json()) as PaymentStatus);
-    const available = (await methodsResponse.json()) as Method[];
+    if (statusResult.status === "rejected") throw statusResult.reason;
+    if (methodsResult.status === "rejected") throw methodsResult.reason;
+    const paymentStatus = statusResult.value;
+    const available = methodsResult.value;
+    signal?.throwIfAborted();
+    if (revision !== paymentRevision.current) return;
+    setPayment(paymentStatus);
     setMethods(available);
     setMethodId((current) =>
       available.some((method) => method.id === current) ? current : available[0]?.id || "",
     );
   }
 
-  async function refreshOrder() {
-    const response = await fetch(
+  async function refreshOrder(signal?: AbortSignal) {
+    const revision = ++orderRevision.current;
+    const response = await request(
       `/api/v1/public/orders/${shared ? "status" : "track"}/${encodeURIComponent(token)}`,
       {
         cache: "no-store",
+        signal,
       },
     );
     if (!response.ok) throw new Error();
-    setData((await response.json()) as Tracking);
+    const tracking = (await response.json()) as Tracking;
+    signal?.throwIfAborted();
+    if (revision === orderRevision.current) setData(tracking);
   }
 
   useEffect(() => {
-    const refresh = () =>
-      shared ? refreshOrder() : Promise.all([refreshOrder(), refreshPayment()]);
-    void refresh()
-      .then(() => setFailed(false))
-      .catch(() => setFailed(true));
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible")
-        void refresh()
-          .then(() => setFailed(false))
-          .catch(() => {});
-    }, 10000);
-    return () => window.clearInterval(interval);
-  }, [token, shared]);
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const results = await Promise.allSettled(
+          shared
+            ? [refreshOrder(controller.signal)]
+            : [refreshOrder(controller.signal), refreshPayment(controller.signal)],
+        );
+        if (!controller.signal.aborted)
+          setFailed(results.some((result) => result.status === "rejected"));
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(tick, 10000);
+      }
+    }
+    function tick() {
+      if (document.visibilityState === "visible") void poll();
+      else timer = setTimeout(tick, 10000);
+    }
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [token, shared, refreshRevision]);
 
   const fr = language === "fr";
   const t = words[language];
@@ -171,7 +215,7 @@ export default function OrderTrackingPage() {
     body.set("transactionReference", reference);
     if (evidence) body.set("evidence", evidence);
     try {
-      const response = await fetch(
+      const response = await request(
         `/api/v1/public/orders/track/${encodeURIComponent(token)}/payments`,
         { method: "POST", body },
       );
@@ -179,8 +223,8 @@ export default function OrderTrackingPage() {
       setReference("");
       setEvidence(null);
       await Promise.all([refreshOrder(), refreshPayment()]);
-    } catch {
-      setError(t.failed);
+    } catch (error) {
+      setError(requestErrorStatus(error) === -1 ? recoveryMessage(language, -1)! : t.failed);
     } finally {
       setBusy(false);
     }
@@ -191,14 +235,14 @@ export default function OrderTrackingPage() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(
+      const response = await request(
         `/api/v1/public/orders/track/${encodeURIComponent(token)}/cancel`,
         { method: "POST" },
       );
       if (!response.ok) throw new Error();
       await Promise.all([refreshOrder(), refreshPayment()]);
-    } catch {
-      setError(t.cancelFailed);
+    } catch (error) {
+      setError(requestErrorStatus(error) === -1 ? recoveryMessage(language, -1)! : t.cancelFailed);
     } finally {
       setBusy(false);
     }
@@ -264,9 +308,24 @@ export default function OrderTrackingPage() {
       <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
         <p className="eyebrow text-center">{t.tracking}</p>
 
-        {failed ? (
+        {failed && data && (
+          <div role="alert" className="mb-4 space-y-2 rounded-xl border p-4 text-sm">
+            <p>{t.invalid}</p>
+            <Button variant="outline" onClick={() => setRefreshRevision((value) => value + 1)}>
+              {t.retry}
+            </Button>
+          </div>
+        )}
+        {failed && !data ? (
           <Card className="mx-auto mt-6 max-w-lg p-10 text-center">
             <h1 className="text-xl font-bold tracking-tight">{t.invalid}</h1>
+            <Button
+              className="mt-4"
+              variant="outline"
+              onClick={() => setRefreshRevision((value) => value + 1)}
+            >
+              {t.retry}
+            </Button>
           </Card>
         ) : data && (shared || payment) ? (
           <div className="mt-5 space-y-5">

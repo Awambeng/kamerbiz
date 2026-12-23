@@ -225,3 +225,9 @@ V817 adds `account_attention_preference`, keyed by user with independent reminde
 ## Email delivery outcomes
 
 V818 adds safe failure category/time to `account_notification` and delivery status/acceptance/failure metadata to `team_invitation`. Existing invitation rows default to `NONE`; no old token is reconstructed or queued. SMTP replies and raw invitation tokens are not stored. Notification requeue uses a conditional atomic update and the existing platform audit table. The synthetic restore comparison includes email attempt/acceptance totals, invitation outcomes and retry audits.
+
+## Pilot feedback fields (V819)
+
+- `agent_profile.sales_code` is assigned by the application as a readable name prefix plus six digits, with uniqueness/collision retries. Updating payout details preserves the code. `legacy_sales_code` preserves each migrated historical code as a unique alias accepted by physical-sale attribution. The column retains a database fallback default for inserts outside the application.
+- `vendor_payment_method.withdrawal_fee` is a fixed FCFA amount, default zero, constrained to 0–100,000. `customer_order.withdrawal_fee` snapshots the selected charge, so later payment-method edits do not alter existing order totals. The charge is separate from agent commission calculations.
+- `agent_payout_evidence` stores one immutable proof per payout: `payout_id` primary/foreign key, whitelisted `content_type`, `contents` (1–2,097,152 bytes) and `recorded_at`. Access is private to the paying shop owner and receiving agent. Synthetic recovery compares counts, byte lengths and per-record checksums alongside the financial aggregates.

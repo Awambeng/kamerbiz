@@ -47,7 +47,7 @@ def email_settings(env):
         if not username or not password:
             raise ValueError("Supply SMTP credentials")
         result.update(user=username, password=password)
-    payload = {"smtpServer": result}
+    payload = {"smtpServer": result, "verifyEmail": True}
     if "KEYCLOAK_VERIFY_EMAIL" in env:
         if env["KEYCLOAK_VERIFY_EMAIL"] not in ("true", "false"):
             raise ValueError("Choose an explicit email verification policy")

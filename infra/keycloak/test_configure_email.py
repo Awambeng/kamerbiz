@@ -18,10 +18,10 @@ class EmailSetupTest(unittest.TestCase):
                 "SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "accounts@kamerbiz.test",
                 "SMTP_AUTH": "false", "SMTP_STARTTLS": "false"}
 
-    def test_local_capture_does_not_change_verification_policy_by_default(self):
+    def test_local_capture_requires_verification_by_default(self):
         base, payload = module.email_settings(self.capture())
         self.assertEqual(base, "http://localhost:8081")
-        self.assertNotIn("verifyEmail", payload)
+        self.assertTrue(payload["verifyEmail"])
         self.assertEqual(payload["smtpServer"]["host"], "mailpit")
         self.assertNotIn("password", payload["smtpServer"])
 
@@ -79,7 +79,7 @@ class EmailAdminUpdateTest(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 module.configure(self.env())
             request = api.call_args_list[-1].args[0]
-            self.assertEqual(set(json.loads(request.data)), {"smtpServer"})
+            self.assertEqual(set(json.loads(request.data)), {"smtpServer", "verifyEmail"})
             self.assertEqual(request.method, "PUT")
 
     def test_existing_different_sender_is_not_replaced_implicitly(self):

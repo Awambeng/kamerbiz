@@ -1,5 +1,7 @@
+import { request } from "../network/request.mjs";
 import { useEffect, useState, type MouseEvent } from "react";
 import { ArrowRight, Search } from "lucide-react";
+import LogoPreview from "@/components/LogoPreview";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -43,7 +45,7 @@ export default function AgentStorefrontPage() {
     let current = true;
     const abort = new AbortController();
     setResult(undefined);
-    void fetch(
+    void request(
       `/api/v1/public/agents/${encodeURIComponent(slug)}?q=${encodeURIComponent(search)}&page=${page}`,
       { cache: "no-store", signal: abort.signal },
     )
@@ -74,7 +76,7 @@ export default function AgentStorefrontPage() {
     setBusy(product.productId);
     setVisitFailed(false);
     try {
-      const response = await fetch(product.referralUrl, {
+      const response = await request(product.referralUrl, {
         cache: "no-store",
         credentials: "same-origin",
       });
@@ -151,10 +153,10 @@ export default function AgentStorefrontPage() {
               <div className="flex items-start gap-4 sm:gap-5">
                 <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl border bg-white p-2 text-3xl font-semibold text-[#24523d] sm:size-24">
                   {profile.photoUrl && !broken.has(profile.photoUrl) ? (
-                    <img
+                    <LogoPreview
                       src={profile.photoUrl}
-                      alt={profile.name}
-                      className="size-full object-contain"
+                      name={profile.name}
+                      language={language}
                       onError={() => setBroken((values) => new Set([...values, profile.photoUrl!]))}
                     />
                   ) : (

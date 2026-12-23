@@ -84,7 +84,8 @@ public class CommissionService {
       String receiptStatus,
       String receiptReason,
       Instant receiptAt,
-      int receiptRevision) {}
+      int receiptRevision,
+      boolean hasEvidence) {}
 
   public record PayoutRequest(
       @NotNull UUID agentId,
@@ -132,7 +133,7 @@ public class CommissionService {
   private static final String PAYOUTS =
       """
       SELECT p.id,p.agent_id,b.name AS business_name,coalesce(u.display_name,'') AS agent_name,p.amount,p.method,p.reference,p.paid_on,
-          ARRAY(SELECT i.commission_id FROM payout_item i WHERE i.payout_id=p.id ORDER BY i.commission_id) AS commission_ids, p.receipt_status,p.receipt_reason,p.receipt_at,p.receipt_revision
+          ARRAY(SELECT i.commission_id FROM payout_item i WHERE i.payout_id=p.id ORDER BY i.commission_id) AS commission_ids, p.receipt_status,p.receipt_reason,p.receipt_at,p.receipt_revision, EXISTS(SELECT 1 FROM agent_payout_evidence e WHERE e.payout_id=p.id) AS has_evidence
       FROM agent_payout p JOIN business_account b ON b.id=p.business_id JOIN user_account u ON u.id=p.agent_id
       """;
   private static final String PAGE = " ORDER BY c.created_at DESC,c.id LIMIT 50 OFFSET ?";
@@ -254,7 +255,8 @@ public class CommissionService {
           row.getTimestamp("receipt_at") == null
               ? null
               : row.getTimestamp("receipt_at").toInstant(),
-          row.getInt("receipt_revision"));
+          row.getInt("receipt_revision"),
+          row.getBoolean("has_evidence"));
     } finally {
       allocation.free();
     }

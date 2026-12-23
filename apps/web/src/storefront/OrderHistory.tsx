@@ -1,3 +1,4 @@
+import { request } from "../network/request.mjs";
 import { useEffect, useState } from "react";
 import type { Language } from "@/lib/language";
 import { Button } from "@/components/ui/button";
@@ -70,7 +71,7 @@ export default function OrderHistory({ language, token }: { language: Language; 
     const abort = new AbortController();
     setEvents(null);
     setFailed(false);
-    fetch("/api/v1/public/orders/track/" + encodeURIComponent(token) + "/history?page=" + page, {
+    request("/api/v1/public/orders/track/" + encodeURIComponent(token) + "/history?page=" + page, {
       signal: abort.signal,
       cache: "no-store",
     })

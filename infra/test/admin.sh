@@ -11,6 +11,11 @@ subject=$(infra/test/stack.sh exec -T keycloak bash -ec '
   client=$(/opt/keycloak/bin/kcadm.sh get clients --config "$cfg" -r kamerbiz -q clientId=kamerbiz-web --fields id --format csv --noquotes | tr -d "\r" | sed "/^id$/d")
   [[ "$client" =~ ^[[:xdigit:]-]{36}$ ]]
   /opt/keycloak/bin/kcadm.sh update "clients/$client" --config "$cfg" -r kamerbiz -s baseUrl=http://localhost:15173/ >/dev/null
+  account=$(/opt/keycloak/bin/kcadm.sh get clients --config "$cfg" -r kamerbiz -q clientId=account --fields id --format csv --noquotes | tr -d "\r" | sed "/^id$/d")
+  /opt/keycloak/bin/kcadm.sh get "clients/$account/roles/view-profile" --config "$cfg" -r kamerbiz > /tmp/pilot-view-role.json
+  sed -i "1s/^/[/; \$s/\$/]/" /tmp/pilot-view-role.json
+  /opt/keycloak/bin/kcadm.sh create "clients/$client/scope-mappings/clients/$account" --config "$cfg" -r kamerbiz -f /tmp/pilot-view-role.json >/dev/null
+  /opt/keycloak/bin/kcadm.sh update authentication/required-actions/UPDATE_EMAIL --config "$cfg" -r kamerbiz -s enabled=true >/dev/null
   /opt/keycloak/bin/kcadm.sh get users --config "$cfg" -r kamerbiz -q username=test-user -q exact=true --fields id --format csv --noquotes
 ' | tr -d '\r' | sed '/^id$/d')
 [[ "$subject" =~ ^[[:xdigit:]-]{36}$ ]]

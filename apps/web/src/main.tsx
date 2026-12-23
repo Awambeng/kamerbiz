@@ -26,7 +26,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <div
           role="status"
           aria-label="KamerBiz"
-          className="mx-auto my-16 h-36 max-w-3xl animate-pulse rounded-2xl bg-secondary"
+          className="fixed inset-0 grid place-items-center bg-background"
         />
       }
     >

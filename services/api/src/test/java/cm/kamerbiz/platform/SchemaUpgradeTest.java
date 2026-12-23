@@ -16,6 +16,46 @@ class SchemaUpgradeTest {
   @Autowired DataSource source;
 
   @Test
+  void memorableAgentCodeMigrationPreservesOldAliases() throws Exception {
+    String schema = "agent_upgrade_" + UUID.randomUUID().toString().replace("-", "");
+    Flyway.configure()
+        .dataSource(source)
+        .schemas(schema)
+        .defaultSchema(schema)
+        .target("818")
+        .load()
+        .migrate();
+    try (var connection = source.getConnection()) {
+      connection.setSchema(schema);
+      var sql = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
+      UUID user =
+          sql.queryForObject(
+              "INSERT INTO user_account(id,identity_issuer,identity_subject,display_name,created_at,updated_at) VALUES(gen_random_uuid(),'https://test.invalid',?,'Grace Example',now(),now()) RETURNING id",
+              UUID.class,
+              UUID.randomUUID().toString());
+      sql.update(
+          "INSERT INTO agent_profile(user_id,payout_phone,payout_name) VALUES(?,'+237600000001','Grace Example')",
+          user);
+      String original =
+          sql.queryForObject(
+              "SELECT sales_code FROM agent_profile WHERE user_id=?", String.class, user);
+      Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).load().migrate();
+      assertThat(
+              sql.queryForObject(
+                  "SELECT sales_code FROM agent_profile WHERE user_id=?", String.class, user))
+          .matches("GRACE-[0-9]{6}");
+      assertThat(
+              sql.queryForObject(
+                  "SELECT legacy_sales_code FROM agent_profile WHERE user_id=?",
+                  String.class,
+                  user))
+          .isEqualTo(original);
+    } finally {
+      new JdbcTemplate(source).execute("DROP SCHEMA " + schema + " CASCADE");
+    }
+  }
+
+  @Test
   void populatedCheckoutSchemaUpgradesAndPreservesHistoricalRows() throws Exception {
     String schema = "pilot_upgrade_" + UUID.randomUUID().toString().replace("-", "");
     var start = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema);

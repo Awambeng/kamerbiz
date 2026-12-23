@@ -123,6 +123,7 @@ function Offers({ language }: { language: Language }) {
   const offers = useResource<Offer[]>(
     "/agent/offers?" + new URLSearchParams({ ...query, page: String(page) }),
     mutation.revision,
+    true,
   );
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   const [notice, setNotice] = useState("");
@@ -309,7 +310,12 @@ function Offers({ language }: { language: Language }) {
                 </p>
               </div>
             ) : (
-              <Button disabled={mutation.busy} className="mt-auto" onClick={() => void generate(o)}>
+              <Button
+                type="button"
+                disabled={mutation.busy}
+                className="mt-auto"
+                onClick={() => void generate(o)}
+              >
                 {t.generate}
               </Button>
             )}

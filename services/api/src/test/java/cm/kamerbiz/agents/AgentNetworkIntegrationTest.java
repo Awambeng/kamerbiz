@@ -83,6 +83,70 @@ class AgentNetworkIntegrationTest {
   }
 
   @Test
+  void memorableCodesStayStableWhenPayoutDetailsChange() {
+    String code = network.profile(agent).salesCode();
+    assertThat(code).matches("QA-[0-9]{6}");
+    network.enroll(agent, new AgentNetworkService.ProfileUpdate("600000009", "Changed name"));
+    assertThat(network.profile(agent).salesCode()).isEqualTo(code);
+    assertThat(network.profile(rival).salesCode()).isNotEqualTo(code);
+  }
+
+  @Test
+  void payoutProofIsPrivateValidatedAndImmutable() throws Exception {
+    var created = buy(network.visit(link(agent), null).browserToken(), "600000003", 1);
+    var submitted = payments.submit(created.trackingUrl().substring(7), method, "PROOF", null);
+    payments.review(vendor, shop.id(), submitted.id(), "VERIFIED", null);
+    var order = orders.list(vendor, shop.id()).getFirst();
+    orders.fulfil(vendor, shop.id(), order.id(), "READY_FOR_PICKUP");
+    orders.fulfil(vendor, shop.id(), order.id(), "COMPLETED");
+    var commission = ledger.agentCommissions(agent, 0).getFirst();
+    var paid =
+        ledger.recordPayout(
+            vendor, shop.id(), payout(commission, commission.amount().toPlainString()));
+    var out = new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(
+        new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB),
+        "png",
+        out);
+    byte[] bytes = out.toByteArray();
+    String path = "/api/v1/businesses/" + shop.id() + "/payouts/" + paid.id() + "/evidence";
+    var proof =
+        new org.springframework.mock.web.MockMultipartFile(
+            "evidence", "proof.png", "image/png", bytes);
+    http.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                .file(proof)
+                .with(jwt().jwt(rival)))
+        .andExpect(status().isForbidden());
+    http.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                .file(
+                    new org.springframework.mock.web.MockMultipartFile(
+                        "evidence", "fake.png", "image/png", new byte[] {1, 2, 3}))
+                .with(jwt().jwt(vendor)))
+        .andExpect(status().isBadRequest());
+    http.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                .file(proof)
+                .with(jwt().jwt(vendor)))
+        .andExpect(status().isNoContent());
+    http.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                .file(proof)
+                .with(jwt().jwt(vendor)))
+        .andExpect(status().isNoContent());
+    http.perform(get("/api/v1/agent/payouts/" + paid.id() + "/evidence").with(jwt().jwt(agent)))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                .bytes(bytes));
+    http.perform(get("/api/v1/agent/payouts/" + paid.id() + "/evidence").with(jwt().jwt(rival)))
+        .andExpect(status().isNotFound());
+    assertThat(ledger.agentPayouts(agent, 0).getFirst().hasEvidence()).isTrue();
+  }
+
+  @Test
   void sharingKitKeepsAuthoritativePriceAndDoesNotRecordClicks() throws Exception {
     var details = sharing.material(agent, product.getId(), "fr").details();
     assertThat(details.price()).isEqualByComparingTo("250");

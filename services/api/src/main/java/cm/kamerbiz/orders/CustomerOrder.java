@@ -82,6 +82,13 @@ public class CustomerOrder {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
 
+  @Column(name = "withdrawal_fee", nullable = false)
+  private BigDecimal withdrawalFee = BigDecimal.ZERO;
+
+  public BigDecimal getWithdrawalFee() {
+    return withdrawalFee;
+  }
+
   protected CustomerOrder() {}
 
   public CustomerOrder(
@@ -131,6 +138,7 @@ public class CustomerOrder {
   }
 
   public void reserveUntil(Instant expiry, VendorPaymentMethod method) {
+    this.withdrawalFee = method.getWithdrawalFee();
     this.reservationExpiresAt = expiry;
     this.checkoutPaymentMethodId = method.getId();
     this.checkoutRecipientName = method.getRecipientName();

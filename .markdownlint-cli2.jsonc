@@ -1,12 +1,19 @@
 {
-  "ignores": ["**/node_modules/**", "**/dist/**", "**/target/**", "**/coverage/**"],
+  "ignores": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/target/**",
+    "**/coverage/**",
+    "**/test-results/**",
+    "**/playwright-report/**",
+  ],
   "config": {
     "default": true,
     "MD013": false,
     "MD033": false,
     "MD041": false,
     "MD024": {
-      "siblings_only": true
-    }
-  }
+      "siblings_only": true,
+    },
+  },
 }

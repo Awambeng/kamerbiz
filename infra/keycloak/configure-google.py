@@ -33,9 +33,11 @@ def configure(env=os.environ):
     if not base.startswith("https://") and urllib.parse.urlparse(base).hostname not in ("localhost", "127.0.0.1"):
         raise ValueError("Use HTTPS for a remote Keycloak server")
     client = env["GOOGLE_CLIENT_ID"]
-    secret_path = env["GOOGLE_CLIENT_SECRET_FILE"]
-    with open(secret_path, encoding="utf-8") as source:
-        secret = source.read().strip()
+    if env.get("GOOGLE_CLIENT_SECRET_FILE"):
+        with open(env["GOOGLE_CLIENT_SECRET_FILE"], encoding="utf-8") as source:
+            secret = source.read().strip()
+    else:
+        secret = env.get("GOOGLE_CLIENT_SECRET", "").strip()
     password = env["KEYCLOAK_ADMIN_PASSWORD"]
     if not client or not secret:
         raise ValueError("Google credentials are required")

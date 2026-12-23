@@ -9,8 +9,10 @@ Use fictional accounts. Mailpit captures messages locally without an external re
 From the repository root:
 
 ```sh
-docker compose --profile email up -d --wait mailpit
+docker compose up -d --wait mailpit
 ```
+
+Mailpit starts with the default local Compose stack.
 
 Open [the development inbox](http://localhost:8025). SMTP listens on localhost port 1025. The isolated browser stack uses a different inbox at [localhost:18025](http://localhost:18025) and SMTP port 11025. Its data and Keycloak configuration are separate from your development account.
 

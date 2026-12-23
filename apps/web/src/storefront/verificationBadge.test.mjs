@@ -11,6 +11,10 @@ async function render(verified, language) {
   let source = await readFile(new URL("./VerificationBadge.tsx", import.meta.url), "utf8");
   source = source
     .replace(
+      '"../network/request.mjs"',
+      JSON.stringify(new URL("../network/request.mjs", import.meta.url).href),
+    )
+    .replace(
       /import \{ useEffect, useState \} from "react";/,
       "const useEffect = () => {}; const useState = () => [globalThis.__verificationBadge, () => {}];",
     )

@@ -112,3 +112,9 @@ A quote fingerprint covers normalized inputs, product prices, line totals, commi
 The browser keeps an uncertain request and its quote in the current tab's session storage until a definitive response. Retrying preserves its key across dialog reopening and same-tab reload. Customer details in that pending request remain in session storage until resolved or the tab is closed. With session storage disabled, in-memory retries remain available while the dialog stays open. Anonymous physical sales stay in sales reports but enter the CRM only when both name and recognizable phone are supplied; no marketing consent is inferred.
 
 See the [workflow and rules](../05-delivery/shop-sales-plan.md) and [manual acceptance cases](../05-delivery/manual-pilot-testing.md#record-a-physical-shop-sale).
+
+## Withdrawal charge snapshots
+
+Payment-method reads include `withdrawalFee`; owner updates accept the same field as a fixed whole-FCFA amount from 0 to 100,000 (omitting it sets zero). Owners configure their actual charge; KamerBiz embeds no universal operator tariff.
+
+Public order creation accepts `paymentMethodId` and `expectedTotal`. The server adds the chosen method’s charge to catalogue line totals and any delivery fee, checks the expected total (`409 TOTAL_CHANGED` on mismatch), and snapshots the charge and checkout method. Payment submission for a reserved checkout must use that reserved method. Later changes to the shop’s configured charge do not rewrite existing reservations or orders. Order/tracking data and customer receipts expose the snapshot. Agent commission amounts do not include or deduct this charge; operators may separately charge the sender for a transfer.

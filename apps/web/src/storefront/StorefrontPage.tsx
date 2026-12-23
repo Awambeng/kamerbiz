@@ -1,3 +1,4 @@
+import { request, requestErrorStatus } from "../network/request.mjs";
 import { PublicVerificationBadge } from "./VerificationBadge";
 import ProductGallery from "./ProductGallery";
 import { decimalAmount, displayAmount, minorUnits } from "./checkoutAmounts.mjs";
@@ -30,7 +31,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { updateWithViewTransition } from "@/lib/view-transition";
-import ShareOrder, { type ShareableOrder } from "../orders/ShareOrder";
+import { type ShareableOrder } from "../orders/ShareOrder";
+import CustomerReceipt from "./CustomerReceipt";
+import LogoPreview from "../components/LogoPreview";
 import CheckoutPayment, { type CheckoutReservation } from "./CheckoutPayment";
 
 type Product = {
@@ -44,7 +47,7 @@ type Product = {
   imageUrls?: string[];
 };
 
-type PaymentMethod = { id: string; type: string };
+type PaymentMethod = { id: string; type: string; withdrawalFee?: number };
 
 type Store = {
   name: string;
@@ -126,7 +129,10 @@ const words = {
     totalChanged: "The price or delivery fee changed. Review the updated total before continuing.",
     checkoutClosed: "This checkout has closed. Review your order to start again.",
     deliveryFee: "Delivery fee",
-    failed: "Something went wrong. Please try again.",
+    failed: "Could not open the store. Check your connection and try again.",
+    retry: "Try again",
+    checkoutFailed:
+      "Confirmation did not arrive. Check your connection and retry with the same checkout details, or use your tracking link. Do not send money again.",
     items: "items",
     item: "item",
     track: "Track your order",
@@ -212,7 +218,10 @@ const words = {
     totalChanged: "Un prix ou les frais de livraison ont changé. Vérifiez le nouveau montant.",
     checkoutClosed: "Cette commande est fermée. Vérifiez vos articles pour recommencer.",
     deliveryFee: "Frais de livraison",
-    failed: "Une erreur est survenue. Veuillez réessayer.",
+    failed: "Impossible d’ouvrir la boutique. Vérifiez votre connexion et réessayez.",
+    retry: "Réessayer",
+    checkoutFailed:
+      "La confirmation n’est pas arrivée. Vérifiez votre connexion et réessayez avec les mêmes informations, ou ouvrez votre lien de suivi. Ne renvoyez pas d’argent.",
     items: "articles",
     item: "article",
     track: "Suivre la commande",
@@ -305,13 +314,13 @@ export default function StorefrontPage() {
   const resumeKey = `kamerbiz-checkout:${slug}`;
 
   async function fetchStore() {
-    const response = await fetch(storeEndpoint, { cache: "no-store" });
+    const response = await request(storeEndpoint, { cache: "no-store" });
     if (!response.ok) throw new Error();
     return (await response.json()) as Store;
   }
 
   async function fetchMethods() {
-    const response = await fetch(storeEndpoint + "/payment-methods", { cache: "no-store" });
+    const response = await request(storeEndpoint + "/payment-methods", { cache: "no-store" });
     if (!response.ok) throw new Error();
     return (await response.json()) as PaymentMethod[];
   }
@@ -443,7 +452,11 @@ export default function StorefrontPage() {
     0n,
   );
   const deliveryFee = method === "DELIVERY" ? (store?.deliveryFee ?? 0) : 0;
-  const total = subtotal + minorUnits(deliveryFee);
+  const withdrawalFee = minorUnits(
+    (paymentMethods.find((option) => option.id === checkoutMethod) ?? paymentMethods[0])
+      ?.withdrawalFee ?? 0,
+  );
+  const total = subtotal + minorUnits(deliveryFee) + withdrawalFee;
   const paymentMethodId =
     paymentMethods.find((option) => option.id === checkoutMethod)?.id ?? paymentMethods[0]?.id;
   const location = store ? [store.city, store.region].filter(Boolean).join(", ") : "";
@@ -532,7 +545,7 @@ export default function StorefrontPage() {
         ).join("");
         reservationRequest.current = { payload, token };
       }
-      const response = await fetch(storeEndpoint + "/orders", {
+      const response = await request(storeEndpoint + "/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...details, checkoutToken: reservationRequest.current.token }),
@@ -558,14 +571,25 @@ export default function StorefrontPage() {
       setReservation(created);
       setShareOrder({
         ...created,
+        createdAt: created.createdAt ?? created.serverTime,
+        customerName: name,
+        deliveryFee,
+        withdrawalFee: created.withdrawalFee ?? Number(withdrawalFee) / 100,
         items: orderLines.map((product) => ({
           name: product.name,
           quantity: lineQuantity(product),
+          unitPrice: product.price,
         })),
       });
       window.scrollTo({ top: 0, behavior: "instant" });
-    } catch {
-      setError(t.failed);
+    } catch (error) {
+      setError(
+        requestErrorStatus(error) === -1
+          ? (lang === "fr"
+              ? "La réponse prend trop de temps. "
+              : "The response is taking too long. ") + t.checkoutFailed
+          : t.checkoutFailed,
+      );
     } finally {
       setBusy(false);
     }
@@ -594,7 +618,12 @@ export default function StorefrontPage() {
         <div>
           <Logo className="mx-auto" />
           <h1 className="display-title mt-6 text-3xl text-brand-forest">KamerBiz</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{t.failed}</p>
+          <p role="alert" className="mt-2 text-sm text-muted-foreground">
+            {t.failed}
+          </p>
+          <Button className="mt-6 mr-2" onClick={() => window.location.reload()}>
+            {t.retry}
+          </Button>
           <Button asChild className="mt-6" variant="outline">
             <a href="/">{t.back}</a>
           </Button>
@@ -707,7 +736,7 @@ export default function StorefrontPage() {
           </div>
           {shareOrder?.statusUrl && (
             <div className="mt-4">
-              <ShareOrder order={shareOrder} storeName={store.name} phone={phone} language={lang} />
+              <CustomerReceipt order={shareOrder} storeName={store.name} language={lang} />
             </div>
           )}
         </section>
@@ -745,7 +774,7 @@ export default function StorefrontPage() {
           />
           {shareOrder?.statusUrl && (
             <div className="mt-4">
-              <ShareOrder order={shareOrder} storeName={store.name} phone={phone} language={lang} />
+              <CustomerReceipt order={shareOrder} storeName={store.name} language={lang} />
             </div>
           )}
         </section>
@@ -889,6 +918,10 @@ export default function StorefrontPage() {
                     <span className="tabular-nums">{displayAmount(total)}</span>
                   </p>
 
+                  <p className="text-sm">
+                    {lang === "fr" ? "Frais de retrait inclus : " : "Withdrawal charge included: "}
+                    {displayAmount(withdrawalFee)}
+                  </p>
                   <Button
                     className="w-full rounded-full"
                     size="lg"
@@ -985,6 +1018,10 @@ export default function StorefrontPage() {
                       </li>
                     ))}
                   </ul>
+                  <p className="text-sm">
+                    {lang === "fr" ? "Frais de retrait : " : "Withdrawal charge: "}
+                    {displayAmount(withdrawalFee)}
+                  </p>
                   <dl className="mt-5 space-y-2 border-t border-border/70 pt-4 text-xs">
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-muted-foreground">{t.subtotal}</dt>
@@ -1297,11 +1334,11 @@ export default function StorefrontPage() {
         <div className="mx-auto grid w-full max-w-7xl grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-4 py-6 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-x-6 sm:px-6 sm:py-8">
           <div className="grid size-18 place-items-center overflow-hidden rounded-2xl border border-border/70 bg-white p-3 sm:size-24">
             {store.logoUrl && !failedImages.has(store.logoUrl) ? (
-              <img
+              <LogoPreview
                 src={store.logoUrl}
-                alt={store.name}
+                name={store.name}
+                language={lang}
                 onError={() => setFailedImages((current) => new Set(current).add(store.logoUrl!))}
-                className="size-full object-contain"
               />
             ) : (
               <span className="font-display text-4xl font-semibold text-brand-forest">
