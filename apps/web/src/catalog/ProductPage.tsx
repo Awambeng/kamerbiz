@@ -514,55 +514,55 @@ export default function ProductPage({ businessId, role, language, onCommission }
       </div>
 
       {canEdit && (
-        <Card>
-          <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
-            <div className="flex flex-1 items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-b from-secondary/80 to-card text-primary shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] ring-1 ring-inset ring-border/60 dark:shadow-none">
-                <FileSpreadsheet className="size-4" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-sm font-semibold">{t.importTitle}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  {t.importHelp}
-                </p>
+        <div className="grid gap-3 xl:grid-cols-2">
+          <Card>
+            <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
+              <div className="flex flex-1 items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-b from-secondary/80 to-card text-primary shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] ring-1 ring-inset ring-border/60 dark:shadow-none">
+                  <FileSpreadsheet className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold">{t.importTitle}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    {t.importHelp}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/30">
-                <Upload className="size-3.5" aria-hidden="true" />
-                <span className="max-w-40 truncate">{importFile?.name ?? "CSV"}</span>
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="sr-only"
-                  onChange={(event) => {
-                    setImportFile(event.target.files?.[0] ?? null);
-                    setImportKey(crypto.randomUUID());
-                    setImportResult(null);
-                    setImportPreview(null);
-                  }}
-                />
-              </label>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!importFile || busy}
-                onClick={() => void previewCsv()}
-              >
-                {busy ? "…" : t.importAction}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/30">
+                  <Upload className="size-3.5" aria-hidden="true" />
+                  <span className="max-w-40 truncate">{importFile?.name ?? "CSV"}</span>
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="sr-only"
+                    onChange={(event) => {
+                      setImportFile(event.target.files?.[0] ?? null);
+                      setImportKey(crypto.randomUUID());
+                      setImportResult(null);
+                      setImportPreview(null);
+                    }}
+                  />
+                </label>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={!importFile || busy}
+                  onClick={() => void previewCsv()}
+                >
+                  {busy ? "…" : t.importAction}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
 
-      {canEdit && (
-        <ProductImageUploader
-          businessId={businessId}
-          products={items}
-          language={language}
-          onAssigned={load}
-        />
+          <ProductImageUploader
+            businessId={businessId}
+            products={items}
+            language={language}
+            onAssigned={load}
+          />
+        </div>
       )}
 
       {importPreview && (
@@ -626,9 +626,9 @@ export default function ProductPage({ businessId, role, language, onCommission }
       )}
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {[0, 1, 2, 3, 4, 5].map((item) => (
-            <div key={item} className="h-72 animate-pulse rounded-2xl bg-secondary/60" />
+            <div key={item} className="h-56 animate-pulse rounded-2xl bg-secondary/60" />
           ))}
         </div>
       ) : visible.length === 0 ? (
@@ -645,47 +645,44 @@ export default function ProductPage({ businessId, role, language, onCommission }
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {visible.map((product) => (
-            <Card key={product.id} className="group card-interactive overflow-hidden">
-              <div className="relative aspect-[4/3] overflow-hidden bg-secondary/60">
-                {product.imageUrl ? (
-                  <img
-                    loading="lazy"
-                    src={product.imageUrl}
-                    alt={product.name}
-                    className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="grid size-full place-items-center text-3xl font-extrabold text-primary/25">
-                    {product.name.slice(0, 1).toUpperCase()}
-                  </div>
-                )}
-                <Badge
-                  variant={product.stockQuantity ? "success" : "destructive"}
-                  className="absolute right-3 top-3 shadow-sm"
-                >
-                  {product.stockQuantity ? t.inStock : t.out}
-                </Badge>
-              </div>
+            <Card key={product.id} className="min-w-0 overflow-hidden">
               <CardContent className="space-y-3 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-                    {product.productCode}
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {product.stockQuantity} {t.units}
-                  </span>
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-secondary/50 text-lg font-semibold text-primary/60">
+                    {product.imageUrl ? (
+                      <img
+                        loading="lazy"
+                        src={product.imageUrl}
+                        alt={product.name}
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      product.name.slice(0, 1).toUpperCase()
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-sm font-semibold">{product.name}</h3>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {product.category ?? "—"}
+                    </p>
+                    <p
+                      className="mt-1 truncate font-mono text-[10px] text-muted-foreground"
+                      title={product.productCode}
+                    >
+                      {product.productCode}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="truncate text-sm font-semibold">{product.name}</h3>
-                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                    {product.category ?? "—"}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-base font-bold tracking-tight tabular-nums">
+                    {product.price.toLocaleString(language === "fr" ? "fr-FR" : "en-US")} FCFA
                   </p>
+                  <Badge variant={product.stockQuantity ? "success" : "destructive"}>
+                    {product.stockQuantity} {t.units} · {product.stockQuantity ? t.inStock : t.out}
+                  </Badge>
                 </div>
-                <p className="text-base font-bold tracking-[-0.02em] tabular-nums">
-                  {product.price.toLocaleString(language === "fr" ? "fr-FR" : "en-US")} FCFA
-                </p>
                 {canEdit && (
                   <div className="flex flex-wrap gap-2 border-t border-border/70 pt-3">
                     <Button

@@ -15,28 +15,46 @@ async function serve(t, handler) {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
-test("a stalled write times out without being replayed", async (t) => {
+test("a stalled write times out without being replayed", { timeout: 10_000 }, async (t) => {
+  const deadline = new AbortController();
+  t.mock.method(AbortSignal, "timeout", () => deadline.signal);
+  let received;
+  const arrival = new Promise((resolve) => {
+    received = resolve;
+  });
   let writes = 0;
   const url = await serve(t, (req) => {
     if (req.method === "POST") writes++;
     req.resume();
+    received();
   });
-  await assert.rejects(
+  const rejected = assert.rejects(
     request(url, { method: "POST", body: "synthetic order" }, { timeoutMs: 150 }),
     { name: "TimeoutError" },
   );
+  await arrival;
+  deadline.abort(new DOMException("Synthetic deadline", "TimeoutError"));
+  await rejected;
   assert.equal(writes, 1);
 });
 
-test("the deadline covers a stalled response body after headers arrive", async (t) => {
-  const url = await serve(t, (_req, res) => {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.write('{"pending":');
-  });
-  const response = await request(url, {}, { timeoutMs: 150 });
-  assert.equal(response.status, 200);
-  await assert.rejects(response.json(), { name: "TimeoutError" });
-});
+test(
+  "the deadline covers a stalled response body after headers arrive",
+  { timeout: 10_000 },
+  async (t) => {
+    const deadline = new AbortController();
+    t.mock.method(AbortSignal, "timeout", () => deadline.signal);
+    const url = await serve(t, (_req, res) => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.write('{"pending":');
+    });
+    const response = await request(url, {}, { timeoutMs: 150 });
+    assert.equal(response.status, 200);
+    const rejected = assert.rejects(response.json(), { name: "TimeoutError" });
+    deadline.abort(new DOMException("Synthetic deadline", "TimeoutError"));
+    await rejected;
+  },
+);
 
 test("late authentication cannot dispatch a timed-out request", async (t) => {
   let requests = 0;

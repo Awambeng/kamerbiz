@@ -4,14 +4,16 @@ import Team, { JoinTeam } from "./dashboard/Team";
 import { lazy, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Bell,
+  Check,
   MessageCircle,
   ShieldCheck,
   Users,
   ArrowUpRight,
-  Check,
   LayoutDashboard,
-  LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronRight,
   Package,
   Plus,
   Settings2,
@@ -23,7 +25,8 @@ import {
 import { KeycloakProvider, useAuth } from "./auth/KeycloakProvider";
 import { useLanguage } from "./lib/language";
 import { useApi } from "./auth/api";
-import { Logo } from "./components/brand/logo";
+import WorkspaceSidebar from "./components/workspace/WorkspaceSidebar";
+import { BrandMark, Logo } from "./components/brand/logo";
 import { ThemeToggle } from "./components/theme-toggle";
 import { ShopVerification } from "./account/Verification";
 import AccountSettings from "./account/AccountSettings";
@@ -183,6 +186,11 @@ const translations = {
     validationError: "Please check the information you entered.",
     identityError: "Identity service is not configured. Check the VITE_KEYCLOAK settings in .env.",
     workspace: "Workspace",
+    manage: "Manage",
+    channels: "Sales channels",
+    collapseSidebar: "Collapse sidebar",
+    expandSidebar: "Expand sidebar",
+    openNotifications: "Open notifications",
     storefront: "Storefront",
     viewStore: "View store",
     overview: "Overview",
@@ -262,6 +270,11 @@ const translations = {
     identityError:
       "Le service d'identité n'est pas configuré. Vérifiez les paramètres VITE_KEYCLOAK dans .env.",
     workspace: "Espace de travail",
+    manage: "Gestion",
+    channels: "Canaux de vente",
+    collapseSidebar: "Réduire la navigation",
+    expandSidebar: "Développer la navigation",
+    openNotifications: "Ouvrir les notifications",
     storefront: "Boutique",
     viewStore: "Voir la boutique",
     overview: "Vue d'ensemble",
@@ -413,6 +426,22 @@ function BusinessWorkspace() {
     activeSection === "settings";
   const [createOpen, setCreateOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("kamerbiz-sidebar-collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
+  function toggleSidebar() {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    try {
+      localStorage.setItem("kamerbiz-sidebar-collapsed", String(next));
+    } catch {
+      /* Layout remains usable without storage. */
+    }
+  }
 
   const loadBusinesses = useCallback(async () => {
     setLoadingBusinesses(true);
@@ -588,225 +617,62 @@ function BusinessWorkspace() {
 
   const roleLabel = selected ? t[selected.role.toLowerCase() as "owner" | "manager" | "staff"] : "";
 
-  const sidebar = (
-    <div className="on-forest flex h-full min-h-0 w-full flex-col overflow-hidden overscroll-y-none bg-[linear-gradient(180deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground shadow-[inset_-1px_0_0_rgb(255_255_255/0.06)]">
-      <div className="shrink-0 px-5 pb-3 pt-5">
-        <div className="flex items-center justify-between gap-2">
-          <a
-            href="/"
-            className="rounded-lg focus-visible:outline-none"
-            aria-description={language === "fr" ? "Accueil KamerBiz" : "KamerBiz home"}
-          >
-            <Logo inverted />
-          </a>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-primary-foreground/70 hover:bg-white/10 hover:text-primary-foreground lg:hidden"
-            onClick={() => setMenuOpen(false)}
-            aria-label={t.closeMenu}
-          >
-            <span aria-hidden="true" className="text-xl leading-none">
-              ×
-            </span>
-          </Button>
-        </div>
-
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
-            {t.language}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <div
-              role="group"
-              aria-label={t.language}
-              className="flex h-8 items-center gap-0.5 rounded-full bg-white/10 p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => changeLanguage("en")}
-                aria-pressed={language === "en"}
-                title="English"
-                className={`flex h-7 items-center rounded-full px-2.5 text-[10px] font-bold transition-colors ${
-                  language === "en"
-                    ? "bg-accent text-accent-foreground"
-                    : "text-primary-foreground/60 hover:text-primary-foreground"
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => changeLanguage("fr")}
-                aria-pressed={language === "fr"}
-                title="Français"
-                className={`flex h-7 items-center rounded-full px-2.5 text-[10px] font-bold transition-colors ${
-                  language === "fr"
-                    ? "bg-accent text-accent-foreground"
-                    : "text-primary-foreground/60 hover:text-primary-foreground"
-                }`}
-              >
-                FR
-              </button>
-            </div>
-            <ThemeToggle
-              label={t.themeToggle}
-              className="size-8 rounded-full text-primary-foreground/70 hover:bg-white/10 hover:text-primary-foreground"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="no-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain px-4 pb-5 pt-4 lg:space-y-4 lg:py-3">
-        {!agentScope && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between px-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
-                {t.businesses}
-              </span>
-              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-primary-foreground/70 tabular-nums">
-                {businesses.length}
-              </span>
-            </div>
-            <div className="space-y-1">
-              {businesses.map((business) => {
-                const active = selected?.id === business.id;
-                return (
-                  <button
-                    key={business.id}
-                    type="button"
-                    onClick={() => {
-                      setSelected(business);
-                      navigate("overview", business.id);
-                      setNotice("");
-                      setMenuOpen(false);
-                    }}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
-                      active
-                        ? "bg-white/12 shadow-[inset_0_1px_0_rgb(255_255_255/0.09)] ring-1 ring-inset ring-white/10"
-                        : "hover:bg-white/[0.07]"
-                    }`}
-                    aria-current={active ? "true" : undefined}
-                  >
-                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-xs font-bold text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
-                      {business.name.slice(0, 1).toUpperCase()}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-semibold leading-tight">
-                        {business.name}
-                      </span>
-                    </span>
-                    {active && (
-                      <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setCreateOpen(true);
-                setMenuOpen(false);
-              }}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 px-2.5 py-2 text-xs font-semibold text-primary-foreground/65 transition-colors hover:border-accent/60 hover:bg-white/[0.04] hover:text-primary-foreground"
-            >
-              <Plus className="size-3.5" aria-hidden="true" />
-              {t.addBusiness}
-            </button>
-          </div>
-        )}
-
-        <div className="space-y-1">
-          <span className="block px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-foreground/45">
-            {t.workspace}
-          </span>
-          {agentScope && businesses.length > 0 && (
-            <a
-              href="/workspace/overview"
-              className="block px-2 py-2 text-sm text-primary-foreground underline"
-            >
-              {language === "fr" ? "Espace entreprise existant" : "Existing business workspace"}
-            </a>
-          )}
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeSection === item.id;
-            return (
-              <div key={item.id} className="relative">
-                <button
-                  type="button"
-                  disabled={!selected && !["agent", "notifications", "admin"].includes(item.id)}
-                  onClick={() => navigate(item.id)}
-                  aria-current={active ? "page" : undefined}
-                  aria-label={item.label}
-                  aria-description={
-                    (counts[item.id] ?? 0) > 0 ? String(counts[item.id]) : undefined
-                  }
-                  className={`group relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 pr-12 text-[13px] font-medium transition-colors disabled:opacity-40 ${
-                    active
-                      ? "bg-white/12 text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] ring-1 ring-inset ring-white/10"
-                      : "text-primary-foreground/70 hover:bg-white/[0.07] hover:text-primary-foreground"
-                  }`}
-                >
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-brand-sage"
-                    />
-                  )}
-                  <Icon className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{item.label}</span>
-                </button>
-                {(counts[item.id] ?? 0) > 0 && (
-                  <span
-                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-accent px-2 text-xs font-semibold text-accent-foreground tabular-nums"
-                    role="status"
-                  >
-                    {counts[item.id]! > 99 ? "99+" : counts[item.id]}
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="shrink-0 space-y-3 border-t border-white/10 bg-black/10 px-4 py-4">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,#3a6b52,#264d3b)] text-xs font-bold shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] ring-1 ring-white/10">
-            {(auth.displayName ?? "K").slice(0, 1).toUpperCase()}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-semibold leading-tight">
-              {auth.displayName ?? "KamerBiz user"}
-            </span>
-            {selected && !agentScope && (
-              <span className="mt-0.5 block truncate text-[10px] text-primary-foreground/45">
-                {roleLabel}
-              </span>
-            )}
-          </span>
-        </div>
-        <Button
-          variant="ghost"
-          className="w-full justify-start text-primary-foreground"
-          onClick={() => navigate("settings")}
-        >
-          <Settings2 className="size-4" aria-hidden="true" />
-          {language === "fr" ? "Paramètres" : "Settings"}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={auth.signOut}
-          className="h-8 w-full justify-start gap-2 px-2 text-[11px] text-primary-foreground/60 hover:bg-white/8 hover:text-primary-foreground"
-        >
-          <LogOut className="size-3.5" aria-hidden="true" />
-          {t.signOut}
-        </Button>
-      </div>
-    </div>
+  const navGroups = agentScope
+    ? [{ label: t.workspace, items: [...navItems] }]
+    : [
+        {
+          label: t.workspace,
+          items: navItems.filter((item) =>
+            ["overview", "products", "orders", "payments"].includes(item.id),
+          ),
+        },
+        {
+          label: t.channels,
+          items: navItems.filter((item) => ["whatsapp", "commissions"].includes(item.id)),
+        },
+        {
+          label: t.manage,
+          items: navItems.filter((item) =>
+            ["customers", "team", "profile", "notifications", "admin"].includes(item.id),
+          ),
+        },
+      ];
+  const sectionLabel =
+    activeSection === "settings"
+      ? language === "fr"
+        ? "Paramètres"
+        : "Settings"
+      : (navItems.find((item) => item.id === activeSection)?.label ?? t.workspace);
+  const sidebar = (mobile = false) => (
+    <WorkspaceSidebar
+      language={language}
+      collapsed={!mobile && sidebarCollapsed}
+      mobile={mobile}
+      groups={navGroups}
+      active={activeSection}
+      counts={counts}
+      businesses={businesses}
+      selected={selected}
+      agent={agentScope}
+      name={auth.displayName ?? undefined}
+      role={roleLabel}
+      onNavigate={navigate}
+      onSelectBusiness={(id) => {
+        const business = businesses.find((item) => item.id === id);
+        if (business) {
+          setSelected(business);
+          navigate("overview", business.id);
+          setNotice("");
+        }
+      }}
+      onAddBusiness={() => {
+        setCreateOpen(true);
+        setMenuOpen(false);
+      }}
+      onClose={() => setMenuOpen(false)}
+      onSignOut={auth.signOut}
+      onSettings={() => navigate("settings")}
+    />
   );
 
   if (auth.loading || (auth.authenticated && !account)) {
@@ -1015,34 +881,99 @@ function BusinessWorkspace() {
   }
 
   return (
-    <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[280px] lg:block">{sidebar}</aside>
-
+    <div className="workspace min-h-screen" data-sidebar-collapsed={sidebarCollapsed}>
+      <a href="#workspace-main" className="workspace-skip-link">
+        {language === "fr" ? "Aller au contenu" : "Skip to content"}
+      </a>
+      <aside className="workspace-rail fixed inset-y-0 left-0 z-30 hidden lg:block">
+        {sidebar()}
+      </aside>
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
         <DialogContent
           showClose={false}
-          className="flex h-[min(90dvh,36rem)] max-w-[300px] overflow-hidden border-0 bg-primary p-0"
+          className="workspace-drawer left-0 top-0 flex h-dvh max-h-none w-[min(300px,90vw)] max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none border-0 p-0"
         >
           <DialogTitle className="sr-only">{t.menu}</DialogTitle>
           <DialogDescription className="sr-only">{t.businesses}</DialogDescription>
-          {sidebar}
+          {sidebar(true)}
         </DialogContent>
       </Dialog>
-
-      <div className="lg:pl-[280px]">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border/60 bg-background/75 px-4 py-3 shadow-[0_1px_0_rgb(255_255_255/0.6),0_10px_28px_-28px_rgb(23_61_50/0.8)] backdrop-blur-xl saturate-150 dark:shadow-none lg:hidden">
-          <Logo compact />
-          <div className="flex items-center gap-2">
+      <div className="workspace-body min-w-0">
+        <header className="workspace-topbar sticky top-0 z-20 flex h-16 min-w-0 items-center justify-between gap-3 border-b px-4 sm:px-6 lg:px-7">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleSidebar}
+              className="hidden shrink-0 lg:inline-flex"
+              aria-label={sidebarCollapsed ? t.expandSidebar : t.collapseSidebar}
+              aria-expanded={!sidebarCollapsed}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="size-[18px]" aria-hidden="true" />
+              ) : (
+                <PanelLeftClose className="size-[18px]" aria-hidden="true" />
+              )}
+            </Button>
+            <BrandMark className="h-7 sm:hidden" />
+            <Logo compact className="hidden sm:inline-flex lg:hidden" />
+            <div className="hidden min-w-0 items-center gap-2 text-xs lg:flex">
+              <span className="max-w-48 truncate text-muted-foreground">
+                {selected && !globalSection ? selected.name : "KamerBiz"}
+              </span>
+              <ChevronRight
+                className="size-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="truncate font-medium">{sectionLabel}</span>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div
+              role="group"
+              aria-label={t.language}
+              className="flex items-center rounded-lg border bg-card p-0.5"
+            >
+              {(["en", "fr"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => changeLanguage(value)}
+                  aria-pressed={language === value}
+                  title={value === "en" ? "English" : "Français"}
+                  className={`min-h-8 rounded-md px-2 text-[11px] font-semibold ${language === value ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {value.toUpperCase()}
+                </button>
+              ))}
+            </div>
             <ThemeToggle label={t.themeToggle} />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative hidden sm:inline-flex"
+              aria-label={t.openNotifications}
+              onClick={() => navigate("notifications")}
+            >
+              <Bell className="size-[18px]" aria-hidden="true" />
+              {(counts.notifications ?? 0) > 0 && (
+                <span
+                  className="absolute right-2 top-2 size-1.5 rounded-full bg-accent"
+                  aria-hidden="true"
+                />
+              )}
+            </Button>
             {selected && !agentScope && (
               <a
                 href={`/store/${selected.slug}`}
                 target="_blank"
                 rel="noreferrer"
-                className="grid size-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground"
+                className="hidden min-h-9 items-center gap-2 rounded-lg border bg-card px-3 text-xs font-medium sm:inline-flex"
                 aria-label={t.viewStore}
               >
-                <Store className="size-4" aria-hidden="true" />
+                <Store className="size-3.5" aria-hidden="true" />
+                {t.viewStore}
+                <ArrowUpRight className="size-3" aria-hidden="true" />
               </a>
             )}
             <Button
@@ -1055,7 +986,7 @@ function BusinessWorkspace() {
                   ? " · " + t.notifications + " " + counts.notifications
                   : "")
               }
-              className="relative"
+              className="relative lg:hidden"
             >
               {(counts.notifications ?? 0) > 0 && (
                 <span
@@ -1067,31 +998,11 @@ function BusinessWorkspace() {
             </Button>
           </div>
         </header>
-
-        <main className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-7 sm:py-9 lg:px-10">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-              <a href="/" className="font-semibold text-primary hover:underline">
-                KamerBiz
-              </a>
-              {selected && !globalSection && (
-                <>
-                  <span aria-hidden="true">/</span>
-                  <span className="truncate font-medium text-foreground/70">{selected.name}</span>
-                  <Badge variant="accent" className="ml-1">
-                    {roleLabel}
-                  </Badge>
-                </>
-              )}
-            </div>
-            {selected && !globalSection && activeSection !== "profile" && (
-              <Button variant="secondary" size="sm" onClick={() => navigate("profile")}>
-                <Settings2 className="size-3.5" aria-hidden="true" />
-                {t.profile}
-              </Button>
-            )}
-          </div>
-
+        <main
+          id="workspace-main"
+          tabIndex={-1}
+          className="workspace-content min-w-0 px-4 py-5 outline-none sm:px-6 sm:py-6 lg:px-7"
+        >
           {error && (
             <div
               role="alert"
@@ -1141,7 +1052,13 @@ function BusinessWorkspace() {
           ) : (
             <>
               {activeSection === "overview" && (
-                <div className="space-y-8">
+                <div className="space-y-5">
+                  <DashboardPage
+                    key={selected.id}
+                    businessId={selected.id}
+                    language={language}
+                    onNavigate={navigate}
+                  />
                   {selected.role === "OWNER" && (
                     <SetupChecklist
                       key={selected.id}
@@ -1151,12 +1068,6 @@ function BusinessWorkspace() {
                       onNavigate={navigate}
                     />
                   )}
-                  <DashboardPage
-                    key={selected.id}
-                    businessId={selected.id}
-                    language={language}
-                    onNavigate={navigate}
-                  />
                   {selected.role === "OWNER" && (
                     <WeeklySummary key={selected.id} businessId={selected.id} language={language} />
                   )}

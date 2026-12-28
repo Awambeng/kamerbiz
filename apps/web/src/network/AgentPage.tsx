@@ -33,6 +33,7 @@ type Offer = {
   kind: string;
   value: number;
   conditions: string | null;
+  attributionDays: number;
 };
 type Metrics = {
   clicks: number;
@@ -56,6 +57,8 @@ const words = {
     back: "Go to business workspace",
     offers: "Products to promote",
     storefront: "My storefront",
+    promotions: "My promotions",
+    allCategories: "All categories",
     activity: "My activity",
     search: "Search products or vendors",
     category: "Category",
@@ -91,6 +94,8 @@ const words = {
     back: "Ouvrir l’espace entreprise",
     offers: "Produits à promouvoir",
     storefront: "Ma vitrine",
+    promotions: "Mes promotions",
+    allCategories: "Toutes les catégories",
     activity: "Mon activité",
     search: "Rechercher un produit ou un vendeur",
     category: "Catégorie",
@@ -125,6 +130,7 @@ function Offers({ language }: { language: Language }) {
     mutation.revision,
     true,
   );
+  const categories = useResource<string[]>("/agent/offer-categories", mutation.revision);
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   const [notice, setNotice] = useState("");
   function search(event: FormEvent<HTMLFormElement>) {
@@ -177,7 +183,18 @@ function Offers({ language }: { language: Language }) {
         </Label>
         <Label>
           {t.category}
-          <Input name="category" maxLength={100} />
+          <select
+            aria-label={t.category}
+            name="category"
+            className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+          >
+            <option value="">{t.allCategories}</option>
+            {categories?.value?.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
         </Label>
         <div className="flex gap-2">
           <Button>{t.filter}</Button>
@@ -191,7 +208,7 @@ function Offers({ language }: { language: Language }) {
       <Feedback
         language={language}
         loading={!offers}
-        status={offers?.status ?? mutation.status}
+        status={offers?.status ?? categories?.status ?? mutation.status}
         retry={mutation.refresh}
       />
       {offers?.value?.length === 0 && (
@@ -234,6 +251,11 @@ function Offers({ language }: { language: Language }) {
               {o.kind === "PERCENT"
                 ? o.value + "% " + t.sales
                 : formatMoney(o.value) + " " + t.perUnit}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {language === "fr"
+                ? `Durée d’attribution · ${o.attributionDays} jours`
+                : `Attribution window · ${o.attributionDays} days`}
             </p>
             {o.conditions && <p className="text-sm">{o.conditions}</p>}
             {o.imageUrl && (
@@ -382,10 +404,17 @@ export default function AgentPage({
   const api = useApi();
   const mutation = useMutation();
   const profile = useResource<Profile>("/agent/profile", mutation.revision);
-  const [tab, setTab] = useState<"offers" | "storefront" | "activity" | "profile">(() => {
-    const view = new URLSearchParams(window.location.search).get("tab");
-    return view === "profile" || view === "activity" || view === "storefront" ? view : "offers";
-  });
+  const [tab, setTab] = useState<"offers" | "promotions" | "storefront" | "activity" | "profile">(
+    () => {
+      const view = new URLSearchParams(window.location.search).get("tab");
+      return view === "profile" ||
+        view === "activity" ||
+        view === "storefront" ||
+        view === "promotions"
+        ? view
+        : "offers";
+    },
+  );
   const [revision, setRevision] = useState(0);
   const metrics = useResource<Metrics>(
     profile?.value?.enrolled && tab === "activity" ? "/agent/metrics" : null,
@@ -421,7 +450,7 @@ export default function AgentPage({
       />
       {profile?.value?.enrolled && (
         <div className="flex flex-wrap gap-2">
-          {(["offers", "storefront", "activity", "profile"] as const).map((key) => (
+          {(["offers", "promotions", "storefront", "activity", "profile"] as const).map((key) => (
             <Button
               key={key}
               aria-pressed={tab === key}
@@ -477,6 +506,9 @@ export default function AgentPage({
       )}
       {profile?.value?.enrolled && tab === "storefront" && <AgentStorefront language={language} />}
       {profile?.value?.enrolled && tab === "offers" && <Offers language={language} />}
+      {profile?.value?.enrolled && tab === "promotions" && (
+        <PerformanceReport language={language} revision={revision} />
+      )}
       {profile?.value?.enrolled && tab === "activity" && (
         <>
           <Feedback

@@ -61,7 +61,7 @@ export default function AccountSettings({ language }: { language: "en" | "fr" })
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
-    <section className="mx-auto w-full max-w-4xl space-y-6 pb-6">
+    <section className="settings-grid grid w-full min-w-0 items-start gap-5 pb-6">
       <header>
         <h1 className="text-3xl font-bold tracking-tight">{fr ? "Paramètres" : "Settings"}</h1>
         <p className="mt-2 text-sm text-muted-foreground">

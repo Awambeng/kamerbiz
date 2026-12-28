@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
-  ArrowUpRight,
   ClipboardList,
   Clock3,
   CreditCard,
@@ -214,6 +213,15 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
   const { recentOrders, attentionProducts } = overview;
   const metrics = [
     {
+      label: t.verifiedSales,
+      period: t.last30Days,
+      value: money(overview.periodSales),
+      icon: TrendingUp,
+      tone: "bg-primary/8 text-primary",
+      action: () => onNavigate("payments"),
+      actionLabel: t.viewPayments,
+    },
+    {
       label: t.newOrders,
       value: overview.newOrders,
       icon: ClipboardList,
@@ -248,11 +256,10 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
   ];
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
-          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">{t.intro}</p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()}>
           <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -260,68 +267,44 @@ export default function DashboardPage({ businessId, language, onNavigate }: Prop
         </Button>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="dashboard-metrics grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {metrics.map((metric) => {
           const Icon = metric.icon;
           return (
-            <Card key={metric.label} className="group card-interactive overflow-hidden">
-              <div className="pointer-events-none absolute inset-x-5 top-0 h-px hairline-sage opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+            <Card key={metric.label} className="min-w-0 overflow-hidden">
               <CardContent className="p-4">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 text-xs font-medium text-muted-foreground">
+                    {metric.label}
+                  </p>
                   <span
-                    className={`grid size-8 place-items-center rounded-xl shadow-[inset_0_1px_0_rgb(255_255_255/0.45)] ring-1 ring-inset ring-black/[0.04] dark:shadow-none ${metric.tone}`}
+                    className={`grid size-8 shrink-0 place-items-center rounded-lg ${metric.tone}`}
                   >
-                    <Icon className="size-4.5" aria-hidden="true" />
+                    <Icon className="size-4" aria-hidden="true" />
                   </span>
-                  <ArrowUpRight
-                    className="size-4 text-muted-foreground/40 transition-colors group-hover:text-primary"
-                    aria-hidden="true"
-                  />
                 </div>
-                <p className="mt-2 text-xs font-medium text-muted-foreground">{metric.label}</p>
-                <strong className="mt-1 block text-3xl font-extrabold tracking-[-0.03em] tabular-nums">
+                <strong className="mt-3 block break-words text-[1.65rem] font-bold leading-tight tracking-tight tabular-nums">
                   {metric.value}
                 </strong>
-                <button
-                  type="button"
-                  onClick={metric.action}
-                  className="mt-2 inline-flex min-h-8 items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
-                >
-                  {metric.actionLabel}
-                  <ArrowRight className="size-3" aria-hidden="true" />
-                </button>
+                {metric.period ? (
+                  <p className="mt-3 min-h-8 text-[11px] text-muted-foreground">{metric.period}</p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={metric.action}
+                    className="mt-3 inline-flex min-h-8 items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  >
+                    {metric.actionLabel}
+                    <ArrowRight className="size-3" aria-hidden="true" />
+                  </button>
+                )}
               </CardContent>
             </Card>
           );
         })}
       </div>
 
-      <Card className="on-forest relative overflow-hidden border-white/10 bg-[linear-gradient(120deg,#3a6b52_0%,#24523d_50%,#1a3f30_100%)] text-primary-foreground">
-        <div className="pointer-events-none absolute -right-16 -top-24 size-64 rounded-full bg-accent/20 blur-3xl" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline-sage opacity-70" />
-        <CardContent className="relative flex flex-wrap items-end justify-between gap-6 p-6">
-          <div>
-            <div className="flex items-center gap-2 text-primary-foreground/60">
-              <TrendingUp className="size-4" aria-hidden="true" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.16em]">
-                {t.verifiedSales}
-              </span>
-            </div>
-            <strong className="mt-3 block text-3xl font-extrabold tracking-[-0.03em] tabular-nums sm:text-4xl">
-              {money(overview.periodSales)}
-            </strong>
-            <p className="mt-1 text-xs text-primary-foreground/55">
-              {t.last30Days}
-              {overview.periodSales === 0 ? ` · ${t.noSales}` : ""}
-            </p>
-          </div>
-          <p className="max-w-xs text-[11px] leading-relaxed text-primary-foreground/50">
-            {t.salesBasis}
-          </p>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader className="flex-row items-center justify-between gap-3">
             <CardTitle>{t.recentOrders}</CardTitle>
