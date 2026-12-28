@@ -153,7 +153,7 @@ export function Administration({ language }: { language: Language }) {
         retry={mutation.refresh}
       />
       {summary?.value && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
           {(
             [
               "users",
@@ -168,7 +168,7 @@ export function Administration({ language }: { language: Language }) {
           ).map((key) => (
             <Card key={key} className="p-4">
               <h2 className="text-xs">{t[key]}</h2>
-              <strong>
+              <strong className="mt-3 block break-words text-2xl font-bold tracking-tight tabular-nums">
                 {key === "verifiedOrderValue"
                   ? formatMoney(summary.value![key])
                   : summary.value![key]}
@@ -181,39 +181,41 @@ export function Administration({ language }: { language: Language }) {
       <EmailDelivery language={language} />
       <Oversight language={language} />
       <h2 className="font-semibold">{t.users}</h2>
-      {list?.value?.map((user) => (
-        <Card key={user.id} className="space-y-2 p-4">
-          <p className="font-semibold">{user.displayName}</p>
-          <p className="break-words text-sm">
-            {user.email} · {displayState(user.status, language)}
-          </p>
-          {selected?.id === user.id ? (
-            <form onSubmit={update} className="grid max-w-md gap-2">
-              <Label>
-                {t.reason}
-                <Input required name="reason" maxLength={300} />
-              </Label>
-              <div className="flex gap-2">
-                <Button disabled={mutation.busy} type="submit">
-                  {t.confirm}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={mutation.busy}
-                  onClick={() => setSelected(null)}
-                >
-                  {t.cancel}
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <Button size="sm" variant="outline" onClick={() => setSelected(user)}>
-              {user.status === "ACTIVE" ? t.suspend : t.activate}
-            </Button>
-          )}
-        </Card>
-      ))}
+      <div className="grid min-w-0 items-start gap-3 xl:grid-cols-2 2xl:grid-cols-3">
+        {list?.value?.map((user) => (
+          <Card key={user.id} className="space-y-2 p-4">
+            <p className="font-semibold">{user.displayName}</p>
+            <p className="break-words text-sm">
+              {user.email} · {displayState(user.status, language)}
+            </p>
+            {selected?.id === user.id ? (
+              <form onSubmit={update} className="grid max-w-md gap-2">
+                <Label>
+                  {t.reason}
+                  <Input required name="reason" maxLength={300} />
+                </Label>
+                <div className="flex gap-2">
+                  <Button disabled={mutation.busy} type="submit">
+                    {t.confirm}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={mutation.busy}
+                    onClick={() => setSelected(null)}
+                  >
+                    {t.cancel}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <Button size="sm" variant="outline" onClick={() => setSelected(user)}>
+                {user.status === "ACTIVE" ? t.suspend : t.activate}
+              </Button>
+            )}
+          </Card>
+        ))}
+      </div>
       {list?.value && (
         <Pager page={page} count={list.value.length} setPage={setPage} language={language} />
       )}

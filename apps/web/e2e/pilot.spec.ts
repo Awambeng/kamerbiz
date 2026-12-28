@@ -310,6 +310,51 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await register(vendor, "/", "Vendor", id);
     await setupStore(vendor, business, name);
     const returnToProducts = vendor.url();
+    await vendor.getByRole("button", { name: "Overview", exact: true }).click();
+    await expect(vendor.getByRole("heading", { name: "Your business at a glance" })).toBeVisible();
+    for (const width of [1920, 1440, 1280, 1024]) {
+      await vendor.setViewportSize({ width, height: 960 });
+      await expect
+        .poll(async () => (await vendor.locator("#workspace-main").boundingBox())!.width)
+        .toBeGreaterThanOrEqual(width - 250);
+      await expect
+        .poll(() => vendor.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        .toBe(true);
+    }
+    await vendor.setViewportSize({ width: 1440, height: 960 });
+    await checkAccessibility(vendor);
+    await vendor.screenshot({
+      path: test.info().outputPath("workspace-overview-desktop.png"),
+      fullPage: true,
+    });
+    await vendor
+      .getByRole("button", { name: "Switch between light and dark mode", exact: true })
+      .click();
+    await expect(vendor.locator("html")).toHaveClass(/dark/);
+    await checkAccessibility(vendor);
+    await vendor.screenshot({
+      path: test.info().outputPath("workspace-overview-dark.png"),
+      fullPage: true,
+    });
+    await vendor
+      .getByRole("button", { name: "Switch between light and dark mode", exact: true })
+      .click();
+    await expect(vendor.locator("html")).not.toHaveClass(/dark/);
+    await vendor.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+    await expect.poll(async () => (await vendor.locator("aside").boundingBox())!.width).toBe(76);
+    await vendor.locator("aside").getByRole("button", { name: "Products", exact: true }).click();
+    await expect(vendor.getByRole("heading", { name, exact: true })).toBeVisible();
+    await vendor.reload();
+    await expect(vendor.getByRole("button", { name: "Expand sidebar", exact: true })).toBeVisible();
+    await expect.poll(async () => (await vendor.locator("aside").boundingBox())!.width).toBe(76);
+    await checkAccessibility(vendor);
+    await vendor.screenshot({
+      path: test.info().outputPath("workspace-catalogue-compact.png"),
+      fullPage: true,
+    });
+    await vendor.getByRole("button", { name: "Expand sidebar", exact: true }).click();
+    await vendor.setViewportSize({ width: 1280, height: 900 });
+
     await vendor.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(vendor.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
     await expect(
@@ -319,6 +364,12 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       vendor.getByRole("button", { name: "Payment methods and charges", exact: true }),
     ).toHaveCount(0);
     await expect(vendor.locator("#settings-shop")).toHaveCount(0);
+    await checkAccessibility(vendor);
+    await vendor.screenshot({
+      path: test.info().outputPath("workspace-settings-desktop.png"),
+      fullPage: true,
+    });
+
     await expect(vendor.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
     await vendor.goto(returnToProducts);
     const galleryPng = Buffer.from(
@@ -341,11 +392,24 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await vendor.setViewportSize({ width: 390, height: 520 });
     await vendor.getByRole("button", { name: "Open menu", exact: true }).click();
     const drawer = vendor.getByRole("dialog", { name: "Open menu" });
-    const navigation = drawer.locator(".overflow-y-auto");
+    const navigation = drawer.locator("nav");
+    await expect
+      .poll(async () =>
+        Math.abs(
+          (await drawer.locator(".workspace-sidebar").boundingBox())!.width -
+            (await drawer.boundingBox())!.width,
+        ),
+      )
+      .toBeLessThanOrEqual(1);
+
     const closeMenu = drawer.getByRole("button", { name: "Close menu" });
     const signOut = drawer.getByRole("button", { name: "Sign out" });
     await expect(drawer).toHaveCSS("overflow-y", "hidden");
     await expect(signOut).toBeInViewport({ ratio: 1 });
+    await drawer.locator(".sidebar-business > summary").click();
+    await expect(signOut).toBeInViewport({ ratio: 1 });
+    await drawer.locator(".sidebar-business > summary").click();
+    await drawer.screenshot({ path: test.info().outputPath("workspace-mobile-navigation.png") });
     const closePosition = await closeMenu.boundingBox();
     const signOutPosition = await signOut.boundingBox();
     await navigation.hover();
@@ -356,7 +420,7 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await closeMenu.click();
     await expect(drawer).toBeHidden();
     await vendor.setViewportSize({ width: 1280, height: 520 });
-    const desktopNavigation = vendor.locator("aside .overflow-y-auto");
+    const desktopNavigation = vendor.locator("aside nav");
     await expect(desktopNavigation).toHaveCSS("scrollbar-width", "none");
     expect(
       await desktopNavigation.evaluate(

@@ -12,6 +12,10 @@
   --brand-sage: #6b8f7a;
   --brand-cream: #f5f1e8;
   --brand-pumpkin: #f47721;
+  --workspace-canvas: #f5f6f3;
+  --workspace-card: #ffffff;
+  --workspace-border: #dfe5dc;
+  --workspace-input: #d6ded3;
 
   /* shadcn/ui semantic tokens */
   --background: #f5f1e8;
@@ -65,6 +69,10 @@
   --brand-sage: #8fb59d;
   --brand-cream: #12211b;
   --brand-pumpkin: #ff8b46;
+  --workspace-canvas: #101c16;
+  --workspace-card: #18261e;
+  --workspace-border: #2a3b30;
+  --workspace-input: #35483a;
 
   --background: #12211b;
   --foreground: #e9efe9;
@@ -551,4 +559,174 @@ iframe[title="keycloak-silent-check-sso"] {
 
 .landing-surface > footer {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Workspace chrome: a fluid admin canvas, distinct from the public storefront. */
+.workspace {
+  --workspace-rail-width: 248px;
+  --background: var(--workspace-canvas);
+  --card: var(--workspace-card);
+  --card-foreground: var(--foreground);
+  --border: var(--workspace-border);
+  --input: var(--workspace-input);
+  --secondary: #edf1e9;
+  --elevation-card: 0 1px 2px rgb(26 63 48 / 0.025);
+  min-width: 320px;
+  background: var(--background);
+}
+.dark .workspace {
+  --background: var(--workspace-canvas);
+  --card: var(--workspace-card);
+  --border: var(--workspace-border);
+  --input: var(--workspace-input);
+  --secondary: #223329;
+  --elevation-card: none;
+}
+.workspace[data-sidebar-collapsed="true"] {
+  --workspace-rail-width: 76px;
+}
+.workspace-rail {
+  width: var(--workspace-rail-width);
+  transition: width 180ms ease;
+}
+.workspace-sidebar {
+  background: #193c2e;
+}
+.dark .workspace-sidebar {
+  background: #10271d;
+}
+.workspace-topbar {
+  background: var(--card);
+  border-color: var(--border);
+}
+.workspace-content {
+  width: 100%;
+}
+.workspace-content > :is(section, div) {
+  min-width: 0;
+}
+.workspace [data-slot="card"] {
+  min-width: 0;
+  border-radius: 12px;
+}
+.workspace :is(button, input, select, textarea) {
+  letter-spacing: normal;
+}
+.workspace :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-width: 0;
+  border-radius: 8px;
+}
+.workspace-content :is(h1, h2, h3) {
+  overflow-wrap: anywhere;
+}
+.workspace-content h1 {
+  font-size: clamp(1.4rem, 1.2rem + 0.6vw, 1.85rem);
+  line-height: 1.2;
+}
+.workspace-content :is(table, dl, strong) {
+  font-variant-numeric: tabular-nums;
+}
+.workspace-content :is(th, td) {
+  overflow-wrap: anywhere;
+}
+.workspace-content label {
+  letter-spacing: 0.025em;
+}
+.workspace-content button {
+  border-radius: 8px;
+}
+.workspace-sidebar :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sidebar-nav-item {
+  transition:
+    color 150ms,
+    background-color 150ms;
+}
+.sidebar-nav-active {
+  color: #fffdf6;
+  background: #315c45;
+  box-shadow: inset 3px 0 0 var(--brand-sage);
+}
+.sidebar-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 8px;
+  color: #fffdf6;
+}
+.sidebar-icon:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.workspace-skip-link {
+  position: fixed;
+  top: 8px;
+  left: 12px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  transform: translateY(-180%);
+}
+.workspace-skip-link:focus {
+  transform: translateY(0);
+  outline: 2px solid var(--ring);
+}
+.settings-grid > :is(header, [role="alert"], [role="status"]) {
+  grid-column: 1 / -1;
+}
+@media (min-width: 1024px) {
+  .workspace-body {
+    padding-left: var(--workspace-rail-width);
+    transition: padding-left 180ms ease;
+  }
+}
+@media (min-width: 1280px) {
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-rail,
+  .workspace-body {
+    transition: none;
+  }
+}
+
+body:has(.workspace) [role="dialog"]:not(.workspace-drawer) {
+  --card: var(--workspace-card);
+  --border: var(--workspace-border);
+  --input: var(--workspace-input);
+  background-color: var(--card);
+  border-radius: 14px;
+}
+.workspace-content button:not(:focus-visible) {
+  box-shadow: none;
+}
+body:has(.workspace) [role="dialog"]:not(.workspace-drawer) :is(button, input, select, textarea) {
+  border-radius: 8px;
+}
+
+.workspace-content .rounded-2xl {
+  border-radius: 12px;
+}
+.workspace-content .rounded-xl {
+  border-radius: 10px;
+}
+.workspace-content :is(form, fieldset) {
+  min-width: 0;
+}
+
+.sidebar-business-options {
+  background: #214734;
+}
+.dark .sidebar-business-options {
+  background: #173526;
+}
+.sidebar-icon[aria-current="page"] {
+  background: #315c45;
 }

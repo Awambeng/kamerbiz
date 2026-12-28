@@ -87,7 +87,7 @@ KamerBiz ships a dark theme built on the same semantic tokens. The `.dark` class
 Rules:
 
 - Default to the system preference. `src/lib/theme.ts` persists an explicit choice in `kamerbiz-theme`; the inline script in `index.html` applies it before paint so there is no flash.
-- Every shell repeats `ThemeToggle` beside its language control: workspace sidebar and mobile bar, landing header, storefront header and tracking header. Labels come from the screen's `words` object (`themeToggle`).
+- Every shell repeats `ThemeToggle` beside its language control: workspace top bar, landing header, storefront header and tracking header. Labels come from the screen's `words` object (`themeToggle`).
 - `--primary` is a light accent in dark mode, so text set on the fixed forest sidebar and hero panels uses `.on-forest`, which locally restores light `--primary-foreground`.
 - Elevation utilities (`shadow-card`, `shadow-lifted`, `shadow-float`, `shadow-accent`) read `--elevation-*`, which dark mode retunes to black-tinted shadows.
 - If a surface uses a hard-coded light gradient (hero artwork, chart tiles), add a `dark:` counterpart instead of changing the token. Use `dark:shadow-none` on white inset highlights.
@@ -112,7 +112,7 @@ Use `text-balance` for large headings and `line-clamp-*` for product copy.
 ### Shape, spacing and elevation
 
 - Radius: cards `rounded-2xl`, controls `rounded-xl`, pills `rounded-full`.
-- Page padding: `px-4 sm:px-6 lg:px-8` (storefront and product pages use `max-w-7xl`; landing and tracking `max-w-6xl`; workspace at `max-w-[1240px]`).
+- Page padding: `px-4 sm:px-6 lg:px-8` (storefront and product pages use `max-w-7xl`; landing and tracking `max-w-6xl`; workspace uses the full available width after the sidebar, with `px-4 sm:px-6 lg:px-7`).
 - Card padding: `p-5 sm:p-6`; dense list rows `px-5 py-4`.
 - Vertical rhythm: `space-y-6` between page blocks, `gap-3`/`gap-4` inside grids.
 - Elevation: `shadow-card` (default surface), `shadow-lifted` (hover on interactive cards), `shadow-float` (dialogs and the welcome preview), `shadow-accent` (pumpkin CTAs).
@@ -170,12 +170,15 @@ Components live in `src/components/ui` and are imported with the `@/` alias.
 
 ### Vendor workspace (`App.tsx`)
 
-- Fixed forest sidebar at `lg` and above, in four bands: brand, business switcher (`Your businesses` + count, then `Add business`), a scrollable middle with the `Workspace` nav and a `Storefront` link block, and a pinned footer with the signed-in person, language, theme and sign out. The middle scrolls on short screens; the footer never scrolls away.
-- Section labels are small uppercase captions (`Workspace`, `Storefront`); nav rows are 36px high, icons are fixed-width, labels truncate rather than wrap.
-- Below `lg`: sticky top bar with compact logo, store shortcut and menu dialog.
-- Main column: breadcrumb row, feedback banners, then the active screen.
-- Active nav uses a translucent white fill with a 3px sage bar on the left edge. Only one nav item is active at a time.
-- Theme toggle sits with the language switch; the mobile bar repeats it so the theme is always one tap away.
+- Desktop uses a 248px forest sidebar and a 64px top bar. The sidebar collapses to a 76px icon rail; the choice persists in `kamerbiz-sidebar-collapsed`. Icons retain accessible labels and native tooltips. Mobile uses the expanded navigation in a full-height, left-edge dialog with focus trapping.
+- The sidebar has a compact brand, a business switcher, grouped navigation, a store shortcut and a pinned account/sign-out footer. Only the navigation scrolls on short screens. Business options have their own bounded overflow.
+- Navigation groups are Workspace, Sales channels and Manage, filtered by the existing role permissions. Rows are at least 40px high and use fixed-width icons, truncated labels and real unread/payment counts. The active row uses a sage edge and a forest-tinted fill.
+- The top bar holds the current business/screen breadcrumb, language, theme, notifications and storefront access. Mobile retains the language/theme controls and menu action. A keyboard skip link targets the main content.
+- Content fills the remaining width with `min-width: 0`; tables scroll inside their own container. No desktop content-width cap or decorative full-width revenue banner is used.
+- Workspace surfaces use neutral extensions of the forest/cream palette: `--workspace-canvas`, `--workspace-card`, `--workspace-border`, and `--workspace-input`, each with a dark-mode counterpart. Public storefront and landing surfaces keep their editorial treatment. Workspace dialogs use the same neutral surfaces.
+- Workspace cards use 12px corners and restrained borders/shadows, controls use 8–10px corners, and numerical values use tabular figures. Shared card markup exposes `data-slot="card"` for the scoped workspace treatment.
+- Overview leads with five operational metrics, followed by recent orders and stock attention in a responsive grid. Setup steps follow in two columns, with the existing weekly review and sales report below. Settings uses two columns on wider screens; catalogue and administration grids adapt to the available space. Catalogue cards use compact thumbnails and keep price, stock and actions together; import tools sit side by side rather than pushing the inventory down the page.
+- Keep labels and copy concise. Put additional explanations behind explicit disclosure controls rather than filling the dashboard with paragraphs.
 
 ### Agent, commission and administration screens
 

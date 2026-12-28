@@ -100,11 +100,14 @@ export default function SetupChecklist({
             retry={() => setRevision((v) => v + 1)}
           />
           {result?.value && (
-            <ol className="divide-y divide-border/70">
+            <ol className="grid gap-x-6 gap-y-3 md:grid-cols-2">
               {steps.map((step, index) => {
                 const done = result.value![step.key];
                 return (
-                  <li key={step.key} className="flex items-start gap-3 py-3 first:pt-0">
+                  <li
+                    key={step.key}
+                    className="flex items-start gap-3 rounded-lg border border-border/60 p-3"
+                  >
                     <span
                       className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${done ? "bg-success/10 text-success" : "bg-secondary text-muted-foreground"}`}
                     >
