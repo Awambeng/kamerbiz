@@ -2124,3 +2124,126 @@ test("settings shows real authenticator status and returns from secure profile a
   await page.locator("#saveTOTPBtn").click();
   await expect(page.getByText("Authenticator app configured.", { exact: true })).toBeVisible();
 });
+
+test("guest confirms a one-time stock alert, receives restock email and unsubscribes", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  const id = runId(),
+    name = "Restock cocoa " + id,
+    slug = "restock-shop-" + id;
+  const guestContext = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  try {
+    const guest = await guestContext.newPage();
+    await register(owner, "/", "RestockOwner", id);
+    await setupStore(owner, "Restock shop " + id, name);
+    const store = await (await owner.request.get(`/api/v1/public/stores/${slug}`)).json();
+    const product = store.products.find((item: { name: string }) => item.name === name);
+    expect(product).toBeTruthy();
+    const productUrl = `/store/${slug}/p/${product.id}`;
+    async function stock(quantity: number) {
+      await owner.getByRole("button", { name: "Edit", exact: true }).click();
+      const dialog = owner.getByRole("dialog");
+      await dialog.getByLabel("Quantity in stock", { exact: true }).fill(String(quantity));
+      await dialog.getByRole("button", { name: "Save product", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect
+        .poll(
+          async () =>
+            (
+              await (
+                await owner.request.get(`/api/v1/public/stores/${slug}/products/${product.id}`)
+              ).json()
+            ).stockQuantity,
+        )
+        .toBe(quantity);
+    }
+    function alertLink(mail: CapturedMail) {
+      const value = (mail.Text.match(/https?:\/\/[^\s<>"]+/g) ?? []).find((link) =>
+        new URL(link).pathname.startsWith("/stock-alerts/"),
+      );
+      expect(value).toBeTruthy();
+      expect(new URL(value!).origin).toBe(new URL(baseURL!).origin);
+      return value!;
+    }
+    await stock(0);
+    await guest.goto(productUrl);
+    await expect(guest.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "Buy now", exact: true })).toHaveCount(0);
+    await guest.getByText("Notify me when available", { exact: true }).click();
+    const address = `restock-${id}@example.invalid`;
+    await guest.getByLabel("Email address", { exact: true }).fill(address);
+    await guest.getByRole("button", { name: "Notify me", exact: true }).click();
+    await expect(guest.getByText("Request received. Check your email to confirm.")).toHaveCount(0);
+    await guest.getByLabel("Email me once when this product is back in stock.").check();
+    await guest.getByRole("button", { name: "Notify me", exact: true }).click();
+    await expect(guest.getByText("Request received. Check your email to confirm.")).toBeVisible();
+    await checkAccessibility(guest);
+    await expect
+      .poll(() => guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    const confirmation = await capturedMail(guest, address, /^Confirm your stock alert/);
+    const confirmationUrl = alertLink(confirmation);
+    await guest.goto(confirmationUrl);
+    await expect(guest.getByRole("button", { name: "Confirm alert", exact: true })).toBeVisible();
+    const confirmationToken = new URL(confirmationUrl).pathname.split("/")[2];
+    const pending = await (
+      await guest.request.get(`/api/v1/public/stock-alerts/${confirmationToken}`)
+    ).json();
+    expect(pending.status).toBe("PENDING");
+    expect(JSON.stringify(pending)).not.toContain(address);
+    await guest.getByRole("button", { name: "Confirm alert", exact: true }).click();
+    await expect(guest.getByText("Your alert is active.", { exact: true })).toBeVisible();
+    await stock(4);
+    const available = await capturedMail(guest, address, /^A product is back in stock/);
+    expect(available.Text).toContain(productUrl);
+    const unsubscribeUrl = alertLink(available);
+    await guest.goto(unsubscribeUrl);
+    await expect(
+      guest.getByText("Your availability alert was sent.", { exact: true }),
+    ).toBeVisible();
+    await guest.getByRole("button", { name: "Unsubscribe", exact: true }).click();
+    await expect(guest.getByText("You’re unsubscribed.", { exact: true })).toBeVisible();
+    await checkAccessibility(guest);
+    await guest.screenshot({
+      path: test.info().outputPath("stock-alert-unsubscribed-mobile.png"),
+      fullPage: true,
+    });
+    await stock(0);
+    await guest.goto(productUrl);
+    await guest.getByText("Notify me when available", { exact: true }).click();
+    await guest.screenshot({
+      path: test.info().outputPath("stock-alert-product-mobile.png"),
+      fullPage: true,
+    });
+    await guest.getByRole("button", { name: "FR", exact: true }).click();
+    await guest
+      .getByLabel("Adresse e-mail", { exact: true })
+      .fill(`restock-cancel-${id}@example.invalid`);
+    await guest
+      .getByLabel("Envoyez-moi un e-mail unique au retour en stock de ce produit.")
+      .check();
+    await guest.getByRole("button", { name: "M’avertir", exact: true }).click();
+    const second = await capturedMail(
+      guest,
+      `restock-cancel-${id}@example.invalid`,
+      /^Confirmez votre alerte de stock/,
+    );
+    const cancelUrl = alertLink(second);
+    await guest.goto(cancelUrl);
+    await guest.getByRole("button", { name: "Se désinscrire", exact: true }).click();
+    await expect(guest.getByText("Vous êtes désinscrit.", { exact: true })).toBeVisible();
+    const cancelledToken = new URL(cancelUrl).pathname.split("/")[2];
+    expect(
+      (await guest.request.post(`/api/v1/public/stock-alerts/${cancelledToken}/confirm`)).status(),
+    ).toBe(410);
+    await checkAccessibility(guest);
+  } finally {
+    await guestContext.close();
+  }
+});

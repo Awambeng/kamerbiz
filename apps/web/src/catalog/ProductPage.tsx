@@ -63,6 +63,7 @@ type ImportResult = {
 };
 
 type Props = {
+  storeSlug?: string;
   onCommission?: (productId: string) => void;
   businessId: string;
   role: "OWNER" | "MANAGER" | "STAFF";
@@ -174,7 +175,13 @@ const words = {
   },
 } as const;
 
-export default function ProductPage({ businessId, role, language, onCommission }: Props) {
+export default function ProductPage({
+  businessId,
+  role,
+  language,
+  onCommission,
+  storeSlug,
+}: Props) {
   const api = useApi();
   const t = words[language];
   const canEdit = role !== "STAFF";
@@ -663,7 +670,20 @@ export default function ProductPage({ businessId, role, language, onCommission }
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-semibold">{product.name}</h3>
+                    <h3 className="truncate text-sm font-semibold">
+                      {storeSlug ? (
+                        <a
+                          href={`/store/${encodeURIComponent(storeSlug)}/p/${product.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover:underline"
+                        >
+                          {product.name}
+                        </a>
+                      ) : (
+                        product.name
+                      )}
+                    </h3>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
                       {product.category ?? "—"}
                     </p>

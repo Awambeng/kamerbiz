@@ -120,6 +120,7 @@ function mockReact(stateValues = []) {
 async function loadPage(path, stateValues = []) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
   const importsRemoved = source
+    .replace('import StockAlertForm from "./StockAlertForm";', "const StockAlertForm = () => null;")
     .replace(
       'import CustomerReceipt from "./CustomerReceipt";',
       "const CustomerReceipt = () => null;",

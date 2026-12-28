@@ -118,3 +118,19 @@ See the [workflow and rules](../05-delivery/shop-sales-plan.md) and [manual acce
 Payment-method reads include `withdrawalFee`; owner updates accept the same field as a fixed whole-FCFA amount from 0 to 100,000 (omitting it sets zero). Owners configure their actual charge; KamerBiz embeds no universal operator tariff.
 
 Public order creation accepts `paymentMethodId` and `expectedTotal`. The server adds the chosen method’s charge to catalogue line totals and any delivery fee, checks the expected total (`409 TOTAL_CHANGED` on mismatch), and snapshots the charge and checkout method. Payment submission for a reserved checkout must use that reserved method. Later changes to the shop’s configured charge do not rewrite existing reservations or orders. Order/tracking data and customer receipts expose the snapshot. Agent commission amounts do not include or deduct this charge; operators may separately charge the sender for a transfer.
+
+## Guest back-in-stock alerts
+
+Visible sold-out products remain accessible by direct URL. In Products, the product name opens that public page. The store catalogue still returns in-stock products only. The public product response adds `stockAlertsAvailable`, controlled by `APP_NOTIFICATIONS_EMAIL_ENABLED`.
+
+| Request                                                               | Purpose                                                                                       |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `GET /api/v1/public/stores/{slug}/products/{productId}`               | Read visible product details, including zero stock.                                           |
+| `POST /api/v1/public/stores/{slug}/products/{productId}/stock-alerts` | Request one email alert with `email`, `language` (`en` or `fr`) and explicit `consent: true`. |
+| `GET /api/v1/public/stock-alerts/{token}`                             | Read pending/active/sent/cancelled/expired state without the email address.                   |
+| `POST /api/v1/public/stock-alerts/{token}/confirm`                    | Explicitly activate an unexpired confirmation.                                                |
+| `POST /api/v1/public/stock-alerts/{token}/unsubscribe`                | Explicitly cancel using a confirmation or unsubscribe token.                                  |
+
+Subscription requests return generic 202 responses for accepted, duplicate and limited requests. Invalid inputs return 400, unavailable products 404, in-stock subscription requests 409, and disabled delivery 503. Confirmation links expire after 24 hours; cancelled/closed confirmations return 410. Opening links never changes consent. Responses use `no-store`; management responses also set `Referrer-Policy: no-referrer`.
+
+Confirmation requests are limited to one per address per 15 minutes, three per address per 24 hours and 100 globally per hour. Active subscriptions expire after 90 days. A worker sends once after stock becomes positive, with up to eight exponentially delayed attempts. It rechecks product and owner visibility and serializes sends and cancellations on the subscription row. SMTP acknowledgement loss can cause duplicates. Every issued unsubscribe link remains valid, including after an uncertain attempt or renewed request. No stock is reserved. Failed confirmation delivery requires a fresh request after the cooldown. See [retention and privacy](../05-delivery/back-in-stock-plan.md).

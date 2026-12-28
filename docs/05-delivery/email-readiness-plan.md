@@ -5,7 +5,7 @@
 3. Add administrator-only application delivery monitoring: masked recipients, queued/retrying/failed/accepted states, safe error categories and controlled audited retry of recent failed notification alerts. Keep ID evidence, financial details, reset/invitation links, SMTP credentials and raw provider errors out of this view. Keycloak delivery remains managed in its own console. Invitations report success/failure but require renewal rather than retention of their raw token for automatic retries.
 4. Document separate Keycloak/API SMTP setup, local capture and production TLS/authentication requirements; extend guided cases. Run full regression, synthetic workload/recovery and exact-head CI. Local SMTP acceptance does not prove real inbox delivery or production DNS/provider configuration.
 
-Back-in-stock customer alerts remain the subsequent product feature; this change completes email readiness first.
+Back-in-stock customer alerts build on this email setup; see the [alert scope and delivery policy](back-in-stock-plan.md).
 
 ## Validation record
 

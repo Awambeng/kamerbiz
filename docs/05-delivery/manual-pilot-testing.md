@@ -988,7 +988,7 @@ Codes: **UX** = interface checks; **X** = access and permissions.
 
 ## What this guide does not cover
 
-The cases describe supported behavior. Self-service Meta Embedded Signup, loyalty, coupons and back-in-stock campaigns are future work and have no current acceptance cases.
+The cases describe supported behavior. Self-service Meta Embedded Signup, loyalty and coupons are future work and have no current acceptance cases.
 
 ## Settings, payout proof and receipt polish
 
@@ -1017,3 +1017,20 @@ Use fictional accounts and payment images. Never send money for these cases.
 | Case | Steps                                                                                                                                             | Expected result                                                                                                                                         |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | UX34 | In browser developer tools, block the GET request to `/api/v1/account` and reload Settings. Unblock it, then choose Refresh in the error message. | A clear error appears; profile/email edits are disabled while details are unavailable. Refresh restores details and actions without reloading the page. |
+
+## One-time back-in-stock alerts
+
+Use the isolated SMTP inbox and fictional recipients. Enable application email sending; identity-server SMTP is configured separately.
+
+| ID   | Action                                                                                      | Expected result                                                                                                                                       |
+| ---- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ST01 | Open a visible sold-out product using its direct URL (available from its name in Products). | Product details and collapsed alert form appear. Purchase controls are absent; the main catalogue still excludes sold-out items.                      |
+| ST02 | Request an alert with and without checking consent. Repeat the accepted request.            | Consent is required. An accepted request shows generic confirmation guidance; duplicates within 15 minutes generate no additional confirmation email. |
+| ST03 | Open the confirmation email link, then press Confirm alert.                                 | Opening alone leaves it pending. The explicit action activates one alert; no recipient address appears on the page.                                   |
+| ST04 | Restock before confirming, then confirm.                                                    | No availability email before confirmation. After confirmation, one availability email links to the product. Stock is never reserved.                  |
+| ST05 | Open the availability email's unsubscribe link, then press Unsubscribe.                     | Opening alone changes nothing. The explicit action cancels the alert; later restocks do not send again.                                               |
+| ST06 | Cancel a pending confirmation; try confirming it afterwards.                                | The alert stays cancelled. Expired confirmations also cannot activate an alert.                                                                       |
+| ST07 | Repeat in French at 390px width and with keyboard navigation.                               | Labels, confirmation email and actions are translated, readable and accessible without horizontal overflow.                                           |
+| ST08 | Disable application email sending; archive/moderate the product or suspend its owner.       | Disabled sending hides the form and refuses subscriptions. Hidden products return 404; unavailable shops/products receive no restock sends.           |
+
+SMTP inbox capture proves local acceptance only. Real recipient delivery still requires the [production email checks](email-setup.md).

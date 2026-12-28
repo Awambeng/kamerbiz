@@ -11,13 +11,15 @@ initTheme();
 
 const path = window.location.pathname;
 const Page = React.lazy(
-  path.startsWith("/agents/")
-    ? () => import("./storefront/AgentStorefrontPage")
-    : path.startsWith("/store/")
-      ? () => import("./storefront/StorefrontPage")
-      : path.startsWith("/track/") || path.startsWith("/order-status/")
-        ? () => import("./storefront/OrderTrackingPage")
-        : () => import("./App"),
+  path.startsWith("/stock-alerts/")
+    ? () => import("./storefront/StockAlertPage")
+    : path.startsWith("/agents/")
+      ? () => import("./storefront/AgentStorefrontPage")
+      : path.startsWith("/store/")
+        ? () => import("./storefront/StorefrontPage")
+        : path.startsWith("/track/") || path.startsWith("/order-status/")
+          ? () => import("./storefront/OrderTrackingPage")
+          : () => import("./App"),
 );
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

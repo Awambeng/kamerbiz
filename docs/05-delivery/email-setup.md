@@ -94,3 +94,7 @@ E2E_CHROME_PATH=/usr/bin/google-chrome RUN_COMMERCE_WORKLOAD=true \
 The runner starts the isolated inbox, enables capture for its synthetic realm/API and shortens notification retry delays for testing. Existing journeys use their normal verification policy. The email-specific journey temporarily requires verification and shortens action-token life to test expiry, then restores the known test baseline. Mailpit's local Chaos API simulates SMTP rejection and is reset during cleanup. It is enabled only in the isolated inbox; [Mailpit documents this test feature](https://mailpit.axllent.org/docs/integration/chaos/). No relay to an outside address is configured.
 
 Database tests cover the retry cap/backoff, safe categories, authorization, masking, pagination, concurrent requeue, stale requests, ineligible recipients and revoked/expired invitations. Recovery includes email attempt/acceptance counts and retry audit rows. See the [manual email cases](manual-pilot-testing.md#email-verification-and-password-recovery).
+
+## Customer stock alerts
+
+The same `APP_NOTIFICATIONS_EMAIL_ENABLED` flag and application SMTP sender enable one-time guest stock alerts. Sold-out product pages expose the form only when enabled. Requests require explicit consent and email confirmation; they do not enroll recipients in marketing. See the [alert policy](back-in-stock-plan.md) and [manual acceptance cases](manual-pilot-testing.md#one-time-back-in-stock-alerts). Keycloak account-verification email remains a separate sender configuration.
