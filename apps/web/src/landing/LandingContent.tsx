@@ -276,7 +276,7 @@ export default function LandingContent({
         </div>
         <Button
           size="lg"
-          variant="default"
+          variant="accent"
           className="h-auto min-h-12 max-w-full whitespace-normal py-3 text-left shadow-none"
           onClick={() => register(language, agent ? "/agent" : "/workspace/overview")}
         >

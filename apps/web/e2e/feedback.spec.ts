@@ -297,3 +297,68 @@ test("landing explains each account type, FAQ and registration in both languages
   );
   expect(new URL(page.url()).searchParams.get("ui_locales")).toBe("fr");
 });
+
+test("sales agents are discoverable from navigation and their own signup panel", async ({
+  page,
+}) => {
+  await signedOut(page);
+  await page.route("**/protocol/openid-connect/registrations?**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>Registration fixture</p>" }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const language of ["en", "fr"] as const) {
+    await page.goto("/");
+    await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
+    const navigation = page.getByRole("navigation", {
+      name: language === "fr" ? "Type de compte" : "Account type",
+      exact: true,
+    });
+    const agents = navigation.getByRole("link", {
+      name: language === "fr" ? "Agents commerciaux" : "Sales agents",
+      exact: true,
+    });
+    const businesses = navigation.getByRole("link", {
+      name: language === "fr" ? "Entreprises" : "Businesses",
+      exact: true,
+    });
+    await expect(agents).toBeInViewport();
+    await agents.click();
+    await expect(page).toHaveURL(/\/agent$/);
+    await expect(agents).toHaveAttribute("aria-current", "page");
+    await businesses.click();
+    await expect(businesses).toHaveAttribute("aria-current", "page");
+    const panel = page.getByRole("region", {
+      name: language === "fr" ? "Pour les agents commerciaux" : "For sales agents",
+      exact: true,
+    });
+    await expect(panel.getByRole("heading", { level: 2 })).toBeVisible();
+    if (language === "fr") {
+      await page.evaluate(() => localStorage.setItem("kamerbiz-theme", "dark"));
+      await page.reload();
+      await expect(page.locator("html")).toHaveClass(/dark/);
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await panel.screenshot({
+      path: test.info().outputPath(`sales-agent-panel-${language}-desktop.png`),
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await panel.scrollIntoViewIfNeeded();
+    expect(
+      (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations,
+    ).toEqual([]);
+    await page.screenshot({
+      path: test.info().outputPath(`sales-agent-panel-${language}-phone.png`),
+    });
+    await panel
+      .getByRole("button", {
+        name: language === "fr" ? "S’inscrire comme agent commercial" : "Register as a sales agent",
+        exact: true,
+      })
+      .click();
+    await expect(page).toHaveURL(/registrations/);
+    expect(new URL(page.url()).searchParams.get("redirect_uri")).toBe(
+      new URL("/agent", test.info().project.use.baseURL).href,
+    );
+    expect(new URL(page.url()).searchParams.get("ui_locales")).toBe(language);
+  }
+});

@@ -903,16 +903,81 @@ body:has(.workspace) [role="dialog"]:not(.workspace-drawer) :is(button, input, s
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
-.landing-role-strip {
+.landing-account-nav {
   display: flex;
-  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--secondary);
+}
+.landing-account-nav a {
+  display: flex;
+  min-height: 40px;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px 40px;
+  justify-content: center;
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.landing-account-nav a:hover {
+  color: var(--foreground);
+  background: var(--card);
+}
+.landing-account-nav a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.landing-account-nav a[href="/agent"] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+  color: var(--accent-ink);
+}
+.landing-account-nav a[href="/agent"]:hover,
+.landing-account-nav a[href="/agent"][aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.landing-role-section {
   max-width: 1504px;
   margin-inline: 48px;
-  border-block: 1px solid var(--border);
-  padding-block: 28px;
+}
+.landing-role-panel[data-slot="card"] {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  border-radius: 16px;
+  border-left: 4px solid var(--accent);
+  padding: 40px;
+  box-shadow: none;
+}
+.landing-role-icon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--secondary);
+  color: var(--primary);
+}
+.landing-role-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.landing-role-title {
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.landing-role-actions {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 .landing-content {
   max-width: 1600px;
@@ -972,7 +1037,7 @@ body:has(.workspace) [role="dialog"]:not(.workspace-drawer) :is(button, input, s
   padding-top: 48px;
 }
 @media (min-width: 1600px) {
-  .landing-role-strip {
+  .landing-role-section {
     margin-inline: auto;
   }
 }
@@ -990,7 +1055,7 @@ body:has(.workspace) [role="dialog"]:not(.workspace-drawer) :is(button, input, s
   .landing-preview-content {
     padding: 16px;
   }
-  .landing-role-strip {
+  .landing-role-section {
     margin-inline: 32px;
   }
   .landing-content {
@@ -1041,10 +1106,35 @@ body:has(.workspace) [role="dialog"]:not(.workspace-drawer) :is(button, input, s
     gap: 8px;
     font-size: 12px;
   }
-  .landing-role-strip {
+  .landing-role-section {
     margin-inline: 20px;
-    padding-block: 24px;
   }
+  .landing-role-panel[data-slot="card"] {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 16px;
+    padding: 24px 20px;
+  }
+  .landing-role-icon {
+    width: 40px;
+    height: 40px;
+    align-self: start;
+  }
+  .landing-role-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+  .landing-role-actions {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    align-items: stretch;
+  }
+  .landing-role-actions a {
+    align-self: center;
+  }
+  .landing-role-actions button {
+    justify-content: center;
+  }
+
   .landing-content {
     padding: 56px 20px;
   }
@@ -1077,5 +1167,27 @@ body:has(.workspace) [role="dialog"]:not(.workspace-drawer) :is(button, input, s
 @media (max-width: 400px) {
   .landing-preview-switch svg {
     display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .landing-account-nav {
+    order: 1;
+    width: 100%;
+  }
+  .landing-account-nav a {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1100px) {
+  .landing-role-panel[data-slot="card"] {
+    grid-template-columns: 48px minmax(0, 1fr);
+    padding: 28px;
+  }
+  .landing-role-actions {
+    grid-column: 2;
+    align-items: flex-start;
   }
 }

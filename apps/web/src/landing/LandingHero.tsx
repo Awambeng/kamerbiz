@@ -17,9 +17,9 @@ const words = {
     signIn: "Sign in to KamerBiz",
     trust: "For local businesses in Cameroon",
     explore: "See how it works",
-    switchTitle: "Want to promote products?",
-    switchText: "Join as a sales agent and follow your commissions.",
-    switchAgentTitle: "Have your own business?",
+    switchTitle: "For sales agents",
+    switchText: "Choose products, share your links and earn commissions on qualifying sales.",
+    switchAgentTitle: "For business owners",
     switchAgentText: "Create a shop and manage your orders in one workspace.",
     workspace: "Sales agent workspace",
     businessWorkspace: "Open business workspace",
@@ -62,9 +62,10 @@ const words = {
     signIn: "Se connecter à KamerBiz",
     trust: "Pour les entreprises locales au Cameroun",
     explore: "Découvrir le fonctionnement",
-    switchTitle: "Vous souhaitez recommander des produits ?",
-    switchText: "Devenez agent commercial et suivez vos commissions.",
-    switchAgentTitle: "Vous avez votre propre entreprise ?",
+    switchTitle: "Pour les agents commerciaux",
+    switchText:
+      "Choisissez des produits, partagez vos liens et gagnez des commissions sur les ventes admissibles.",
+    switchAgentTitle: "Pour les entreprises",
     switchAgentText: "Créez votre boutique et gérez vos commandes dans un seul espace.",
     workspace: "Espace agent commercial",
     businessWorkspace: "Ouvrir l’espace entreprise",
@@ -283,6 +284,7 @@ export default function LandingHero({
             <div className="mt-5 flex flex-wrap gap-3 sm:mt-8">
               <Button
                 size="lg"
+                variant="accent"
                 className="h-auto min-h-12 max-w-full whitespace-normal px-5 py-3 text-left shadow-none"
                 onClick={() => onRegister(agent ? "/agent" : "/workspace/overview")}
               >
@@ -312,30 +314,36 @@ export default function LandingHero({
           </div>
         </div>
       </section>
-      <section className="landing-role-strip" aria-labelledby="homepage-other-role">
-        <div className="min-w-0">
-          <h2 id="homepage-other-role" className="font-semibold">
-            {agent ? t.switchAgentTitle : t.switchTitle}
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            {agent ? t.switchAgentText : t.switchText}
-          </p>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
-          <Button
-            variant="outline"
-            className="h-auto min-h-11 max-w-full whitespace-normal py-2.5 text-left shadow-none"
-            onClick={() => onRegister(agent ? "/workspace/overview" : "/agent")}
-          >
-            {agent ? t.businessCta : t.agentCta}
-          </Button>
-          <a
-            href={agent ? "/" : "/agent"}
-            className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-foreground"
-          >
-            {agent ? t.businessWorkspace : t.workspace}
-          </a>
-        </div>
+      <section className="landing-role-section" aria-labelledby="homepage-other-role">
+        <Card className="landing-role-panel">
+          <span className="landing-role-icon" aria-hidden="true">
+            {agent ? <Store /> : <Users />}
+          </span>
+          <div className="min-w-0">
+            <h2 id="homepage-other-role" className="landing-role-title">
+              {agent ? t.switchAgentTitle : t.switchTitle}
+            </h2>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+              {agent ? t.switchAgentText : t.switchText}
+            </p>
+          </div>
+          <div className="landing-role-actions">
+            <Button
+              variant="accent"
+              className="h-auto min-h-12 max-w-full whitespace-normal px-5 py-3 text-left shadow-none"
+              onClick={() => onRegister(agent ? "/workspace/overview" : "/agent")}
+            >
+              {agent ? t.businessCta : t.agentCta}
+              <ArrowRight aria-hidden="true" />
+            </Button>
+            <a
+              href={agent ? "/" : "/agent"}
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-foreground"
+            >
+              {agent ? t.businessWorkspace : t.workspace}
+            </a>
+          </div>
+        </Card>
       </section>
     </>
   );

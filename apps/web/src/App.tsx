@@ -141,6 +141,9 @@ const translations = {
     businessPlaceholder: "Example: Grace Fashion",
     create: "Create business",
     businesses: "Your businesses",
+    businessLanding: "Businesses",
+    agentLanding: "Sales agents",
+    accountTypes: "Account type",
     addBusiness: "Add business",
     empty: "No business yet. Create one to open your storefront.",
     profile: "Business profile",
@@ -224,6 +227,9 @@ const translations = {
     businessPlaceholder: "Exemple : Grace Fashion",
     create: "Créer l'entreprise",
     businesses: "Vos entreprises",
+    businessLanding: "Entreprises",
+    agentLanding: "Agents commerciaux",
+    accountTypes: "Type de compte",
     addBusiness: "Ajouter une entreprise",
     empty: "Aucune entreprise pour le moment. Créez-en une pour ouvrir votre boutique.",
     profile: "Profil de l'entreprise",
@@ -707,12 +713,20 @@ function BusinessWorkspace() {
         <a href="#homepage-main" className="workspace-skip-link">
           {language === "fr" ? "Aller au contenu" : "Skip to content"}
         </a>
-        <header className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-4 sm:px-8 lg:px-12">
+        <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8 lg:flex-nowrap lg:px-12">
           <Logo compact className="sm:hidden" />
           <Logo className="hidden sm:inline-flex" />
+          <nav className="landing-account-nav" aria-label={t.accountTypes}>
+            <a href="/" aria-current={!location.agent ? "page" : undefined}>
+              {t.businessLanding}
+            </a>
+            <a href="/agent" aria-current={location.agent ? "page" : undefined}>
+              {t.agentLanding}
+            </a>
+          </nav>
           <nav
             aria-label={language === "fr" ? "Navigation de la page" : "Page navigation"}
-            className="hidden items-center gap-6 text-sm text-muted-foreground lg:flex"
+            className="hidden items-center gap-5 text-sm text-muted-foreground xl:flex"
           >
             <a
               className="rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
