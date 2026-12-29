@@ -9,7 +9,6 @@ import java.util.*;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
@@ -198,9 +197,10 @@ public class TeamController {
     var user = identity.synchronize(jwt);
     identity.lockWorkspace(user.getId());
     String email = jwt.getClaimAsString("email");
-    if (identity.isAgent(user)
-        || !Boolean.TRUE.equals(jwt.getClaim("email_verified"))
-        || email == null) throw new AccessDeniedException("A verified team account is required.");
+    if (identity.isAgent(user))
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "AGENT_ACCOUNT");
+    if (!Boolean.TRUE.equals(jwt.getClaim("email_verified")) || email == null)
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "VERIFIED_EMAIL_REQUIRED");
     String digest = hash(request.token);
     var business =
         db
