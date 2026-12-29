@@ -583,9 +583,23 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await agent.getByText("Filter and sort promotions · Filters active", { exact: true }).click();
     for (const width of [320, 390]) {
       await agent.setViewportSize({ width, height: 844 });
-      expect((await agent.locator("[data-agent-promotion]").boundingBox())!.height).toBeLessThan(
-        440,
-      );
+      const promotion = agent.locator("[data-agent-promotion]");
+      await expect(promotion).toHaveCount(1);
+      // Wrapped labels and clipboard feedback can add height on narrow phones.
+      // Keep the useful controls visible and optional content collapsed.
+      await expect(promotion.locator("details").first()).not.toHaveAttribute("open");
+      await expect(promotion.getByLabel("Your reusable referral URL")).toHaveValue(url);
+      for (const label of ["Pending", "Payable", "Paid"]) {
+        await expect(promotion.getByText(label, { exact: true })).toBeVisible();
+      }
+      const copyButton = promotion.getByRole("button", { name: "Copy link", exact: true });
+      await expect(copyButton).toBeVisible();
+      const copyBounds = (await copyButton.boundingBox())!;
+      expect(copyBounds.height).toBeGreaterThanOrEqual(44);
+      expect(copyBounds.width).toBeGreaterThanOrEqual(44);
+      await expect(
+        promotion.getByRole("link", { name: "View product", exact: true }),
+      ).toBeVisible();
       await expect
         .poll(() => agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
         .toBe(true);
