@@ -183,7 +183,7 @@ export default function PerformanceReport({
     <section className="min-w-0 space-y-4">
       <h2 className="text-lg font-semibold">{businessId ? t.agents : t.products}</h2>
       {!businessId && (
-        <details className="rounded-xl border bg-card p-4">
+        <details className="rounded-xl border bg-card px-3">
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">
             {t.filters}
             {filtered ? ` · ${t.activeFilters}` : ""}
@@ -345,7 +345,7 @@ function PromotionCard({
     }
   }
   return (
-    <Card className="min-w-0 space-y-3 p-4">
+    <Card className="min-w-0 space-y-3 p-3 sm:p-4" data-agent-promotion>
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="break-words font-semibold">{p.name}</h3>
@@ -363,33 +363,53 @@ function PromotionCard({
           {t.unavailable}
         </p>
       )}
-      <p className="text-sm">
-        <span className="text-muted-foreground">{t.terms}: </span>
-        {p.kind === "PERCENT" ? `${p.value}%` : `${formatMoney(p.value ?? 0)} ${t.perUnit}`}
-      </p>
-      <p className="text-xs text-muted-foreground">
-        {t.window} · {p.attributionDays} {t.days}
-      </p>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {(["clicks", "pending", "payable", "paid"] as const).map((key) => (
-          <div key={key}>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <p>
+          <span>{t.terms}: </span>
+          <strong className="font-semibold text-primary">
+            {p.kind === "PERCENT" ? `${p.value}%` : `${formatMoney(p.value ?? 0)} ${t.perUnit}`}
+          </strong>
+        </p>
+        <p>
+          {t.window} · {p.attributionDays} {t.days}
+        </p>
+        <p>
+          {t.clicks} · <strong className="text-foreground">{p.clicks}</strong>
+        </p>
+      </div>
+      <dl className="grid grid-cols-3 gap-2 rounded-lg bg-secondary/50 p-2.5">
+        {(["pending", "payable", "paid"] as const).map((key) => (
+          <div className="min-w-0" key={key}>
             <dt className="text-xs text-muted-foreground">{t[key]}</dt>
-            <dd className="break-words font-semibold">
-              {key === "clicks" ? p[key] : formatMoney(p[key])}
+            <dd className="break-words text-sm font-semibold tabular-nums">
+              {formatMoney(p[key])}
             </dd>
           </div>
         ))}
       </dl>
       {url && (
         <>
-          <Label className="block text-xs">
-            {t.link}
-            <Input readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
-          </Label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" disabled={!p.available} onClick={copy}>
+          <div className="flex min-w-0 items-end gap-2">
+            <Label className="min-w-0 flex-1 text-xs">
+              {t.link}
+              <Input
+                className="h-11 text-xs"
+                readOnly
+                value={url}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </Label>
+            <Button
+              type="button"
+              className="shrink-0 px-3 text-xs"
+              variant="outline"
+              disabled={!p.available}
+              onClick={copy}
+            >
               {t.copy}
             </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {p.available && (
               <a
                 className="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm text-primary underline"
@@ -407,9 +427,11 @@ function PromotionCard({
               {t.view}
             </a>
           </div>
-          <p className="text-xs" role="status" aria-live="polite">
-            {notice}
-          </p>
+          {notice && (
+            <p className="text-xs" role="status" aria-live="polite">
+              {notice}
+            </p>
+          )}
         </>
       )}
       <details onToggle={(event) => setExpanded(event.currentTarget.open)}>

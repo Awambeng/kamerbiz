@@ -492,6 +492,45 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await agent.evaluate(() => {
       (window as unknown as { referralPageMarker: string }).referralPageMarker = "same document";
     });
+    for (const width of [320, 390, 768]) {
+      await agent.setViewportSize({ width, height: 844 });
+      const offer = agent.locator("[data-agent-offer]");
+      await expect(offer).toHaveCount(1);
+      expect((await offer.boundingBox())!.height).toBeLessThan(380);
+      await expect
+        .poll(() => agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        .toBe(true);
+      expect(
+        (await offer.getByRole("button", { name: "Create referral link" }).boundingBox())!.height,
+      ).toBeGreaterThanOrEqual(44);
+    }
+    await agent.getByRole("button", { name: "FR", exact: true }).click();
+    await agent.setViewportSize({ width: 320, height: 844 });
+    await agent.getByLabel("Rechercher un produit ou un vendeur").fill(name);
+    await agent.getByRole("button", { name: "Filtrer", exact: true }).click();
+    await expect(agent.locator("[data-agent-offer]")).toHaveCount(1);
+    await expect(
+      agent.getByRole("button", { name: "Créer un lien de parrainage", exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(() => agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await checkAccessibility(agent);
+    await agent.screenshot({
+      path: test.info().outputPath("agent-products-french-320.png"),
+      fullPage: true,
+    });
+    await agent.getByRole("button", { name: "EN", exact: true }).click();
+    await agent.getByLabel("Search products or vendors").fill(name);
+    await agent.getByRole("button", { name: "Filter", exact: true }).click();
+    await expect(agent.locator("[data-agent-offer]")).toHaveCount(1);
+    await agent.setViewportSize({ width: 390, height: 844 });
+    await agent.screenshot({
+      path: test.info().outputPath("agent-products-compact-mobile.png"),
+      fullPage: true,
+    });
+    await checkAccessibility(agent);
+    await agent.setViewportSize({ width: 1280, height: 900 });
     await agent.getByRole("button", { name: "Create referral link" }).click();
     expect(
       await agent.evaluate(
@@ -542,6 +581,31 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await agent.getByRole("button", { name: "Apply filters", exact: true }).click();
     await expect(agent.getByRole("heading", { name, exact: true })).toBeVisible();
     await agent.getByText("Filter and sort promotions · Filters active", { exact: true }).click();
+    for (const width of [320, 390]) {
+      await agent.setViewportSize({ width, height: 844 });
+      expect((await agent.locator("[data-agent-promotion]").boundingBox())!.height).toBeLessThan(
+        440,
+      );
+      await expect
+        .poll(() => agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        .toBe(true);
+    }
+    await agent.getByRole("button", { name: "FR", exact: true }).click();
+    await expect(agent.getByLabel("Votre URL de parrainage réutilisable")).toBeVisible();
+    await expect
+      .poll(() => agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await checkAccessibility(agent);
+    await agent.screenshot({
+      path: test.info().outputPath("agent-promotions-french-390.png"),
+      fullPage: true,
+    });
+    await agent.getByRole("button", { name: "EN", exact: true }).click();
+    await agent.screenshot({
+      path: test.info().outputPath("agent-promotions-compact-mobile.png"),
+      fullPage: true,
+    });
+    await agent.setViewportSize({ width: 1280, height: 900 });
     await agent.getByText("Traffic and earnings details", { exact: true }).click();
     await expect(
       agent.getByText("Traffic appears after your first complete day.", { exact: true }),
@@ -684,10 +748,11 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     const receiptDownload = guest.waitForEvent("download");
     await guest.getByRole("button", { name: "Download receipt", exact: true }).click();
     const receiptFile = await receiptDownload;
-    const draft = await readFile((await receiptFile.path())!, "utf8");
-    expect(draft).toContain("1 × " + name);
-    expect(draft).toContain(business);
-    const sharedUrl = draft.match(/https?:\/\/[^<\s]+\/order-status\/[a-z0-9-]+/i)![0];
+    expect(receiptFile.suggestedFilename()).toMatch(/\.pdf$/);
+    const receiptBytes = await readFile((await receiptFile.path())!);
+    expect(receiptBytes.subarray(0, 5).toString()).toBe("%PDF-");
+    const draft = receiptBytes.toString("latin1");
+    const sharedUrl = draft.match(/\/URI \((https?:[^)]+\/order-status\/[a-z0-9-]+)\)/i)![1];
     expect(new URL(sharedUrl).pathname).toMatch(/^\/order-status\//);
     const statusPage = await guest.context().newPage();
     await statusPage.goto(sharedUrl);

@@ -45,6 +45,7 @@ type Metrics = {
 const words = {
   en: {
     material: "Open product image",
+    details: "Product details",
     title: "Sales agent workspace",
     enroll: "Become a sales agent",
     intro:
@@ -82,6 +83,7 @@ const words = {
   },
   fr: {
     material: "Ouvrir la photo du produit",
+    details: "Détails du produit",
     title: "Espace agent commercial",
     enroll: "Devenir agent commercial",
     intro:
@@ -169,7 +171,7 @@ function Offers({ language }: { language: Language }) {
         />
       )}
       <form
-        className="grid items-end gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[2fr_1fr_auto]"
+        className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[2fr_1fr_auto]"
         onSubmit={search}
         onReset={() => {
           setQuery({ q: "", category: "" });
@@ -177,7 +179,7 @@ function Offers({ language }: { language: Language }) {
           setLink(null);
         }}
       >
-        <Label>
+        <Label className="col-span-2 sm:col-span-1">
           {t.search}
           <Input name="q" type="search" maxLength={120} />
         </Label>
@@ -222,55 +224,80 @@ function Offers({ language }: { language: Language }) {
           }
         />
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid items-start gap-3 xl:grid-cols-2">
         {offers?.value?.map((o) => (
-          <Card className="flex flex-col gap-3 p-4" key={o.productId}>
-            {o.imageUrl && (
-              <img
-                src={o.imageUrl}
-                alt={o.name}
-                loading="lazy"
-                className="aspect-[4/3] w-full rounded-xl object-cover"
-              />
+          <Card className="min-w-0 space-y-3 p-3 sm:p-4" key={o.productId} data-agent-offer>
+            <div className="flex min-w-0 items-start gap-3">
+              {o.imageUrl && (
+                <a
+                  href={o.imageUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`${t.material}: ${o.name}`}
+                  className="shrink-0"
+                >
+                  <img
+                    src={o.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    className="size-16 rounded-lg object-cover sm:size-20"
+                  />
+                </a>
+              )}
+              <div className="min-w-0 flex-1">
+                <h3 className="break-words text-sm font-semibold">
+                  <a
+                    href={"/store/" + encodeURIComponent(o.storeSlug) + "/p/" + o.productId}
+                    className="hover:underline"
+                  >
+                    {o.name}
+                  </a>
+                </h3>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  {o.businessName} {o.category && "· " + o.category}
+                </p>
+                <p className="mt-1 text-sm font-semibold tabular-nums">{formatMoney(o.price)}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <p className="font-semibold text-primary">
+                {t.commission} ·{" "}
+                {o.kind === "PERCENT" ? o.value + "%" : formatMoney(o.value) + " " + t.perUnit}
+              </p>
+              <p className="text-muted-foreground">
+                {language === "fr"
+                  ? `Attribution · ${o.attributionDays} jours`
+                  : `Attribution · ${o.attributionDays} days`}
+              </p>
+            </div>
+            {(o.description || o.conditions) && (
+              <details className="text-sm">
+                <summary className="min-h-11 cursor-pointer py-3 font-medium">{t.details}</summary>
+                <div className="space-y-2 pb-2 text-muted-foreground">
+                  {o.description && <p className="break-words">{o.description}</p>}
+                  {o.conditions && <p className="break-words">{o.conditions}</p>}
+                </div>
+              </details>
             )}
-            <p className="text-xs text-muted-foreground">
-              {o.businessName} {o.category && "· " + o.category}
-            </p>
-            <h3 className="text-lg font-bold">
-              <a
-                href={"/store/" + encodeURIComponent(o.storeSlug) + "/p/" + o.productId}
-                className="hover:underline"
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal px-3 py-2 text-xs leading-snug sm:text-sm"
+                onClick={() => setSharing(o.productId)}
               >
-                {o.name}
-              </a>
-            </h3>
-            <strong>{formatMoney(o.price)}</strong>
-            {o.description && <p className="text-sm text-muted-foreground">{o.description}</p>}
-            <p className="rounded-lg bg-secondary px-3 py-2 text-sm">
-              {t.commission} ·{" "}
-              {o.kind === "PERCENT"
-                ? o.value + "% " + t.sales
-                : formatMoney(o.value) + " " + t.perUnit}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {language === "fr"
-                ? `Durée d’attribution · ${o.attributionDays} jours`
-                : `Attribution window · ${o.attributionDays} days`}
-            </p>
-            {o.conditions && <p className="text-sm">{o.conditions}</p>}
-            {o.imageUrl && (
-              <a
-                className="text-sm text-primary underline"
-                href={o.imageUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t.material}
-              </a>
-            )}
-            <Button variant="outline" onClick={() => setSharing(o.productId)}>
-              {language === "fr" ? "Kit de partage" : "Sharing kit"}
-            </Button>
+                {language === "fr" ? "Kit de partage" : "Sharing kit"}
+              </Button>
+              {link?.id !== o.productId && (
+                <Button
+                  type="button"
+                  disabled={mutation.busy}
+                  className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal px-3 py-2 text-xs leading-snug sm:text-sm"
+                  onClick={() => void generate(o)}
+                >
+                  {t.generate}
+                </Button>
+              )}
+            </div>
             {link?.id === o.productId ? (
               <div className="space-y-2">
                 <Label>
@@ -280,6 +307,7 @@ function Offers({ language }: { language: Language }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
+                    className="min-h-11"
                     variant="outline"
                     onClick={async () => {
                       try {
@@ -296,7 +324,7 @@ function Offers({ language }: { language: Language }) {
                     href={"https://wa.me/?text=" + encodeURIComponent(o.name + " " + link.url)}
                     rel="noreferrer"
                     target="_blank"
-                    className="text-sm text-primary underline"
+                    className="inline-flex min-h-11 items-center px-2 text-sm text-primary underline"
                   >
                     WhatsApp
                   </a>
@@ -306,13 +334,14 @@ function Offers({ language }: { language: Language }) {
                     }
                     rel="noreferrer"
                     target="_blank"
-                    className="text-sm text-primary underline"
+                    className="inline-flex min-h-11 items-center px-2 text-sm text-primary underline"
                   >
                     Facebook
                   </a>
                   {typeof navigator.share === "function" && (
                     <Button
                       size="sm"
+                      className="min-h-11"
                       variant="ghost"
                       onClick={async () => {
                         try {
@@ -327,20 +356,13 @@ function Offers({ language }: { language: Language }) {
                     </Button>
                   )}
                 </div>
-                <p role="status" className="text-sm">
-                  {notice}
-                </p>
+                {notice && (
+                  <p role="status" className="text-sm">
+                    {notice}
+                  </p>
+                )}
               </div>
-            ) : (
-              <Button
-                type="button"
-                disabled={mutation.busy}
-                className="mt-auto"
-                onClick={() => void generate(o)}
-              >
-                {t.generate}
-              </Button>
-            )}
+            ) : null}
           </Card>
         ))}
       </div>
@@ -437,10 +459,12 @@ export default function AgentPage({
     });
   }
   return (
-    <section className="space-y-6">
+    <section className="min-w-0 space-y-4">
       <header>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t.intro}</p>
+        {!profile?.value?.enrolled && (
+          <p className="mt-2 text-sm text-muted-foreground">{t.intro}</p>
+        )}
       </header>
       <Feedback
         language={language}
@@ -449,10 +473,11 @@ export default function AgentPage({
         retry={mutation.refresh}
       />
       {profile?.value?.enrolled && (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {(["offers", "promotions", "storefront", "activity", "profile"] as const).map((key) => (
             <Button
               key={key}
+              className="h-auto min-h-11 min-w-0 whitespace-normal px-3 py-2 text-xs leading-snug sm:text-sm"
               aria-pressed={tab === key}
               variant={tab === key ? "default" : "outline"}
               onClick={() => selectTab(key)}
@@ -521,9 +546,9 @@ export default function AgentPage({
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               {(["clicks", "attributedOrders", "pending", "payable", "paid"] as const).map(
                 (key) => (
-                  <Card className="p-4" key={key}>
+                  <Card className="min-w-0 p-3" key={key}>
                     <h3 className="text-xs text-muted-foreground">{t[key]}</h3>
-                    <p className="mt-2 font-bold">
+                    <p className="mt-1 break-words font-bold tabular-nums">
                       {key === "clicks" || key === "attributedOrders"
                         ? metrics.value![key]
                         : formatMoney(metrics.value![key])}
