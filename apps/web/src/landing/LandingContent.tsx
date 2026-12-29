@@ -3,29 +3,28 @@ import { Button } from "@/components/ui/button";
 
 const copy = {
   en: {
-    eyebrow: "From the first order to the next sale",
-    title: "Keep your shop moving. Keep the details together.",
+    title: "Built around your daily work.",
     intro:
       "Your products, orders, customers and agent commissions in one workspace, with a storefront you can share.",
     features: [
       [
         "A storefront ready to share",
-        "Add product photos, prices and stock. Share your shop link with customers on WhatsApp or wherever you sell.",
+        "Add photos, prices and stock. Share your shop link on WhatsApp or wherever you sell.",
       ],
       [
         "Orders you can follow",
-        "Review payment screenshots, organise pickup or delivery, and give customers a link to track their order.",
+        "Check payment screenshots, arrange delivery or pickup and keep customers updated.",
       ],
       [
         "Clear agent commissions",
-        "Set product commissions, see what each agent has earned and record payouts with payment proof.",
+        "Set product commissions, follow agent sales and record payouts.",
       ],
       [
         "A clearer view of your business",
-        "Review daily, weekly or monthly sales, download reports and find customers to follow up with.",
+        "Review sales, download reports and find customers to follow up with.",
       ],
     ],
-    agentFeaturesTitle: "Share products. Keep track of what you earn.",
+    agentFeaturesTitle: "Choose products. Follow your earnings.",
     agentFeaturesIntro: "A dedicated workspace for your offers, referral links and commissions.",
     agentFeatures: [
       [
@@ -74,11 +73,7 @@ const copy = {
         "Track attributed sales, commissions and recorded payouts in your agent workspace.",
       ],
     ],
-    teamTitle: "Bring your team, keep control",
-    teamText:
-      "Invite a manager or staff member to help with daily orders and payments. Refunds and exports require permission; commission payouts stay with the owner.",
-    teamLabel: "Built around the way your shop works",
-    faqTitle: "A few things you may be wondering",
+    faqTitle: "Common questions",
     questions: [
       [
         "Do I need a separate website?",
@@ -86,7 +81,7 @@ const copy = {
       ],
       [
         "Do customers need an account to order?",
-        "No. Customers can place an order as guests and use their private tracking link to follow it. They should keep that link and their payment reference.",
+        "No. Customers can place an order as guests and use their private tracking link to follow it. They should keep that link and their order reference.",
       ],
       [
         "Does KamerBiz transfer payments automatically?",
@@ -98,14 +93,11 @@ const copy = {
       ],
     ],
     ctaTitle: "Ready to organise your next sale?",
-    ctaText:
-      "Choose the account that matches what you do. Businesses manage their shops; agents promote products and track commissions.",
     businessCta: "Create your business account",
     agentCta: "Create your agent account",
   },
   fr: {
-    eyebrow: "De la première commande à la prochaine vente",
-    title: "Faites avancer votre boutique. Gardez une vue d’ensemble.",
+    title: "Tout pour votre quotidien.",
     intro:
       "Vos produits, commandes, clients et commissions dans un même espace, avec une boutique en ligne à partager.",
     features: [
@@ -119,14 +111,14 @@ const copy = {
       ],
       [
         "Des commissions claires",
-        "Définissez les commissions des produits, consultez les gains par agent et enregistrez les versements avec leur preuve.",
+        "Définissez les commissions, suivez les ventes des agents et enregistrez les versements.",
       ],
       [
         "Une meilleure vue de votre activité",
-        "Consultez vos ventes par jour, semaine ou mois, téléchargez des rapports et retrouvez les clients à recontacter.",
+        "Consultez les ventes, téléchargez des rapports et retrouvez les clients à recontacter.",
       ],
     ],
-    agentFeaturesTitle: "Recommandez des produits. Suivez vos gains.",
+    agentFeaturesTitle: "Choisissez vos produits. Suivez vos gains.",
     agentFeaturesIntro: "Un espace dédié à vos offres, liens de recommandation et commissions.",
     agentFeatures: [
       [
@@ -175,11 +167,7 @@ const copy = {
         "Retrouvez vos ventes attribuées, vos commissions et les versements enregistrés dans votre espace agent.",
       ],
     ],
-    teamTitle: "Travaillez en équipe, gardez le contrôle",
-    teamText:
-      "Invitez un responsable ou un employé pour les commandes et paiements du quotidien. Les remboursements et exports nécessitent une autorisation ; les commissions sont versées par le propriétaire.",
-    teamLabel: "Un espace adapté à votre boutique",
-    faqTitle: "Les réponses à vos questions",
+    faqTitle: "Questions fréquentes",
     questions: [
       [
         "Faut-il déjà avoir un site web ?",
@@ -187,7 +175,7 @@ const copy = {
       ],
       [
         "Les clients doivent-ils créer un compte ?",
-        "Non. Ils peuvent commander sans compte et suivre la commande grâce à leur lien privé. Ils doivent conserver ce lien et leur référence de paiement.",
+        "Non. Ils peuvent commander sans compte et suivre la commande grâce à leur lien privé. Ils doivent conserver ce lien et leur numéro de commande.",
       ],
       [
         "KamerBiz transfère-t-il les paiements automatiquement ?",
@@ -199,8 +187,6 @@ const copy = {
       ],
     ],
     ctaTitle: "Prêt pour votre prochaine vente ?",
-    ctaText:
-      "Choisissez le compte adapté à votre activité. Les entreprises gèrent leur boutique ; les agents recommandent des produits et suivent leurs commissions.",
     businessCta: "Créer mon compte entreprise",
     agentCta: "Créer mon compte agent",
   },
@@ -218,30 +204,22 @@ export default function LandingContent({
 }) {
   const t = copy[language];
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-16 px-5 pb-16 pt-5 sm:space-y-24 sm:px-8 sm:pb-24 lg:px-12">
-      <section
-        id="features"
-        aria-labelledby="landing-features"
-        className="scroll-mt-8 pt-10 sm:pt-16"
-      >
+    <div className="landing-content">
+      <section id="features" aria-labelledby="landing-features" className="scroll-mt-8">
         <div className="max-w-2xl">
-          <p className="eyebrow">{t.eyebrow}</p>
-          <h2
-            id="landing-features"
-            className="display-title mt-3 text-3xl leading-tight sm:text-4xl"
-          >
+          <h2 id="landing-features" className="landing-section-title">
             {agent ? t.agentFeaturesTitle : t.title}
           </h2>
           <p className="mt-4 leading-relaxed text-muted-foreground">
             {agent ? t.agentFeaturesIntro : t.intro}
           </p>
         </div>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="landing-capabilities">
           {(agent ? t.agentFeatures : t.features).map(([title, text], index) => {
             const Icon = icons[index];
             return (
-              <article key={title} className="rounded-2xl border bg-card p-6 sm:p-7">
-                <Icon aria-hidden="true" className="mb-5 size-6 text-primary" />
+              <article key={title}>
+                <Icon aria-hidden="true" className="mb-4 size-5 text-primary" />
                 <h3 className="text-lg font-semibold">{title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
               </article>
@@ -250,16 +228,13 @@ export default function LandingContent({
         </div>
       </section>
       <section id="how-it-works" aria-labelledby="landing-steps" className="scroll-mt-8">
-        <h2 id="landing-steps" className="display-title text-3xl sm:text-4xl">
+        <h2 id="landing-steps" className="landing-section-title">
           {t.stepsTitle}
         </h2>
-        <ol className="mt-8 grid gap-8 md:grid-cols-3">
+        <ol className="landing-steps">
           {(agent ? t.agentSteps : t.businessSteps).map(([title, text], index) => (
             <li key={title} className="min-w-0">
-              <span
-                aria-hidden="true"
-                className="mb-4 flex size-10 items-center justify-center rounded-full border border-accent/40 bg-accent/10 text-sm font-bold text-accent-ink"
-              >
+              <span aria-hidden="true" className="landing-step-number">
                 0{index + 1}
               </span>
               <h3 className="font-semibold">{title}</h3>
@@ -268,24 +243,12 @@ export default function LandingContent({
           ))}
         </ol>
       </section>
-      {!agent && (
-        <section
-          aria-labelledby="landing-team"
-          className="rounded-3xl border bg-secondary/40 p-7 sm:p-10"
-        >
-          <p className="eyebrow">{t.teamLabel}</p>
-          <h2 id="landing-team" className="display-title mt-3 text-3xl sm:text-4xl">
-            {t.teamTitle}
-          </h2>
-          <p className="mt-4 max-w-2xl leading-relaxed text-muted-foreground">{t.teamText}</p>
-        </section>
-      )}
       <section
         id="questions"
         aria-labelledby="landing-faq"
         className="grid scroll-mt-8 gap-7 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16"
       >
-        <h2 id="landing-faq" className="display-title text-3xl sm:text-4xl">
+        <h2 id="landing-faq" className="landing-section-title">
           {t.faqTitle}
         </h2>
         <div className="divide-y border-y">
@@ -301,18 +264,16 @@ export default function LandingContent({
           ))}
         </div>
       </section>
-      <section
-        aria-labelledby="landing-start"
-        className="rounded-3xl border border-accent/25 bg-accent/10 p-7 sm:p-10"
-      >
-        <h2 id="landing-start" className="display-title text-3xl sm:text-4xl">
-          {t.ctaTitle}
-        </h2>
-        <p className="mt-4 max-w-2xl leading-relaxed text-muted-foreground">{t.ctaText}</p>
+      <section aria-labelledby="landing-start" className="landing-start">
+        <div>
+          <h2 id="landing-start" className="landing-section-title">
+            {t.ctaTitle}
+          </h2>
+        </div>
         <Button
           size="lg"
-          variant="accent"
-          className="mt-6 h-auto min-h-12 max-w-full whitespace-normal py-3 text-left"
+          variant="default"
+          className="h-auto min-h-12 max-w-full whitespace-normal py-3 text-left shadow-none"
           onClick={() => register(language, agent ? "/agent" : "/workspace/overview")}
         >
           {agent ? t.agentCta : t.businessCta}

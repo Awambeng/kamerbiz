@@ -178,17 +178,35 @@ test("landing explains each account type, FAQ and registration in both languages
       await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
       const title = agent
         ? language === "fr"
-          ? "Recommandez des produits. Suivez vos gains."
-          : "Share products. Keep track of what you earn."
+          ? "Choisissez vos produits. Suivez vos gains."
+          : "Choose products. Follow your earnings."
         : language === "fr"
-          ? "Faites avancer votre boutique. Gardez une vue d’ensemble."
-          : "Keep your shop moving. Keep the details together.";
+          ? "Tout pour votre quotidien."
+          : "Built around your daily work.";
       await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
       await expect(page.locator("#homepage-title")).toBeVisible();
+      const preview = page.locator(".landing-preview");
+      const choices = preview.getByRole("button");
+      for (const index of [0, 1, 2]) {
+        await choices.nth(index).focus();
+        await page.keyboard.press("Enter");
+        await expect(choices.nth(index)).toHaveAttribute("aria-pressed", "true");
+        await expect(page).toHaveURL(new RegExp(`preview=${["shop", "orders", "agents"][index]}`));
+        if (index === 1)
+          await expect(preview).toContainText(
+            language === "fr" ? "Paiement non soumis" : "Payment not submitted",
+          );
+        if (index === 2)
+          await expect(preview).toContainText(language === "fr" ? "30 jours" : "30 days");
+      }
+      await page.reload();
+      await expect(choices.nth(2)).toHaveAttribute("aria-pressed", "true");
+      await choices.nth(agent ? 2 : 0).click();
       await expect
         .poll(() =>
-          page
-            .locator(".landing-hero-photo img")
+          preview
+            .locator("img")
+            .first()
             .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
         )
         .toBe(true);
@@ -205,6 +223,13 @@ test("landing explains each account type, FAQ and registration in both languages
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
+        for (const index of [0, 1, 2]) {
+          await choices.nth(index).click();
+          expect(
+            await preview.evaluate((element) => element.scrollWidth <= element.clientWidth),
+          ).toBe(true);
+        }
+        await choices.nth(agent ? 2 : 0).click();
         const hero = await page.locator(".landing-hero").boundingBox();
         expect(Math.round(hero!.x)).toBe(0);
         expect(Math.round(hero!.width)).toBe(
@@ -216,6 +241,7 @@ test("landing explains each account type, FAQ and registration in both languages
         (document.activeElement as HTMLElement)?.blur();
         window.scrollTo(0, 0);
       });
+      await page.mouse.move(0, 0);
       await page.screenshot({
         path: test
           .info()
@@ -223,6 +249,7 @@ test("landing explains each account type, FAQ and registration in both languages
       });
       await page.setViewportSize({ width: 390, height: 844 });
       await page.evaluate(() => window.scrollTo(0, 0));
+      await page.mouse.move(0, 0);
       await page.screenshot({
         path: test
           .info()

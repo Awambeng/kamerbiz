@@ -704,6 +704,9 @@ function BusinessWorkspace() {
   if (!auth.authenticated) {
     return (
       <div className="landing-surface flex min-h-svh flex-col">
+        <a href="#homepage-main" className="workspace-skip-link">
+          {language === "fr" ? "Aller au contenu" : "Skip to content"}
+        </a>
         <header className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-4 sm:px-8 lg:px-12">
           <Logo compact className="sm:hidden" />
           <Logo className="hidden sm:inline-flex" />
@@ -760,7 +763,7 @@ function BusinessWorkspace() {
           </div>
         </header>
 
-        <main className="flex-1">
+        <main id="homepage-main" className="flex-1">
           <LandingHero
             language={language}
             agent={location.agent}
@@ -771,7 +774,7 @@ function BusinessWorkspace() {
           <LandingContent language={language} agent={location.agent} register={auth.register} />
         </main>
 
-        <footer className="on-forest bg-[linear-gradient(120deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground">
+        <footer className="on-forest bg-[#24523d] text-primary-foreground">
           <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <a href="/" aria-label="KamerBiz home" className="inline-block rounded-lg">
