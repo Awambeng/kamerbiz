@@ -51,7 +51,6 @@ type Submission = {
   recipientName: string;
   paymentNumber: string;
   amount: number;
-  transactionReference: string | null;
   hasEvidence: boolean;
   duplicateEvidence?: boolean;
   status: string;
@@ -89,7 +88,6 @@ const words = {
     verified: "Verified",
     rejected: "Rejected",
     submitted: "Awaiting verification",
-    reference: "Transaction reference",
     amount: "Amount",
     attempt: "Attempt",
     note: "Confirm the transfer in your own Mobile Money account first. A receipt on its own is not proof of payment.",
@@ -125,7 +123,6 @@ const words = {
     verified: "Vérifié",
     rejected: "Refusé",
     submitted: "En attente de vérification",
-    reference: "Référence de transaction",
     amount: "Montant",
     attempt: "Tentative",
     note: "Vérifiez d'abord le transfert dans votre propre compte Mobile Money. Un reçu seul ne prouve pas le paiement.",
@@ -485,7 +482,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
           <QueueFilters
             language={language}
             label={fr ? "Rechercher un paiement" : "Find a payment"}
-            hint={fr ? "Référence de commande ou de transaction" : "Order or transaction reference"}
+            hint={fr ? "Référence de commande" : "Order reference"}
             statuses={["SUBMITTED", "VERIFIED", "REJECTED"].map((value) => ({
               value,
               label: statusLabel(value),
@@ -526,9 +523,6 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col">{fr ? "Commande" : "Order"}</TableHead>
-                  <TableHead scope="col" className="hidden lg:table-cell">
-                    {t.reference}
-                  </TableHead>
                   <TableHead scope="col" className="hidden md:table-cell">
                     {fr ? "Statut" : "Status"}
                   </TableHead>
@@ -568,9 +562,6 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
                       <p className="mt-1 text-xs text-muted-foreground md:hidden">
                         {statusLabel(entry.status)}
                       </p>
-                    </TableCell>
-                    <TableCell className="hidden max-w-40 break-all lg:table-cell">
-                      {entry.transactionReference || "—"}
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       <StatusBadge value={entry.status} label={statusLabel(entry.status)} />
@@ -650,19 +641,13 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
               <span className="text-muted-foreground">
                 {t.attempt}: <strong className="text-foreground">{item.attempt}</strong>
               </span>
-              {item.transactionReference && (
-                <span className="text-muted-foreground">
-                  {t.reference}:{" "}
-                  <strong className="text-foreground">{item.transactionReference}</strong>
-                </span>
-              )}
             </div>
 
             {item.duplicateEvidence && (
               <p className="rounded-xl bg-accent/10 p-3 text-sm">
                 {language === "fr"
-                  ? "Une autre commande utilise le même justificatif ou la même référence. Vérifiez le transfert auprès de votre opérateur."
-                  : "Another order uses the same receipt or transfer reference. Check the transfer with your provider."}
+                  ? "Une autre commande utilise le même justificatif. Vérifiez le transfert auprès de votre opérateur."
+                  : "Another order uses the same receipt. Check the transfer with your provider."}
               </p>
             )}
             {item.rejectionReason && (

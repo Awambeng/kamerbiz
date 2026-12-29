@@ -74,7 +74,7 @@ A customer discovers a product, visits the relevant business storefront, places 
 2. The customer views products and submits an order as a guest.
 3. The business reviews the order and confirms availability where needed.
 4. The customer pays the business using the business's stated payment method.
-5. The customer submits a transaction reference or payment evidence if requested.
+5. The customer uploads a payment screenshot if the business asks for it.
 6. The business checks its own payment account and confirms or rejects payment.
 7. The business prepares and fulfils the order.
 8. When the order meets the commission eligibility rules, KamerBiz records the agent commission as payable.

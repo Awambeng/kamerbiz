@@ -6,14 +6,26 @@ import { recoveryMessage, requestErrorStatus } from "./request.mjs";
 
 export type Api = ReturnType<typeof useApi>;
 export class ApiError extends Error {
-  constructor(public status: number) {
+  constructor(
+    public status: number,
+    public code?: string,
+  ) {
     super(String(status));
+  }
+}
+
+async function errorCode(response: Response): Promise<string | undefined> {
+  try {
+    const body = (await response.json()) as { code?: unknown };
+    return typeof body?.code === "string" ? body.code : undefined;
+  } catch {
+    return undefined;
   }
 }
 
 export async function read<T>(api: Api, path: string, init?: RequestInit): Promise<T> {
   const response = await api("/api/v1" + path, { cache: "no-store", ...init });
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) throw new ApiError(response.status, await errorCode(response));
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

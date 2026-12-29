@@ -43,6 +43,7 @@ public class OrderService {
       Set.of(BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.STAFF);
   private static final SecureRandom RANDOM = new SecureRandom();
   static final Duration CHECKOUT_HOLD = Duration.ofMinutes(15);
+  static final int MAX_OPEN_HOLDS = 3;
 
   private final AgentNetworkService agentNetwork;
   private final BusinessAccountRepository businesses;
@@ -133,6 +134,12 @@ public class OrderService {
         throw new ResponseStatusException(HttpStatus.CONFLICT, "CHECKOUT_CHANGED");
       }
       return created(existing, trackingToken);
+    }
+
+    // One phone number keeps at most three live holds, so a fake order cannot be repeated.
+    if (orders.countOpenHolds(business.getId(), request.phone().trim(), Instant.now())
+        >= MAX_OPEN_HOLDS) {
+      throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_PENDING_ORDERS");
     }
 
     if (request.items() == null || request.items().isEmpty() || request.items().size() > 50) {

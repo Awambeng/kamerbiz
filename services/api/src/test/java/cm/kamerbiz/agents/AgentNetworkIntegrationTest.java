@@ -55,10 +55,24 @@ class AgentNetworkIntegrationTest {
   @Autowired OrderService orders;
   @Autowired OrderRefundService refunds;
   @Autowired JdbcTemplate jdbc;
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  software.amazon.awssdk.services.s3.S3Client storage;
+
   final Jwt vendor = identity(), agent = identity(), rival = identity();
   BusinessService.BusinessResponse shop;
   Product product;
   UUID method;
+
+  static final byte[] RECEIPT_BYTES =
+      java.util.Base64.getDecoder()
+          .decode(
+              "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC");
+
+  static org.springframework.mock.web.MockMultipartFile receipt() {
+    return new org.springframework.mock.web.MockMultipartFile(
+        "evidence", "receipt.png", "image/png", RECEIPT_BYTES);
+  }
 
   static Jwt identity() {
     return Jwt.withTokenValue("synthetic")
@@ -131,7 +145,7 @@ class AgentNetworkIntegrationTest {
         .singleElement()
         .satisfies(row -> assertThat(row.id()).isEqualTo(mostClicked.id()));
     var purchase = buy(network.visit(link(agent), null).browserToken(), "600000003", 1);
-    var payment = payments.submit(purchase.trackingUrl().substring(7), method, "POLISH", null);
+    var payment = payments.submit(purchase.trackingUrl().substring(7), method, receipt());
     payments.review(vendor, shop.id(), payment.id(), "VERIFIED", null);
     var order = orders.list(vendor, shop.id()).getFirst();
     orders.fulfil(vendor, shop.id(), order.id(), "READY_FOR_PICKUP");
@@ -265,7 +279,7 @@ class AgentNetworkIntegrationTest {
   @Test
   void payoutProofIsPrivateValidatedAndImmutable() throws Exception {
     var created = buy(network.visit(link(agent), null).browserToken(), "600000003", 1);
-    var submitted = payments.submit(created.trackingUrl().substring(7), method, "PROOF", null);
+    var submitted = payments.submit(created.trackingUrl().substring(7), method, receipt());
     payments.review(vendor, shop.id(), submitted.id(), "VERIFIED", null);
     var order = orders.list(vendor, shop.id()).getFirst();
     orders.fulfil(vendor, shop.id(), order.id(), "READY_FOR_PICKUP");
@@ -461,7 +475,7 @@ class AgentNetworkIntegrationTest {
     assertThatThrownBy(() -> ledger.recordPayout(vendor, shop.id(), payout(pending, "210")))
         .isInstanceOf(ResponseStatusException.class);
     String token = created.trackingUrl().substring(7);
-    var evidence = payments.submit(token, method, "SYNTHETIC", null);
+    var evidence = payments.submit(token, method, receipt());
     payments.review(vendor, shop.id(), evidence.id(), "VERIFIED", null);
     assertThat(ledger.metrics(agent).payable()).isZero();
     var order = orders.list(vendor, shop.id()).getFirst();
@@ -561,11 +575,9 @@ class AgentNetworkIntegrationTest {
   void batchSettlesSelectedEntryAmountsAndLeavesAnotherAgentUntouched() {
     String agentBrowser = network.visit(link(agent), null).browserToken();
     String rivalBrowser = network.visit(link(rival), null).browserToken();
-    int sequence = 0;
     for (String browser : List.of(agentBrowser, rivalBrowser, agentBrowser)) {
       var placed = buy(browser, "600000003", 1);
-      var evidence =
-          payments.submit(placed.trackingUrl().substring(7), method, "BATCH-" + sequence++, null);
+      var evidence = payments.submit(placed.trackingUrl().substring(7), method, receipt());
       payments.review(vendor, shop.id(), evidence.id(), "VERIFIED", null);
       orders.fulfil(vendor, shop.id(), evidence.orderId(), "READY_FOR_PICKUP");
       orders.fulfil(vendor, shop.id(), evidence.orderId(), "COMPLETED");
@@ -595,7 +607,7 @@ class AgentNetworkIntegrationTest {
   @Test
   void concurrentPayoutRequestsReturnOneReceiptWithOneSettlement() throws Exception {
     var purchase = buy(network.visit(link(agent), null).browserToken(), "600000003", 1);
-    var evidence = payments.submit(purchase.trackingUrl().substring(7), method, "SYNTHETIC", null);
+    var evidence = payments.submit(purchase.trackingUrl().substring(7), method, receipt());
     payments.review(vendor, shop.id(), evidence.id(), "VERIFIED", null);
     var order = orders.list(vendor, shop.id()).getFirst();
     orders.fulfil(vendor, shop.id(), order.id(), "READY_FOR_PICKUP");

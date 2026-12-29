@@ -29,6 +29,8 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
       """
       select o from CustomerOrder o
       where o.businessId = :businessId
+        and not (o.orderStatus = 'NEW' and o.paymentStatus = 'UNPAID'
+          and o.reservationExpiresAt is not null)
         and (:status = '' or o.orderStatus = :status or o.fulfilmentStatus = :status)
         and (:search = '' or locate(:search, lower(o.reference)) > 0
           or locate(:search, lower(o.customerName)) > 0 or locate(:search, o.phone) > 0)
@@ -41,6 +43,22 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
       org.springframework.data.domain.Pageable pageable);
 
   List<CustomerOrder> findAllByIdInAndBusinessId(List<UUID> ids, UUID businessId);
+
+  // Live holds of one phone number, so a repeat order from the same buyer is visible.
+  @Query(
+      value =
+          """
+          select count(*) from customer_order
+          where business_id = :businessId and order_status = 'NEW'
+            and payment_status in ('UNPAID', 'REJECTED')
+            and reservation_expires_at > :now
+            and crm_phone(phone) is not distinct from crm_phone(:phone)
+          """,
+      nativeQuery = true)
+  long countOpenHolds(
+      @Param("businessId") UUID businessId,
+      @Param("phone") String phone,
+      @Param("now") Instant now);
 
   @Query(
       value =

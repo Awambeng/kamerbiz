@@ -130,6 +130,9 @@ const words = {
       "An item is sold out or has less stock. We refreshed the catalogue. Review your order before continuing.",
     totalChanged: "The price or delivery fee changed. Review the updated total before continuing.",
     checkoutClosed: "This checkout has closed. Review your order to start again.",
+    pendingLimit:
+      "You already have 3 orders waiting for payment. Finish or cancel one of them, then order again.",
+    tooManyRequests: "Too many requests. Wait one minute, then try again.",
     deliveryFee: "Delivery fee",
     failed: "Could not open the store. Check your connection and try again.",
     retry: "Try again",
@@ -220,6 +223,9 @@ const words = {
       "Un article est épuisé ou le stock a diminué. Le catalogue a été actualisé. Vérifiez votre commande.",
     totalChanged: "Un prix ou les frais de livraison ont changé. Vérifiez le nouveau montant.",
     checkoutClosed: "Cette commande est fermée. Vérifiez vos articles pour recommencer.",
+    pendingLimit:
+      "Vous avez déjà 3 commandes en attente de paiement. Terminez ou annulez-en une, puis commandez à nouveau.",
+    tooManyRequests: "Trop de demandes. Attendez une minute, puis réessayez.",
     deliveryFee: "Frais de livraison",
     failed: "Impossible d’ouvrir la boutique. Vérifiez votre connexion et réessayez.",
     retry: "Réessayer",
@@ -599,6 +605,13 @@ export default function StorefrontPage() {
                 : t.stockChanged,
         );
         await refreshCheckout();
+        return;
+      }
+      if (response.status === 429) {
+        const problem = (await response.json().catch(() => ({}))) as { message?: string };
+        setError(
+          problem.message === "TOO_MANY_PENDING_ORDERS" ? t.pendingLimit : t.tooManyRequests,
+        );
         return;
       }
       if (!response.ok) throw new Error();

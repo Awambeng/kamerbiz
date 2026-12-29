@@ -772,7 +772,6 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await statusPage.goto(sharedUrl);
     await expect(statusPage.getByText("Payment not submitted")).toBeVisible();
     await expect(statusPage.getByRole("button", { name: "Cancel unpaid checkout" })).toHaveCount(0);
-    await guest.getByLabel("Mobile Money transaction reference").fill("SYN-" + id);
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",
       "base64",
@@ -813,9 +812,16 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await vendor.keyboard.press("Escape");
     await vendor.getByRole("button", { name: "Confirm payment" }).click();
     await vendor.getByRole("link", { name: "Show full list" }).click();
-    await vendor.getByLabel("Find a payment").fill("syn-" + id);
+    const paidOrder = (await vendor
+      .getByRole("table", { name: "Payment proofs" })
+      .getByRole("button", { name: /^KB-/ })
+      .first()
+      .textContent())!
+      .split("·")[0]
+      .trim();
+    await vendor.getByLabel("Find a payment").fill(paidOrder);
     await vendor.getByRole("button", { name: "Search", exact: true }).click();
-    await expect(vendor.getByRole("table", { name: "Payment proofs" })).toContainText("SYN-" + id);
+    await expect(vendor.getByRole("table", { name: "Payment proofs" })).toContainText(paidOrder);
     await vendor.getByRole("combobox", { name: "Status", exact: true }).selectOption("REJECTED");
     await expect(vendor.getByText("No payments match these filters.")).toBeVisible();
 
@@ -831,7 +837,7 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await expect(paymentNotice.getByRole("button", { name: "Mark as read" })).toHaveCount(0);
     await vendor.getByRole("button", { name: "Mark all as read" }).click();
     await expect(vendor.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
-    const orderNotice = vendor.getByRole("article", { name: "New order", exact: true });
+    const orderNotice = vendor.getByRole("article", { name: "Order · Accepted", exact: true });
     await orderNotice.getByRole("link", { name: "Open record" }).click();
     await expect(vendor).toHaveURL(/workspace\/orders\?business=.+&focus=.+/);
     await vendor.reload();

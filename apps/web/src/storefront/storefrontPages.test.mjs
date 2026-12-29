@@ -492,7 +492,6 @@ test("vendor payment queue shows the customer order reference and review actions
         recipientName: "Grace Fashion",
         paymentNumber: "677000000",
         amount: 24000,
-        transactionReference: "TX-123",
         status: "SUBMITTED",
         rejectionReason: null,
       },

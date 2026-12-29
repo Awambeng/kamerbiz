@@ -33,7 +33,6 @@ const words = {
     loading: "Loading payment details…",
     unavailable:
       "Payment details are unavailable. Open your tracking link to recover this checkout.",
-    reference: "Mobile Money transaction reference (optional)",
     receipt: "Payment screenshot (required)",
     formats: "JPG, PNG or WebP · up to 5 MB",
     submit: "Submit payment for review",
@@ -64,7 +63,6 @@ const words = {
     loading: "Chargement des informations de paiement…",
     unavailable:
       "Les informations de paiement sont indisponibles. Ouvrez le lien de suivi pour reprendre votre commande.",
-    reference: "Référence de transaction Mobile Money (facultatif)",
     receipt: "Capture du paiement (obligatoire)",
     formats: "JPG, PNG ou WebP · 5 Mo maximum",
     submit: "Soumettre le paiement pour vérification",
@@ -114,7 +112,6 @@ export default function CheckoutPayment({
   const expired = seconds === 0;
   const [method, setMethod] = useState<Method | null>(null);
   const [loading, setLoading] = useState(true);
-  const [reference, setReference] = useState("");
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<
@@ -183,7 +180,6 @@ export default function CheckoutPayment({
     setError("");
     const body = new FormData();
     body.set("paymentMethodId", method.id);
-    body.set("transactionReference", reference.trim());
     if (receipt) body.set("evidence", receipt);
     try {
       const response = await request(endpoint + "/payments", { method: "POST", body });
@@ -269,14 +265,6 @@ export default function CheckoutPayment({
                 </p>
               )}
             </section>
-            <Label>
-              {t.reference}
-              <Input
-                value={reference}
-                onChange={(event) => setReference(event.target.value)}
-                maxLength={120}
-              />
-            </Label>
             <Label>
               {t.receipt}
               <Input

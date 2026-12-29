@@ -147,9 +147,9 @@ These short stories need more than one role in one flow. Sign in to the profiles
 ### Guest checkout and payment review
 
 1. In a private browser window, open the QA storefront and choose **Forest Batik Shirt → Buy now**. Enter a made-up buyer name, phone `600000003` and an address. Choose **Delivery**. Confirm the total is **19,500 XAF** before continuing to payment.
-2. Enter the fake transaction reference `QA-SHIRT-01`, upload the synthetic receipt and select **Submit payment for review**. Open **Track your order** and keep that tab open.
-3. Back in the vendor window, open **Notifications** and check for the new order and payment updates. Open **Payments**, search by order or transaction reference, and select the matching order reference in the table. Choose **View receipt**, then choose **Reject payment**, enter `QA: check the reference`, and confirm the rejection.
-4. Reload the guest’s tracking tab. Read the rejection reason and resubmit with `QA-SHIRT-02`. In the vendor window, open **Payments**, find the new attempt, open its details, and select **Confirm payment**.
+2. Upload the synthetic receipt and select **Submit payment for review**. Open **Track your order** and keep that tab open. No transaction reference field appears.
+3. Back in the vendor window, open **Notifications** and check for the new order and payment updates. Open **Payments**, search by order reference, and select the matching order reference in the table. Choose **View receipt**, then choose **Reject payment**, enter `QA: check the reference`, and confirm the rejection.
+4. Reload the guest’s tracking tab. Read the rejection reason and resubmit with another receipt image. In the vendor window, open **Payments**, find the new attempt, open its details, and select **Confirm payment**.
 5. Open **Orders**, select the same order reference and set fulfilment to **Dispatched**, then **Delivered**. Reload the guest’s tracking page after each change and compare the status.
 
 ### Agent commission, payout, refund and dispute
@@ -285,7 +285,7 @@ Codes: **C** = catalogue and orders; **PY** = payment evidence; **OR** = orders 
 | PY06 | Keep the same submitted payment open in two vendor sessions. Verify it in one and attempt a conflicting review in the other.                                  | One decision takes effect. The stale action cannot apply a contradictory second decision or duplicate stock/commission changes.                       |
 | PY07 | Change the configured recipient name or number after a reservation. Compare that checkout with a new reservation.                                             | The earlier checkout retains its original instructions. New reservations use the current enabled instructions.                                        |
 | OR01 | In Orders, search separately by order reference, customer name and phone. Filter by a status and clear the controls.                                          | Results match before pagination. Clearing restores the full accessible list.                                                                          |
-| OR02 | In Payments, search by transaction reference and order reference. Select a review status, then use a query with no matches.                                   | Results and the empty state match the filters.                                                                                                        |
+| OR02 | In Payments, search by order reference. Select a review status, then use a query with no matches.                                                             | Results and the empty state match the filters.                                                                                                        |
 | OR03 | With more than 25 synthetic orders, visit Next and Previous in both queues. Open a row on the second page.                                                    | Pages are stable, the correct details open, and actions apply to that order only.                                                                     |
 | OR04 | Open an unpaid order and attempt to advance fulfilment. Verify its payment, then complete the correct pickup or delivery path.                                | Unpaid fulfilment is blocked. Only valid forward transitions are offered after acceptance/payment.                                                    |
 | OR05 | Reject or cancel an eligible reserved order. Reload stock, tracking and any pending agent commission.                                                         | Stock is restored once, the order closes and pending commission is reversed where applicable.                                                         |
@@ -741,15 +741,15 @@ Codes: **C** = catalogue and checkout (shared with Part 2); **CO** = checkout.
 
 ### Submit payment evidence
 
-What this group checks: transaction references, receipt uploads and input checks.
+What this group checks: receipt uploads and input checks.
 
 Code: **PY** = payment evidence.
 
-| Code | What to do                                                                                                           | What you should see                                                                                                       |
-| ---- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| PY01 | Submit a transaction reference with no receipt on one order. On another order submit only a supported receipt image. | Reference-only submission is blocked. A supported screenshot creates a reviewable submission with or without a reference. |
-| PY02 | Attempt payment submission with neither a reference nor a receipt.                                                   | Submission stays unavailable without a screenshot; a reference alone cannot bypass it.                                    |
-| PY03 | Select a non-image file and an image larger than 5 MB. Then select a supported smaller image.                        | Invalid evidence is rejected. Valid evidence can be submitted afterward.                                                  |
+| Code | What to do                                                                                        | What you should see                                                              |
+| ---- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| PY01 | Submit a payment with no receipt on one order. On another order upload a supported receipt image. | The receipt upload creates a reviewable submission. No reference field is shown. |
+| PY02 | Attempt payment submission with no receipt.                                                       | Submission stays unavailable without a screenshot.                               |
+| PY03 | Select a non-image file and an image larger than 5 MB. Then select a supported smaller image.     | Invalid evidence is rejected. Valid evidence can be submitted afterward.         |
 
 ### Shared order status link
 
@@ -1045,8 +1045,8 @@ SMTP inbox capture proves local acceptance only. Real recipient delivery still r
 
 ## Payment guidance and direct receipt download
 
-| ID   | Action                                                                                                                        | Expected result                                                                                                                                                                                                                   |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PG01 | Select MTN and Orange in separate new checkouts; continue after entering customer details.                                    | MTN shows `*126#`; Orange shows `#150#`. The amount sent is items plus delivery. A short note explains that any operator fees are paid separately on the phone.                                                                   |
-| PG02 | Enter only a transaction reference. Then upload a valid screenshot; retry with missing/empty evidence through the public API. | Reference-only submission stays disabled and missing/empty API uploads return 400. A valid screenshot enables submission; vendor verification remains required.                                                                   |
-| PG03 | Download a receipt in Chromium and WebKit, and repeat on the physical phones used by testers.                                 | A PDF file downloads directly without changing checkout URL or opening a tracking page. Item subtotal, delivery and total form one aligned block. Historical nonzero vendor charges remain visible only on their existing orders. |
+| ID   | Action                                                                                                                                    | Expected result                                                                                                                                                                                                                   |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PG01 | Select MTN and Orange in separate new checkouts; continue after entering customer details.                                                | MTN shows `*126#`; Orange shows `#150#`. The amount sent is items plus delivery. A short note explains that any operator fees are paid separately on the phone.                                                                   |
+| PG02 | Confirm that no transaction reference field appears. Upload a valid screenshot; retry with missing/empty evidence through the public API. | Submit stays disabled until a screenshot is chosen, and missing/empty API uploads return 400. A valid screenshot enables submission; vendor verification remains required.                                                        |
+| PG03 | Download a receipt in Chromium and WebKit, and repeat on the physical phones used by testers.                                             | A PDF file downloads directly without changing checkout URL or opening a tracking page. Item subtotal, delivery and total form one aligned block. Historical nonzero vendor charges remain visible only on their existing orders. |

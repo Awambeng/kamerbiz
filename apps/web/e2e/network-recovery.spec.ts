@@ -86,7 +86,6 @@ test("checkout recovers a timed-out reservation with the same token and reconcil
   await expect(page.getByText("Pay for your order", { exact: true })).toBeVisible();
   expect(reservations).toHaveLength(2);
   expect(reservations[1].checkoutToken).toBe(reservations[0].checkoutToken);
-  await page.getByLabel("Mobile Money transaction reference").fill("SYNTHETIC-ONLY");
   await page.getByLabel(/Payment screenshot/).setInputFiles({
     name: "synthetic.png",
     mimeType: "image/png",

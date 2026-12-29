@@ -1,0 +1,10 @@
+# Run Keycloak behind a tunnel or localhost proxy.
+# Keycloak takes the public URL from the request headers (Host / X-Forwarded-*),
+# so localhost:8081 admin stays on localhost while the ngrok hostname works
+# through the Vite proxy.
+services:
+  keycloak:
+    environment:
+      KC_HOSTNAME_STRICT: "false"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"

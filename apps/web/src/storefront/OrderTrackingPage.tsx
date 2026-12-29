@@ -7,9 +7,7 @@ import { orderStatusLabel } from "../orders/orderStatus";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { PaymentMark, PaymentMethodCard } from "@/components/ui/payment-method";
-import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -42,7 +40,6 @@ const words = {
     instructions:
       "Send this amount to the vendor. Pay any network fees shown on your phone separately.",
     amount: "Amount to pay",
-    reference: "Mobile Money transaction reference (optional)",
     evidence: "Payment screenshot (required)",
     submit: "Send proof of payment",
     sending: "Submitting...",
@@ -80,7 +77,6 @@ const words = {
     instructions:
       "Envoyez ce montant au vendeur. Payez séparément les frais opérateur affichés sur votre téléphone.",
     amount: "Montant à payer",
-    reference: "Référence de transaction Mobile Money (facultatif)",
     evidence: "Capture du paiement (obligatoire)",
     submit: "Envoyer la preuve de paiement",
     sending: "Envoi...",
@@ -120,7 +116,6 @@ export default function OrderTrackingPage() {
   const [language, setLanguage] = useLanguage();
   const [failed, setFailed] = useState(false);
   const [methodId, setMethodId] = useState("");
-  const [reference, setReference] = useState("");
   const [evidence, setEvidence] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -212,7 +207,6 @@ export default function OrderTrackingPage() {
     setError("");
     const body = new FormData();
     body.set("paymentMethodId", methodId);
-    body.set("transactionReference", reference);
     if (evidence) body.set("evidence", evidence);
     try {
       const response = await request(
@@ -220,7 +214,6 @@ export default function OrderTrackingPage() {
         { method: "POST", body },
       );
       if (!response.ok) throw new Error();
-      setReference("");
       setEvidence(null);
       await Promise.all([refreshOrder(), refreshPayment()]);
     } catch (error) {
@@ -455,15 +448,6 @@ export default function OrderTrackingPage() {
 
                     {payment.status !== "SUBMITTED" && methods.length > 0 && (
                       <form onSubmit={submit} className="space-y-4 border-t border-border/70 pt-4">
-                        <Label>
-                          {t.reference}
-                          <Input
-                            maxLength={120}
-                            value={reference}
-                            onChange={(event) => setReference(event.target.value)}
-                          />
-                        </Label>
-
                         <div>
                           <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                             {t.evidence}

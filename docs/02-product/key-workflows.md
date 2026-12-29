@@ -70,7 +70,7 @@ Commission must be calculated per order item because a single order can contain 
 ## 7. Payment review
 
 1. Customer follows the business's payment instructions.
-2. Customer submits a transaction reference or screenshot in checkout. The private tracking link lets them resume if they leave.
+2. Customer uploads a payment screenshot in checkout. The private tracking link lets them resume if they leave.
 3. Business checks its actual MoMo or Orange Money account.
 4. Business confirms or rejects the payment.
 5. Platform records who made the decision and when.

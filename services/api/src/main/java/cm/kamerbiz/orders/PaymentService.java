@@ -156,8 +156,7 @@ public class PaymentService {
   }
 
   @Transactional
-  public PaymentSubmissionView submit(
-      String token, UUID methodId, String reference, MultipartFile evidence) {
+  public PaymentSubmissionView submit(String token, UUID methodId, MultipartFile evidence) {
     CustomerOrder order =
         orders
             .findForUpdateByTrackingTokenHash(TrackingTokenHash.hash(token))
@@ -183,20 +182,12 @@ public class PaymentService {
                     : option.isEnabled())
             .orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment method unavailable."));
-    String transactionReference =
-        reference == null || reference.isBlank() ? null : reference.trim();
-    if (transactionReference != null && transactionReference.length() > 120) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST, "Transaction reference is too long.");
-    }
-    if (transactionReference == null && (evidence == null || evidence.isEmpty())) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST, "Enter a transaction reference or attach a receipt.");
+    if (evidence == null || evidence.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upload a payment screenshot.");
     }
 
     int attempt = submissions.findLastAttempt(order.getId()) + 1;
-    StoredEvidence receipt =
-        evidence == null || evidence.isEmpty() ? null : storeEvidence(order, evidence);
+    StoredEvidence receipt = storeEvidence(order, evidence);
     PaymentSubmission submission =
         new PaymentSubmission(
             order.getBusinessId(),
@@ -204,9 +195,8 @@ public class PaymentService {
             method.getId(),
             attempt,
             order.getTotalAmount(),
-            transactionReference,
-            receipt == null ? null : receipt.key());
-    if (receipt != null) submission.recordEvidenceDigest(receipt.sha256());
+            receipt.key());
+    submission.recordEvidenceDigest(receipt.sha256());
     submission = submissions.save(submission);
     order.updatePaymentStatus("SUBMITTED");
     return view(submission, method, order, false);
@@ -464,7 +454,6 @@ public class PaymentService {
             ? order.getCheckoutPaymentNumber()
             : method.getPaymentNumber(),
         item.getAmount(),
-        item.getTransactionReference(),
         item.getEvidenceObjectKey() != null,
         item.getStatus(),
         item.getRejectionReason(),
@@ -540,7 +529,6 @@ public class PaymentService {
       String recipientName,
       String paymentNumber,
       java.math.BigDecimal amount,
-      String transactionReference,
       boolean hasEvidence,
       String status,
       String rejectionReason,

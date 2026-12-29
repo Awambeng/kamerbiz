@@ -5,7 +5,7 @@
 1. Open your business workspace, add the products and stock quantities you can supply, and set the delivery fee. A store accepts one vendor per checkout.
 2. In Payments, configure the recipient name and phone for MTN Mobile Money or Orange Money. Enable a method after checking the recipient details. Share the store URL with customers.
 3. A guest checkout reserves available units for 15 minutes and snapshots your recipient details, prices, quantities and total. The shopper sees the recipient and payment instructions after the reservation succeeds. Payment evidence submitted before expiry keeps the reservation active during review.
-4. Compare the amount, recipient and transaction reference with the transfer in your own merchant account. An owner or manager verifies the payment or rejects it with a reason. Verification starts preparation on stock-reserved orders. Rejection grants another 15 minutes to resubmit, after which the unpaid reservation can expire and release stock.
+4. Compare the amount, recipient and time with the transfer in your own merchant account. An owner or manager verifies the payment or rejects it with a reason. Verification starts preparation on stock-reserved orders. Rejection grants another 15 minutes to resubmit, after which the unpaid reservation can expire and release stock.
 5. For pickup, mark the order ready for pickup, then completed. For delivery, mark it dispatched, then delivered. The guest can check progress using the private tracking link.
 6. When issuing a refund, pay the customer directly and record the external payment reference, reason, amount and affected line. Use the delivery-fee allocation for a refunded delivery charge. Enter a returned quantity only for units you can put back on sale. The refund record credits stock by exactly that quantity.
 
@@ -16,16 +16,16 @@ Payment methods and payments are under `/api/v1/businesses/{businessId}`. Bearer
 | Request                                         | Purpose                                                                                          |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `GET /payment-methods`, `PUT /payment-methods`  | Read or configure an enabled or disabled payment number                                          |
-| `GET /payments`                                 | List submitted attempts, vendor decisions, reasons, references and duplicate indicators          |
+| `GET /payments`                                 | List submitted attempts, vendor decisions, reasons and duplicate indicators                      |
 | `POST /payments/{submissionId}/review`          | Record `VERIFIED` or `REJECTED` with a reason for rejection                                      |
 | `GET /payments/{submissionId}/evidence`         | Retrieve the receipt from private object storage with membership authorization                   |
 | `GET /orders`                                   | Read fulfilment and financial status, order item IDs, original totals and recorded refund totals |
 | `GET /orders/{orderId}/history?page=0`          | Read a page of 50 order, fulfilment, payment and refund events, newest first                     |
 | `PATCH /orders/{orderId}/fulfilment?status=...` | Advance a verified, accepted order through the applicable fulfilment states                      |
 
-An attempt receives a duplicate indicator when another order at the same business uses the same case-insensitive reference on the same payment method or identical receipt bytes. Repeated attempts for one order are excluded. Older receipts support reference comparisons. File comparisons apply to uploads captured from migration V600 onwards. The flag prompts manual investigation and creates no automatic payment decision. A public submission response omits information about other shoppers' evidence.
+An attempt receives a duplicate indicator when another order at the same business uses identical receipt bytes. Repeated attempts for one order are excluded. The comparison applies to uploads captured from migration V600 onwards. The flag prompts manual investigation and creates no automatic payment decision. A public submission response omits information about other shoppers' evidence.
 
-The holder of the private tracking link can retrieve the same event types at `GET /api/v1/public/orders/track/{token}/history?page=0`. Timeline entries expose the event kind, status, time and any recorded amount. Actor IDs, receipt files and payment references stay in the vendor workspace.
+The holder of the private tracking link can retrieve the same event types at `GET /api/v1/public/orders/track/{token}/history?page=0`. Timeline entries expose the event kind, status, time and any recorded amount. Actor IDs and receipt files stay in the vendor workspace.
 
 ## Refund recording API
 
@@ -56,7 +56,7 @@ The ten highest-revenue products are ranked by verified merchandise value less a
 
 The workspace uses compact tables with details opened from a record reference. Payment methods are in a separate disclosure. Order details contain fulfilment and refund actions.
 
-For workspace lists, `GET /orders/page?page=0` and `GET /payments/page?page=0` return `entries` and `hasNext`. Both accept optional `search`, `status` and `focus` parameters. Search and status are applied before pagination. Order search covers reference, customer name and phone. Payment search covers order and transaction reference. A focused record takes precedence over the other filters and still requires business authorization. Pages contain at most 25 records and sort by most recent first with an ID tie-breaker. The original list endpoints remain available for older clients.
+For workspace lists, `GET /orders/page?page=0` and `GET /payments/page?page=0` return `entries` and `hasNext`. Both accept optional `search`, `status` and `focus` parameters. Search and status are applied before pagination. Order search covers reference, customer name and phone. Payment search covers the order reference. A focused record takes precedence over the other filters and still requires business authorization. Pages contain at most 25 records and sort by most recent first with an ID tie-breaker. The original list endpoints remain available for older clients.
 
 The workspace overview uses `GET /api/v1/businesses/{businessId}/overview`. It counts new orders, accepted orders, pending payments and active stock alerts across the business and returns up to five recent orders and five products needing restock. Its 30-day sales figure is the original total of verified orders placed during that rolling period. Use the lifetime sales report for net sales after refunds.
 
@@ -68,7 +68,7 @@ A new online order starts as a 15-minute checkout hold: order status `NEW`, paym
 
 The API checks the active user's shop membership on every request. Owners manage team access, commissions, payment recipients and customers. Managers handle daily operations and payment verification, with optional refund and report-export grants. Staff handle orders. See the [current permission matrix](../05-delivery/reporting-team-retention-plan.md).
 
-Under `/api/v1/businesses/{business}/team`, GET lists members and pending invitations. POST to `/invitations` creates or replaces an invitation. DELETE to `/invitations/{id}` revokes it. PATCH or DELETE to `/members/{id}` changes or removes a non-owner. The authenticated recipient posts the token to `/api/v1/team/accept`.
+Under `/api/v1/businesses/{business}/team`, GET lists members and pending invitations. POST to `/invitations` creates or replaces an invitation. DELETE to `/invitations/{id}` revokes it. PATCH or DELETE to `/members/{id}` changes or removes a non-owner. The authenticated recipient posts the token to `/api/v1/team/accept`. Only a verified email account without the `AGENT` platform role can accept, because sales agents use a separate account for shop work. A refusal returns `403` with a `code` field: `AGENT_ACCOUNT` tells the page that the account is a sales agent, and `VERIFIED_EMAIL_REQUIRED` asks for email verification. The join page shows one sentence for each code.
 
 Under `/api/v1/businesses/{business}/customers`, GET supports search, segment and zero-based pages of 25. GET `/{customer}` returns paged order history. PUT `/{customer}/orders/{order}/contact` corrects directory matching. PUT `/{customer}/whatsapp-preference` records the latest choice and source. PUT `/follow-up-days` sets the shop interval. POST `/{customer}/follow-ups?action=CONTACTED|DISMISSED` records an eligible action. GET `/insights?month=YYYY-MM` returns monthly counts and associated revenue. All customer endpoints require the shop owner.
 
@@ -123,7 +123,7 @@ New online checkout totals contain merchandise plus delivery only. Mobile Money 
 
 The server checks `expectedTotal` against merchandise plus delivery (`409 TOTAL_CHANGED` on mismatch) and snapshots the selected recipient/method. New orders snapshot zero withdrawal fee. Previously persisted order totals and nonzero withdrawal-fee snapshots remain unchanged and appear on their receipts as a vendor withdrawal fee. Existing financial and commission history is not recalculated.
 
-Public payment submission requires a nonempty screenshot upload (`JPG`, `PNG` or `WebP`, up to 5 MB); a transaction reference is optional and cannot replace the screenshot. The controller enforces this for guest requests, and the service retains image validation, private storage and vendor verification. Internal service fixtures and existing historical reference-only submissions remain supported.
+Public payment submission requires a nonempty screenshot upload (`JPG`, `PNG` or `WebP`, up to 5 MB). It accepts `paymentMethodId` and `evidence` only; the customer types no transaction reference, because the screenshot shows it. The controller and the service both enforce the screenshot, and the service retains image validation, private storage and vendor verification. Submissions recorded before this change keep their stored reference and remain reviewable.
 
 Payment cards display the verified Cameroon dial codes: MTN `*126#` ([operator guide](https://mtn.cm/fr/helppersonal/momo-account/)) and Orange `#150#` ([operator guide](https://www.orange.cm/fr/om-gestion-de-compte/transfert-d-argent.html)). These open the operator’s menu; the application does not initiate a transfer or request a PIN.
 

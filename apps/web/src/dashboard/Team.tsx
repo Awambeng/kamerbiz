@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Feedback, json, read, useResource } from "@/network/data";
+import { inviteError } from "./teamInvite.mjs";
 
 type Access = { role: "MANAGER" | "STAFF"; refundGrant: boolean; exportGrant: boolean };
 type Member = {
@@ -336,11 +337,11 @@ export function JoinTeam() {
     api = useApi(),
     [language] = useLanguage(),
     fr = language === "fr";
-  const [error, setError] = useState(false),
+  const [error, setError] = useState<"" | "agent" | "email" | "unknown">(""),
     [busy, setBusy] = useState(false);
   async function join() {
     setBusy(true);
-    setError(false);
+    setError("");
     try {
       const business = await read<string>(
         api,
@@ -354,8 +355,8 @@ export function JoinTeam() {
       }
       initialInvite = null;
       window.location.replace("/workspace/overview?business=" + encodeURIComponent(business));
-    } catch {
-      setError(true);
+    } catch (failure) {
+      setError(inviteError(failure));
     } finally {
       setBusy(false);
     }
@@ -393,9 +394,17 @@ export function JoinTeam() {
       )}
       {error && (
         <p role="alert">
-          {fr
-            ? "Vérifiez votre adresse e-mail ou demandez une nouvelle invitation au propriétaire."
-            : "Check your email verification or ask the owner for a fresh invitation."}
+          {error === "agent"
+            ? fr
+              ? "Un compte agent commercial ne peut pas rejoindre une équipe boutique. Connectez-vous avec un autre compte pour cette invitation."
+              : "A sales agent account cannot join a shop team. Sign in with another account for this invitation."
+            : error === "email"
+              ? fr
+                ? "Vérifiez d’abord votre adresse e-mail, puis acceptez à nouveau l’invitation."
+                : "Verify your email address first, then accept the invitation again."
+              : fr
+                ? "Demandez une nouvelle invitation au propriétaire et utilisez le compte dont l’adresse e-mail vérifiée correspond."
+                : "Ask the owner for a fresh invitation and use the account with the matching verified email address."}
         </p>
       )}
     </main>

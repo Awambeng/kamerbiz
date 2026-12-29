@@ -28,9 +28,6 @@ public class PaymentSubmission {
   @Column(nullable = false, precision = 18, scale = 2)
   private BigDecimal amount;
 
-  @Column(name = "transaction_reference", length = 120)
-  private String transactionReference;
-
   @Column(name = "evidence_object_key", length = 500)
   private String evidenceObjectKey;
 
@@ -60,7 +57,6 @@ public class PaymentSubmission {
       UUID paymentMethodId,
       int attemptNumber,
       BigDecimal amount,
-      String transactionReference,
       String evidenceObjectKey) {
     this.id = UUID.randomUUID();
     this.businessId = businessId;
@@ -68,7 +64,6 @@ public class PaymentSubmission {
     this.paymentMethodId = paymentMethodId;
     this.attemptNumber = attemptNumber;
     this.amount = amount;
-    this.transactionReference = transactionReference;
     this.evidenceObjectKey = evidenceObjectKey;
     this.status = "SUBMITTED";
     this.submittedAt = Instant.now();
@@ -107,10 +102,6 @@ public class PaymentSubmission {
 
   public BigDecimal getAmount() {
     return amount;
-  }
-
-  public String getTransactionReference() {
-    return transactionReference;
   }
 
   public String getEvidenceObjectKey() {
