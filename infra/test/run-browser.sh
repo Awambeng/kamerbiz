@@ -20,7 +20,13 @@ export KEYCLOAK_JWK_SET_URI=$KEYCLOAK_ISSUER_URI/protocol/openid-connect/certs
 export WEB_ORIGIN=http://localhost:15173 SERVER_PORT=18080
 export E2E_BASE_URL=$WEB_ORIGIN
 export VITE_API_PROXY_TARGET=http://127.0.0.1:18080 VITE_KEYCLOAK_URL=http://localhost:18081 VITE_KEYCLOAK_REALM=kamerbiz VITE_KEYCLOAK_CLIENT_ID=kamerbiz-web
-mvn -B --no-transfer-progress -f services/api/pom.xml -Dmaven.test.skip=true package
+# Recheck cached missing artifacts and retry transient repository HTTP errors.
+# Dependency downloads may retry; workload/test executions never do.
+browser_maven_args=(-B -U --no-transfer-progress -f services/api/pom.xml
+    -Daether.transport.http.retryHandler.count=5
+    -Daether.transport.http.retryHandler.interval=10000
+    -Daether.transport.http.retryHandler.intervalMax=30000)
+mvn "${browser_maven_args[@]}" -Dmaven.test.skip=true package
 java -jar services/api/target/kamerbiz-api-0.1.0-SNAPSHOT.jar >target/pilot-test/api.log 2>&1 &
 api_pid=$!
 web_pid=
@@ -53,6 +59,6 @@ if [[ "${RUN_COMMERCE_WORKLOAD:-false}" == true ]]; then
     kill "$api_pid"
     wait "$api_pid" 2>/dev/null || true
     api_pid=
-    APP_ATTENTION_ENABLED=false APP_NOTIFICATIONS_EMAIL_ENABLED=false mvn -B --no-transfer-progress -f services/api/pom.xml -Dtest=CommerceWorkloadIT test
+    APP_ATTENTION_ENABLED=false APP_NOTIFICATIONS_EMAIL_ENABLED=false mvn "${browser_maven_args[@]}" -Dtest=CommerceWorkloadIT test
     bash infra/test/rehearse-recovery.sh
 fi
