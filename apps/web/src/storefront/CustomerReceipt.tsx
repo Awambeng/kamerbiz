@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/utils";
 import type { ShareableOrder } from "@/orders/ShareOrder";
@@ -17,40 +18,20 @@ export default function CustomerReceipt({
   const help = fr
     ? "Conservez ce récapitulatif et votre preuve de paiement jusqu’à la réception de votre commande et pour toute demande de remboursement. Ce document confirme la commande ; le paiement reste soumis à la vérification du vendeur."
     : "Keep this summary and your payment confirmation until your order arrives, and for any refund request. This document confirms your order; payment is subject to the seller’s verification.";
-  const lines = [
-    storeName,
-    fr ? "RÉCAPITULATIF DE COMMANDE" : "ORDER RECEIPT",
-    order.reference,
-    date,
-    order.customerName ?? "",
-    "",
-    ...order.items.map(
-      (item) =>
-        `${item.quantity} × ${item.name}${item.unitPrice !== undefined ? ` · ${formatMoney(item.unitPrice)} · ${formatMoney(item.quantity * item.unitPrice)}` : ""}`,
-    ),
-    "",
-    (fr ? "Livraison : " : "Delivery: ") + formatMoney(order.deliveryFee ?? 0),
-    (fr ? "Frais de retrait : " : "Withdrawal charge: ") + formatMoney(order.withdrawalFee ?? 0),
-    "Total: " + formatMoney(order.total),
-    "",
-    help,
-    "",
-    new URL(order.statusUrl, window.location.origin).href,
-  ];
-  const trackingUrl = new URL(order.statusUrl, window.location.origin).href;
-  function download() {
-    const escape = (value: string) =>
-      value.replace(
-        /[&<>"']/g,
-        (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!,
-      );
-    const html = `<!doctype html><html lang="${language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(order.reference)}</title><style>body{font:16px system-ui,sans-serif;color:#1f1f1f;max-width:640px;margin:40px auto;padding:24px;border:1px solid #ddd}h1{font-size:22px;color:#24523d}pre{white-space:pre-wrap;font:inherit;line-height:1.8}button{padding:12px}@media print{button{display:none}body{border:0;margin:0}}</style><h1>KamerBiz · ${escape(storeName)}</h1><pre>${escape(lines.join("\n"))}</pre><p><a href="${escape(trackingUrl)}">${fr ? "Suivre la commande" : "Track order"}</a></p><button onclick="window.print()">${fr ? "Imprimer / Enregistrer en PDF" : "Print / Save as PDF"}</button></html>`;
-    const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `KamerBiz-${order.reference}.html`;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function download() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { createReceiptPdf } = await import("./receiptPdf");
+      const pdf = await createReceiptPdf(order, storeName, language, window.location.origin);
+      pdf.save(`KamerBiz-${order.reference.replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <section className="space-y-3 rounded-xl border bg-card p-5 text-left">
@@ -82,9 +63,22 @@ export default function CustomerReceipt({
       </dl>
       <p className="font-semibold">Total: {formatMoney(order.total)}</p>
       <p className="text-xs text-muted-foreground">{help}</p>
-      <Button type="button" variant="outline" onClick={download}>
-        {fr ? "Télécharger le reçu" : "Download receipt"}
+      <Button type="button" variant="outline" disabled={busy} onClick={() => void download()}>
+        {busy
+          ? fr
+            ? "Préparation…"
+            : "Preparing…"
+          : fr
+            ? "Télécharger le reçu"
+            : "Download receipt"}
       </Button>
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          {fr
+            ? "Téléchargement impossible. Réessayez."
+            : "Could not download the receipt. Please try again."}
+        </p>
+      )}
     </section>
   );
 }

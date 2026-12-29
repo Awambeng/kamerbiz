@@ -283,3 +283,9 @@ Mobile Money is the payment rail. Show it the way customers already know it from
 - Pricing and team-management screens remain outside the current workspace.
 - Product categories are still free text in the catalogue, so the storefront groups them exactly as the vendor typed them.
 - A public multi-store marketplace (featured stores, cross-store search, ratings) is not implemented; the storefront is the supported public surface.
+
+## Compact agent product lists and PDF receipts
+
+Agent offers use a 64px thumbnail (80px on larger screens), product/vendor identity, price and a compact commission/attribution line. Long descriptions and conditions stay in a disclosure. Share/create controls remain at least 44px high and wrap their labels on phones. Promotions keep three earnings values side by side, with referral URL and Copy on one row; traffic and explanations expand on demand. Do not turn product photos into full-width banners or hide the commission, attribution window or earnings to save space.
+
+Customer downloads are A4 PDFs generated locally on demand. Put the shop, order reference, Cameroon-local date and customer above an itemized table; put delivery, withdrawal charges, the final total, verification note and tracking link after the items. Repeat the reference and page number in the footer, and repeat table headings across page breaks. Use embedded licensed Liberation Sans fonts for French accents. Load the generator and fonts only when downloading. An order receipt must retain the distinction between an order confirmation and verified payment.

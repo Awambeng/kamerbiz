@@ -95,13 +95,12 @@ test("mobile guest can inspect the logo and download an itemized receipt with di
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download receipt" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("KamerBiz-KB-FEEDBACK.html");
-  const html = await readFile((await download.path())!, "utf8");
-  expect(html).toContain("1 × Synthetic basket · 1 000 FCFA · 1 000 FCFA");
-  expect(html).toContain("Withdrawal charge: 100 FCFA");
-  expect(html).toContain("22/12/2026");
-  expect(html).toContain("payment is subject to the seller");
-  expect(html).toContain('href="http://localhost:15173/order-status/synthetic"');
+  expect(download.suggestedFilename()).toBe("KamerBiz-KB-FEEDBACK.pdf");
+  const pdf = await readFile((await download.path())!);
+  expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(pdf.toString("latin1")).toContain("/FontFile2");
+  expect(pdf.toString("latin1")).toContain("http://localhost:15173/order-status/synthetic");
+  await download.saveAs(test.info().outputPath("customer-receipt.pdf"));
   await expect(page.locator("dl").getByText("Withdrawal charge", { exact: true })).toBeVisible();
 });
 

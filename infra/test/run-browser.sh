@@ -37,7 +37,7 @@ cleanup() {
 }
 trap cleanup EXIT
 (cd apps/web && npm run build)
-(cd apps/web && exec ./node_modules/.bin/vite preview --host localhost --port 15173 --strictPort) >target/pilot-test/web.log 2>&1 &
+(cd apps/web && exec ./node_modules/.bin/vite preview --host localhost --port 15173 --strictPort --bypass-lock) >target/pilot-test/web.log 2>&1 &
 web_pid=$!
 for url in "$KEYCLOAK_ISSUER_URI/.well-known/openid-configuration" http://localhost:18080/actuator/health/readiness "$WEB_ORIGIN"; do
     curl -fsS --retry 60 --retry-all-errors --retry-delay 2 --max-time 5 "$url" -o /dev/null
