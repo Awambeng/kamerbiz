@@ -12,7 +12,7 @@ Each part of this guide has a role and a small group of tests. Read this page fi
 
 Start at [the local workspace](http://localhost:5173/) and sign in with the QA owner account prepared for testing. Select **KamerBiz QA Boutique**. Keep the [QA storefront](http://localhost:5173/store/kamerbiz-qa-boutique) open in a separate private window for guest checkout. Use another browser profile for a sales agent. Create the agent account through **Register as a sales agent** so you can test onboarding yourself. You can also use the existing local demo account as the agent if you already have access to it.
 
-Use dummy contact details and references throughout. For a receipt, upload [this synthetic receipt](../../infra/demo/qa-receipt.png). The MTN Mobile Money and Orange Money numbers shown in the QA store are dummy numbers. To simulate a transfer, type a reference and record a decision in the owner workspace. Keep tracking links in your test session.
+Use dummy contact details and references throughout. For a receipt, upload [this synthetic receipt](../../infra/demo/qa-receipt.png). The MTN Mobile Money and Orange Money numbers shown in the QA store are dummy numbers. To simulate a transfer, upload the synthetic receipt, optionally type a reference, and record a decision in the owner workspace. Keep tracking links in your test session.
 
 ### People and roles
 

@@ -126,7 +126,7 @@ for (const network of [
     const pdf = await readFile((await download.path())!);
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
     expect(pdf.toString("latin1")).toContain("/FontFile2");
-    expect(pdf.toString("latin1")).toContain("http://localhost:15173/order-status/synthetic");
+    expect(pdf.toString("latin1")).toContain(new URL("/order-status/synthetic", page.url()).href);
     await download.saveAs(test.info().outputPath("customer-receipt.pdf"));
     const receipt = page.getByRole("heading", { name: "Your order receipt" }).locator("..");
     await expect(receipt.getByText("Items subtotal", { exact: true })).toBeVisible();
