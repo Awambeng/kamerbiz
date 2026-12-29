@@ -12,7 +12,7 @@ Each part of this guide has a role and a small group of tests. Read this page fi
 
 Start at [the local workspace](http://localhost:5173/) and sign in with the QA owner account prepared for testing. Select **KamerBiz QA Boutique**. Keep the [QA storefront](http://localhost:5173/store/kamerbiz-qa-boutique) open in a separate private window for guest checkout. Use another browser profile for a sales agent. Create the agent account through **Register as a sales agent** so you can test onboarding yourself. You can also use the existing local demo account as the agent if you already have access to it.
 
-Use dummy contact details and references throughout. For a receipt, upload [this synthetic receipt](../../infra/demo/qa-receipt.png). The MTN Mobile Money and Orange Money numbers shown in the QA store are dummy numbers. To simulate a transfer, type a reference and record a decision in the owner workspace. Keep tracking links in your test session.
+Use dummy contact details and references throughout. For a receipt, upload [this synthetic receipt](../../infra/demo/qa-receipt.png). The MTN Mobile Money and Orange Money numbers shown in the QA store are dummy numbers. To simulate a transfer, upload the synthetic receipt, optionally type a reference, and record a decision in the owner workspace. Keep tracking links in your test session.
 
 ### People and roles
 
@@ -745,11 +745,11 @@ What this group checks: transaction references, receipt uploads and input checks
 
 Code: **PY** = payment evidence.
 
-| Code | What to do                                                                                                           | What you should see                                                      |
-| ---- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| PY01 | Submit a transaction reference with no receipt on one order. On another order submit only a supported receipt image. | Both supported evidence paths create a reviewable submission.            |
-| PY02 | Attempt payment submission with neither a reference nor a receipt.                                                   | Submission stays unavailable or validation blocks it.                    |
-| PY03 | Select a non-image file and an image larger than 5 MB. Then select a supported smaller image.                        | Invalid evidence is rejected. Valid evidence can be submitted afterward. |
+| Code | What to do                                                                                                           | What you should see                                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| PY01 | Submit a transaction reference with no receipt on one order. On another order submit only a supported receipt image. | Reference-only submission is blocked. A supported screenshot creates a reviewable submission with or without a reference. |
+| PY02 | Attempt payment submission with neither a reference nor a receipt.                                                   | Submission stays unavailable without a screenshot; a reference alone cannot bypass it.                                    |
+| PY03 | Select a non-image file and an image larger than 5 MB. Then select a supported smaller image.                        | Invalid evidence is rejected. Valid evidence can be submitted afterward.                                                  |
 
 ### Shared order status link
 
@@ -1042,3 +1042,11 @@ SMTP inbox capture proves local acceptance only. Real recipient delivery still r
 | UX35 | Open Products to promote at 320px and 390px in English and French. Browse several products and create/share a referral link. | Small thumbnails, readable product/vendor names, price, commission and attribution remain visible. Long descriptions expand on demand. Buttons wrap labels and retain 44px tap targets; no horizontal page overflow. |
 | UX36 | Open My promotions on a phone, copy a URL, open the product, and expand traffic details.                                     | Compact earnings row and URL/Copy row remain readable. Details expand only for the selected promotion. Filters, copying and sharing still work.                                                                      |
 | UX37 | Download receipts in both languages for a small order and an order with enough long item names for several pages.            | PDF opens in a normal viewer; accents, quantities, charges and total remain correct. Each page has a reference and page number. No rows overlap the footer; the final total and verification note stay together.     |
+
+## Payment guidance and direct receipt download
+
+| ID   | Action                                                                                                                        | Expected result                                                                                                                                                                                                                   |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PG01 | Select MTN and Orange in separate new checkouts; continue after entering customer details.                                    | MTN shows `*126#`; Orange shows `#150#`. The amount sent is items plus delivery. A short note explains that any operator fees are paid separately on the phone.                                                                   |
+| PG02 | Enter only a transaction reference. Then upload a valid screenshot; retry with missing/empty evidence through the public API. | Reference-only submission stays disabled and missing/empty API uploads return 400. A valid screenshot enables submission; vendor verification remains required.                                                                   |
+| PG03 | Download a receipt in Chromium and WebKit, and repeat on the physical phones used by testers.                                 | A PDF file downloads directly without changing checkout URL or opening a tracking page. Item subtotal, delivery and total form one aligned block. Historical nonzero vendor charges remain visible only on their existing orders. |

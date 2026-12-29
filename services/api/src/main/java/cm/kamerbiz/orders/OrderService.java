@@ -177,7 +177,6 @@ public class OrderService {
       total = total.add(product.getPrice().multiply(BigDecimal.valueOf(line.quantity())));
       selected.add(product);
     }
-    total = total.add(method.getWithdrawalFee());
     if (request.expectedTotal() != null && total.compareTo(request.expectedTotal()) != 0) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "TOTAL_CHANGED");
     }

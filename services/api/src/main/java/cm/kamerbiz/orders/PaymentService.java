@@ -85,7 +85,7 @@ public class PaymentService {
                 null,
                 null,
                 true,
-                method.getWithdrawalFee()))
+                java.math.BigDecimal.ZERO))
         .toList();
   }
 

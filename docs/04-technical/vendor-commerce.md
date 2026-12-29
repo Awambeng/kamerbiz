@@ -60,6 +60,10 @@ For workspace lists, `GET /orders/page?page=0` and `GET /payments/page?page=0` r
 
 The workspace overview uses `GET /api/v1/businesses/{businessId}/overview`. It counts new orders, accepted orders, pending payments and active stock alerts across the business and returns up to five recent orders and five products needing restock. Its 30-day sales figure is the original total of verified orders placed during that rolling period. Use the lifetime sales report for net sales after refunds.
 
+### Checkout holds and spam
+
+A new online order starts as a 15-minute checkout hold: order status `NEW`, payment status `UNPAID` and a reservation expiry. A hold stays private to the customer. It sends no notification at creation, and an expiry or cancellation that never had a payment sends no notification either. The vendor is notified when the customer submits a payment. Holds are left out of the order list, its search and status filters, the dashboard new-order count and the recent-order block; a focused record still opens. One phone number keeps at most three live holds at a shop, and a fourth checkout returns `429 TOO_MANY_PENDING_ORDERS`.
+
 ## Team access
 
 The API checks the active user's shop membership on every request. Owners manage team access, commissions, payment recipients and customers. Managers handle daily operations and payment verification, with optional refund and report-export grants. Staff handle orders. See the [current permission matrix](../05-delivery/reporting-team-retention-plan.md).
@@ -113,11 +117,15 @@ The browser keeps an uncertain request and its quote in the current tab's sessio
 
 See the [workflow and rules](../05-delivery/shop-sales-plan.md) and [manual acceptance cases](../05-delivery/manual-pilot-testing.md#record-a-physical-shop-sale).
 
-## Withdrawal charge snapshots
+## Network fees and historical withdrawal charges
 
-Payment-method reads include `withdrawalFee`; owner updates accept the same field as a fixed whole-FCFA amount from 0 to 100,000 (omitting it sets zero). Owners configure their actual charge; KamerBiz embeds no universal operator tariff.
+New online checkout totals contain merchandise plus delivery only. Mobile Money network fees are paid separately in the operator’s payment flow; KamerBiz neither estimates nor collects them. Checkout, payment instructions and receipts use that distinction. Public payment-method reads return `withdrawalFee: 0`; the legacy method field remains accepted for API compatibility but is excluded from new order quotes. The vendor form no longer offers the fee setting and saves zero.
 
-Public order creation accepts `paymentMethodId` and `expectedTotal`. The server adds the chosen method’s charge to catalogue line totals and any delivery fee, checks the expected total (`409 TOTAL_CHANGED` on mismatch), and snapshots the charge and checkout method. Payment submission for a reserved checkout must use that reserved method. Later changes to the shop’s configured charge do not rewrite existing reservations or orders. Order/tracking data and customer receipts expose the snapshot. Agent commission amounts do not include or deduct this charge; operators may separately charge the sender for a transfer.
+The server checks `expectedTotal` against merchandise plus delivery (`409 TOTAL_CHANGED` on mismatch) and snapshots the selected recipient/method. New orders snapshot zero withdrawal fee. Previously persisted order totals and nonzero withdrawal-fee snapshots remain unchanged and appear on their receipts as a vendor withdrawal fee. Existing financial and commission history is not recalculated.
+
+Public payment submission requires a nonempty screenshot upload (`JPG`, `PNG` or `WebP`, up to 5 MB); a transaction reference is optional and cannot replace the screenshot. The controller enforces this for guest requests, and the service retains image validation, private storage and vendor verification. Internal service fixtures and existing historical reference-only submissions remain supported.
+
+Payment cards display the verified Cameroon dial codes: MTN `*126#` ([operator guide](https://mtn.cm/fr/helppersonal/momo-account/)) and Orange `#150#` ([operator guide](https://www.orange.cm/fr/om-gestion-de-compte/transfert-d-argent.html)). These open the operator’s menu; the application does not initiate a transfer or request a PIN.
 
 ## Guest back-in-stock alerts
 

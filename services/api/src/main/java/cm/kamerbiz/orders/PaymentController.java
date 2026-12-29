@@ -42,6 +42,10 @@ public class PaymentController {
       @RequestParam UUID paymentMethodId,
       @RequestParam(required = false) String transactionReference,
       @RequestPart(required = false) MultipartFile evidence) {
+    if (evidence == null || evidence.isEmpty()) {
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.BAD_REQUEST, "Upload a payment screenshot.");
+    }
     return service.submit(token, paymentMethodId, transactionReference, evidence);
   }
 

@@ -138,7 +138,7 @@ public class CustomerOrder {
   }
 
   public void reserveUntil(Instant expiry, VendorPaymentMethod method) {
-    this.withdrawalFee = method.getWithdrawalFee();
+    this.withdrawalFee = BigDecimal.ZERO;
     this.reservationExpiresAt = expiry;
     this.checkoutPaymentMethodId = method.getId();
     this.checkoutRecipientName = method.getRecipientName();

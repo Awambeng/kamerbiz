@@ -40,10 +40,10 @@ const words = {
     rejected: "Payment rejected",
     reason: "Reason",
     instructions:
-      "Send this amount to the store on Mobile Money, then submit a transaction reference or receipt.",
+      "Send this amount to the vendor. Pay any network fees shown on your phone separately.",
     amount: "Amount to pay",
-    reference: "Mobile Money transaction reference",
-    evidence: "Payment receipt",
+    reference: "Mobile Money transaction reference (optional)",
+    evidence: "Payment screenshot (required)",
     submit: "Send proof of payment",
     sending: "Submitting...",
     noMethods: "The store has not added a Mobile Money number yet. Contact them directly.",
@@ -53,7 +53,7 @@ const words = {
       "Submission was not confirmed. Check the payment status before submitting again. Do not send money again.",
     method: "Paid with",
     copy: "Copy number",
-    note: "Send the money first. The store checks its own Mobile Money account before confirming your payment.",
+    note: "The vendor verifies your transfer before confirming payment.",
     attempts: "Submission attempts",
     loading: "Loading payment details...",
     tracking: "ORDER TRACKING",
@@ -78,10 +78,10 @@ const words = {
     rejected: "Paiement refusé",
     reason: "Motif",
     instructions:
-      "Envoyez ce montant à la boutique par Mobile Money, puis saisissez la référence de transaction ou joignez le reçu.",
+      "Envoyez ce montant au vendeur. Payez séparément les frais opérateur affichés sur votre téléphone.",
     amount: "Montant à payer",
-    reference: "Référence de transaction Mobile Money",
-    evidence: "Reçu de paiement",
+    reference: "Référence de transaction Mobile Money (facultatif)",
+    evidence: "Capture du paiement (obligatoire)",
     submit: "Envoyer la preuve de paiement",
     sending: "Envoi...",
     noMethods:
@@ -92,7 +92,7 @@ const words = {
       "Envoi non confirmé. Vérifiez l’état du paiement avant de renvoyer la preuve. Ne renvoyez pas d’argent.",
     method: "Payé avec",
     copy: "Copier le numéro",
-    note: "Envoyez l'argent d'abord. La boutique vérifie son propre compte Mobile Money avant de confirmer le paiement.",
+    note: "Le vendeur vérifie votre transfert avant de confirmer le paiement.",
     attempts: "Tentatives de soumission",
     loading: "Chargement des informations de paiement...",
     tracking: "SUIVI DE COMMANDE",
@@ -207,7 +207,7 @@ export default function OrderTrackingPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!methodId || (!evidence && !reference.trim()) || busy) return;
+    if (!methodId || !evidence || busy) return;
     setBusy(true);
     setError("");
     const body = new FormData();
@@ -438,6 +438,7 @@ export default function OrderTrackingPage() {
                             <PaymentMethodCard
                               key={methodItem.id}
                               type={methodItem.type}
+                              language={language}
                               recipientName={methodItem.recipientName}
                               paymentNumber={methodItem.paymentNumber}
                               selected={methodId === methodItem.id}
@@ -489,6 +490,8 @@ export default function OrderTrackingPage() {
                             <span className="text-[10px] text-muted-foreground">{t.upload}</span>
                             <input
                               type="file"
+                              required
+                              aria-label={t.evidence}
                               accept="image/jpeg,image/png,image/webp"
                               className="sr-only"
                               onChange={(event) => setEvidence(event.target.files?.[0] ?? null)}
@@ -506,7 +509,7 @@ export default function OrderTrackingPage() {
                         )}
                         <Button
                           className="w-full rounded-full"
-                          disabled={busy || (!evidence && !reference.trim()) || !methodId}
+                          disabled={busy || !evidence || !methodId}
                         >
                           {busy ? t.sending : t.submit}
                           <Check className="size-4" aria-hidden="true" />
