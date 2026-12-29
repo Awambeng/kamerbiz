@@ -184,6 +184,14 @@ test("landing explains each account type, FAQ and registration in both languages
           ? "Faites avancer votre boutique. Gardez une vue d’ensemble."
           : "Keep your shop moving. Keep the details together.";
       await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await expect(page.locator("#homepage-title")).toBeVisible();
+      await expect
+        .poll(() =>
+          page
+            .locator(".landing-hero-photo img")
+            .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+        )
+        .toBe(true);
       await expect(page.locator("#how-it-works li")).toHaveCount(3);
       const question = page.locator("#questions summary").nth(2);
       await question.focus();
@@ -192,13 +200,34 @@ test("landing explains each account type, FAQ and registration in both languages
       await expect(page.locator("#questions details").nth(2)).toContainText(
         language === "fr" ? "hors de KamerBiz" : "outside KamerBiz",
       );
-      for (const width of [320, 390, 768, 1280]) {
+      for (const width of [320, 390, 768, 1280, 1920]) {
         await page.setViewportSize({ width, height: 844 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
+        const hero = await page.locator(".landing-hero").boundingBox();
+        expect(Math.round(hero!.x)).toBe(0);
+        expect(Math.round(hero!.width)).toBe(
+          await page.evaluate(() => document.documentElement.clientWidth),
+        );
       }
+      await page.setViewportSize({ width: 1440, height: 960 });
+      await page.evaluate(() => {
+        (document.activeElement as HTMLElement)?.blur();
+        window.scrollTo(0, 0);
+      });
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`landing-${agent ? "agent" : "business"}-${language}-desktop.png`),
+      });
       await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`landing-${agent ? "agent" : "business"}-${language}-phone.png`),
+      });
       const result = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();

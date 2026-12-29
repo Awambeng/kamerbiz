@@ -112,7 +112,7 @@ Use `text-balance` for large headings and `line-clamp-*` for product copy.
 ### Shape, spacing and elevation
 
 - Radius: cards `rounded-2xl`, controls `rounded-xl`, pills `rounded-full`.
-- Page padding: `px-4 sm:px-6 lg:px-8` (storefront and product pages use `max-w-7xl`; landing and tracking `max-w-6xl`; workspace uses the full available width after the sidebar, with `px-4 sm:px-6 lg:px-7`).
+- Page padding: `px-4 sm:px-6 lg:px-8` (storefront and product pages use `max-w-7xl`; landing content `max-w-[1600px]` with a full-bleed hero, tracking `max-w-6xl`; workspace uses the full available width after the sidebar, with `px-4 sm:px-6 lg:px-7`).
 - Card padding: `p-5 sm:p-6`; dense list rows `px-5 py-4`.
 - Vertical rhythm: `space-y-6` between page blocks, `gap-3`/`gap-4` inside grids.
 - Elevation: `shadow-card` (default surface), `shadow-lifted` (hover on interactive cards), `shadow-float` (dialogs and the welcome preview), `shadow-accent` (pumpkin CTAs).
@@ -291,3 +291,9 @@ Agent offers use a 64px thumbnail (80px on larger screens), product/vendor ident
 Customer downloads are A4 PDFs generated locally on demand. Put the shop, order reference, Cameroon-local date and customer above an itemized table; put delivery, any nonzero historical vendor withdrawal fee, the final total, verification note and tracking link after the items. Align summary labels with the item names and amounts with the item amount column in one full-width block. New orders have no withdrawal charge. Repeat the reference and page number in the footer, and repeat table headings across page breaks. Use embedded licensed Liberation Sans fonts for French accents. Load the generator and fonts only when downloading. An order receipt must retain the distinction between an order confirmation and verified payment.
 
 Receipt download uses an attached native download link with a PDF Blob and filename; it must not call `window.open`, replace the current location or use a library navigation fallback. Keep the checkout URL intact after downloading. Test this in Chromium and WebKit; browser-engine checks do not replace physical phone acceptance.
+
+## Full-width public homepage
+
+The public business and agent pages use a full-bleed photographic hero with live bilingual headings, a registration action, sign-in and a how-it-works anchor. Desktop copy sits on an opaque forest-to-transparent shade; mobile copy uses a solid forest panel above a reserved 250px photo area. This keeps text away from faces and prevents image-loading layout shifts. The decorative image has empty alt text, explicit dimensions and a high fetch priority, with a smaller WebP source on phones. Artwork is illustrative, without testimonials, invented metrics or implied payment automation.
+
+Header, content and footer use up to 1600px of the viewport with responsive gutters. Keep long paragraphs constrained for reading. Feature cards expand to four columns on wide screens; the alternate business/agent path stays in a compact role strip, and FAQs use a two-column desktop layout. Preserve the white-on-forest contrast in both themes, normal document scrolling, visible keyboard focus, 44px primary actions and complete French labels. Artwork provenance and the exact generation prompt are recorded in [the asset note](assets/homepage-hero-prompt.md).

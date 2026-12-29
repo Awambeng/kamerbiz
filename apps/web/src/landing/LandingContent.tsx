@@ -14,7 +14,7 @@ const copy = {
       ],
       [
         "Orders you can follow",
-        "Review payment references, organise pickup or delivery, and give customers a link to track their order.",
+        "Review payment screenshots, organise pickup or delivery, and give customers a link to track their order.",
       ],
       [
         "Clear agent commissions",
@@ -115,7 +115,7 @@ const copy = {
       ],
       [
         "Des commandes à suivre",
-        "Vérifiez les références de paiement, organisez le retrait ou la livraison et donnez au client son lien de suivi.",
+        "Vérifiez les captures de paiement, organisez le retrait ou la livraison et donnez au client son lien de suivi.",
       ],
       [
         "Des commissions claires",
@@ -218,11 +218,11 @@ export default function LandingContent({
 }) {
   const t = copy[language];
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-20 px-5 pb-16 sm:px-8 sm:pb-24">
+    <div className="mx-auto w-full max-w-[1600px] space-y-16 px-5 pb-16 pt-5 sm:space-y-24 sm:px-8 sm:pb-24 lg:px-12">
       <section
         id="features"
         aria-labelledby="landing-features"
-        className="scroll-mt-8 border-t border-border pt-14"
+        className="scroll-mt-8 pt-10 sm:pt-16"
       >
         <div className="max-w-2xl">
           <p className="eyebrow">{t.eyebrow}</p>
@@ -236,7 +236,7 @@ export default function LandingContent({
             {agent ? t.agentFeaturesIntro : t.intro}
           </p>
         </div>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {(agent ? t.agentFeatures : t.features).map(([title, text], index) => {
             const Icon = icons[index];
             return (
@@ -280,11 +280,15 @@ export default function LandingContent({
           <p className="mt-4 max-w-2xl leading-relaxed text-muted-foreground">{t.teamText}</p>
         </section>
       )}
-      <section id="questions" aria-labelledby="landing-faq" className="scroll-mt-8">
+      <section
+        id="questions"
+        aria-labelledby="landing-faq"
+        className="grid scroll-mt-8 gap-7 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16"
+      >
         <h2 id="landing-faq" className="display-title text-3xl sm:text-4xl">
           {t.faqTitle}
         </h2>
-        <div className="mt-7 divide-y border-y">
+        <div className="divide-y border-y">
           {t.questions.map(([question, answer]) => (
             <details key={question} className="group py-5">
               <summary className="cursor-pointer rounded-sm pr-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">

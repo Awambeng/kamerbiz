@@ -4,7 +4,6 @@ import Team, { JoinTeam } from "./dashboard/Team";
 import { lazy, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Bell,
-  Check,
   MessageCircle,
   ShieldCheck,
   Users,
@@ -31,6 +30,7 @@ import { ThemeToggle } from "./components/theme-toggle";
 import { ShopVerification } from "./account/Verification";
 import AccountSettings from "./account/AccountSettings";
 import LandingContent from "./landing/LandingContent";
+import LandingHero from "./landing/LandingHero";
 import { ProfileLogoUpload } from "./components/ProfileLogoUpload";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
@@ -704,7 +704,7 @@ function BusinessWorkspace() {
   if (!auth.authenticated) {
     return (
       <div className="landing-surface flex min-h-svh flex-col">
-        <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+        <header className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-4 sm:px-8 lg:px-12">
           <Logo compact className="sm:hidden" />
           <Logo className="hidden sm:inline-flex" />
           <nav
@@ -761,107 +761,18 @@ function BusinessWorkspace() {
         </header>
 
         <main className="flex-1">
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-20">
-            <section className="min-w-0 animate-rise">
-              <p className="inline-flex items-center gap-2.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] dark:shadow-none">
-                <span className="size-1.5 rounded-full bg-accent ring-4 ring-accent/15" />
-                {t.eyebrow}
-              </p>
-              <h1 className="display-title mt-5 text-balance text-[2.75rem] leading-[0.98] text-brand-forest sm:text-6xl lg:text-[4.25rem]">
-                {location.agent ? (
-                  t.agentTitle
-                ) : (
-                  <>
-                    {t.titleLead} <span className="italic text-accent-ink">{t.titleAccent}</span>
-                  </>
-                )}
-              </h1>
-              <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.65] text-foreground/75">
-                {location.agent ? t.agentIntro : t.intro}
-              </p>
-              <ul className="mt-7 space-y-3">
-                {!location.agent &&
-                  t.welcomePoints.map((point) => (
-                    <li
-                      key={point}
-                      className="flex items-start gap-2.5 text-[15px] leading-relaxed text-foreground/90"
-                    >
-                      <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                        <Check className="size-3" aria-hidden="true" />
-                      </span>
-                      {point}
-                    </li>
-                  ))}
-              </ul>
-              <div className="mt-9 flex flex-wrap items-center gap-3">
-                <Button size="lg" variant="accent" onClick={() => auth.signIn(language)}>
-                  {t.signIn}
-                  <ArrowUpRight className="size-4" aria-hidden="true" />
-                </Button>
-                {!location.agent && (
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    onClick={() => auth.register(language, "/workspace/overview")}
-                  >
-                    {t.registerBusiness}
-                  </Button>
-                )}
-                {location.agent && (
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    onClick={() => auth.register(language, "/agent")}
-                  >
-                    {t.registerAgent}
-                  </Button>
-                )}
-              </div>
-              {auth.error && (
-                <p role="alert" className="mt-3 text-destructive">
-                  {t.authError}
-                </p>
-              )}
-              <p className="mt-5 text-[12.5px] text-foreground/65">{t.welcomeTrust}</p>
-            </section>
-
-            <section className="on-forest rounded-3xl bg-brand-forest-deep p-8 text-primary-foreground sm:p-12">
-              <ShoppingBag className="mb-6 size-10 text-accent" aria-hidden="true" />
-              <h2 className="display-title text-4xl">
-                {location.agent
-                  ? language === "fr"
-                    ? "Vous gérez une entreprise ?"
-                    : "Running a business?"
-                  : t.agentTitle}
-              </h2>
-              <p className="my-5 max-w-md text-base leading-relaxed">
-                {location.agent ? t.intro : t.agentIntro}
-              </p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                {!location.agent && (
-                  <Button
-                    variant="accent"
-                    className="h-auto min-h-11 max-w-full whitespace-normal py-2.5 text-left"
-                    onClick={() => auth.register(language, "/agent")}
-                  >
-                    {t.registerAgent}
-                    <ArrowUpRight aria-hidden="true" />
-                  </Button>
-                )}
-                <a
-                  href={location.agent ? "/" : "/agent"}
-                  className="inline-flex shrink-0 whitespace-nowrap text-sm underline underline-offset-4"
-                >
-                  {location.agent ? t.registerBusiness : t.agentWorkspace}
-                </a>
-              </div>
-            </section>
-          </div>
+          <LandingHero
+            language={language}
+            agent={location.agent}
+            onRegister={(path) => auth.register(language, path)}
+            onSignIn={() => auth.signIn(language)}
+            hasAuthError={Boolean(auth.error)}
+          />
           <LandingContent language={language} agent={location.agent} register={auth.register} />
         </main>
 
         <footer className="on-forest bg-[linear-gradient(120deg,#24523d_0%,#1e4534_55%,#193b2c_100%)] text-primary-foreground">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <a href="/" aria-label="KamerBiz home" className="inline-block rounded-lg">
                 <Logo inverted compact />

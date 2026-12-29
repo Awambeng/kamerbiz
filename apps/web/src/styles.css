@@ -730,3 +730,148 @@ body:has(.workspace) [role="dialog"]:not(.workspace-drawer) :is(button, input, s
 .sidebar-icon[aria-current="page"] {
   background: #315c45;
 }
+
+/* Full-width public homepage: live copy over locally bundled decorative photography. */
+.landing-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--brand-forest-deep);
+  color: var(--primary-foreground);
+}
+.landing-hero-photo,
+.landing-hero-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.landing-hero-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 65% center;
+}
+.landing-hero-shade {
+  background:
+    linear-gradient(
+      90deg,
+      rgb(20 48 36 / 97%) 0%,
+      rgb(20 48 36 / 92%) 25%,
+      rgb(20 48 36 / 70%) 46%,
+      rgb(20 48 36 / 12%) 73%,
+      transparent 100%
+    ),
+    linear-gradient(0deg, rgb(20 48 36 / 65%), transparent 35%);
+}
+.landing-hero-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 1600px;
+  min-height: calc(100svh - 164px);
+  margin-inline: auto;
+  padding: 72px 48px;
+}
+.landing-hero-copy {
+  width: 48%;
+  max-width: 620px;
+  min-width: 0;
+}
+.landing-hero-title {
+  margin-top: 24px;
+  font-size: clamp(3.75rem, 5.7vw, 6.4rem);
+  line-height: 0.99;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.landing-hero-features {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  border-top: 1px solid rgb(255 255 255 / 20%);
+  padding: 24px 48px;
+}
+.landing-role-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 40px;
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  border-bottom: 1px solid var(--border);
+  padding: 32px 48px;
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .landing-hero-inner {
+    padding: 56px 32px;
+  }
+  .landing-hero-copy {
+    width: 63%;
+  }
+  .landing-hero-title {
+    font-size: 4rem;
+  }
+  .landing-hero-features {
+    gap: 20px;
+    padding-inline: 32px;
+  }
+  .landing-role-strip {
+    padding-inline: 32px;
+  }
+}
+@media (max-width: 767px) {
+  .landing-hero {
+    display: flex;
+    flex-direction: column;
+  }
+  .landing-hero-inner {
+    order: 1;
+    min-height: 0;
+    padding: 40px 20px 24px;
+  }
+  .landing-hero-copy {
+    width: 100%;
+    max-width: none;
+  }
+  .landing-hero-title {
+    margin-top: 20px;
+    font-size: clamp(2.8rem, 8.5vw, 3.75rem);
+  }
+  .landing-hero-photo {
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    order: 2;
+    height: 250px;
+  }
+  .landing-hero-photo img {
+    position: absolute;
+    inset: 0;
+    object-position: 75% center;
+  }
+  .landing-hero-photo::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background: linear-gradient(180deg, var(--brand-forest-deep), transparent 35%);
+  }
+  .landing-hero-shade {
+    display: none;
+  }
+  .landing-hero-features {
+    order: 3;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 22px 20px;
+  }
+  .landing-role-strip {
+    padding: 28px 20px;
+  }
+}
