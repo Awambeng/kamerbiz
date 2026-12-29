@@ -185,6 +185,12 @@ test("landing explains each account type, FAQ and registration in both languages
           : "Built around your daily work.";
       await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
       await expect(page.locator("#homepage-title")).toBeVisible();
+      const heroPhoto = page.locator(".landing-hero-photo img");
+      await expect
+        .poll(() =>
+          heroPhoto.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+        )
+        .toBe(true);
       const preview = page.locator(".landing-preview");
       const choices = preview.getByRole("button");
       for (const index of [0, 1, 2]) {
@@ -220,6 +226,11 @@ test("landing explains each account type, FAQ and registration in both languages
       );
       for (const width of [320, 390, 768, 1280, 1920]) {
         await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect(heroPhoto).toBeInViewport({ ratio: 1 });
+        await expect
+          .poll(() => heroPhoto.evaluate((image: HTMLImageElement) => image.currentSrc))
+          .toContain(width < 768 ? "kamerbiz-market-hero-small.webp" : "kamerbiz-market-hero.webp");
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );

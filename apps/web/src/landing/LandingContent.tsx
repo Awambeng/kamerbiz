@@ -1,5 +1,6 @@
 import { ArrowUpRight, Package, Users, ChartNoAxesCombined, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ProductPreview } from "./LandingHero";
 
 const copy = {
   en: {
@@ -214,17 +215,20 @@ export default function LandingContent({
             {agent ? t.agentFeaturesIntro : t.intro}
           </p>
         </div>
-        <div className="landing-capabilities">
-          {(agent ? t.agentFeatures : t.features).map(([title, text], index) => {
-            const Icon = icons[index];
-            return (
-              <article key={title}>
-                <Icon aria-hidden="true" className="mb-4 size-5 text-primary" />
-                <h3 className="text-lg font-semibold">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
-              </article>
-            );
-          })}
+        <div className="landing-feature-layout">
+          <div className="landing-capabilities">
+            {(agent ? t.agentFeatures : t.features).map(([title, text], index) => {
+              const Icon = icons[index];
+              return (
+                <article key={title}>
+                  <Icon aria-hidden="true" className="mb-4 size-5 text-primary" />
+                  <h3 className="text-lg font-semibold">{title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
+                </article>
+              );
+            })}
+          </div>
+          <ProductPreview language={language} agent={agent} />
         </div>
       </section>
       <section id="how-it-works" aria-labelledby="landing-steps" className="scroll-mt-8">

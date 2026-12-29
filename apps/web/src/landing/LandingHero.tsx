@@ -100,7 +100,7 @@ const views = ["shop", "orders", "agents"] as const;
 type Preview = (typeof views)[number];
 const viewIcons = { shop: Store, orders: ReceiptText, agents: Users };
 
-function ProductPreview({ language, agent }: { language: Language; agent: boolean }) {
+export function ProductPreview({ language, agent }: { language: Language; agent: boolean }) {
   const t = words[language];
   const [view, setView] = useState<Preview>(() => {
     const query = new URLSearchParams(window.location.search).get("preview");
@@ -257,17 +257,30 @@ export default function LandingHero({
       <section className="landing-hero" aria-labelledby="homepage-title">
         <div className="landing-hero-inner">
           <div className="landing-hero-copy">
-            <p className="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
+            <p className="mb-4 flex items-center gap-2 text-sm text-muted-foreground sm:mb-6">
               <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
               {t.trust}
             </p>
             <h1 id="homepage-title" className="landing-hero-title">
               {agent ? t.agentTitle : t.title}
             </h1>
-            <p className="mt-6 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">
+          </div>
+          <picture className="landing-hero-photo" aria-hidden="true">
+            <source media="(max-width: 767px)" srcSet="/images/kamerbiz-market-hero-small.webp" />
+            <img
+              src="/images/kamerbiz-market-hero.webp"
+              alt=""
+              width={1774}
+              height={887}
+              fetchPriority="high"
+              decoding="async"
+            />
+          </picture>
+          <div className="landing-hero-actions">
+            <p className="max-w-lg text-base leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg">
               {agent ? t.agentIntro : t.intro}
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap gap-3 sm:mt-8">
               <Button
                 size="lg"
                 className="h-auto min-h-12 max-w-full whitespace-normal px-5 py-3 text-left shadow-none"
@@ -292,12 +305,11 @@ export default function LandingHero({
             )}
             <a
               href="#how-it-works"
-              className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-foreground"
+              className="mt-3 inline-flex min-h-11 sm:mt-6 items-center gap-2 rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-foreground"
             >
               {t.explore}
             </a>
           </div>
-          <ProductPreview language={language} agent={agent} />
         </div>
       </section>
       <section className="landing-role-strip" aria-labelledby="homepage-other-role">
