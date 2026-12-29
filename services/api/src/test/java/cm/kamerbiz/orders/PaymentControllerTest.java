@@ -147,4 +147,40 @@ class PaymentControllerTest {
             eq("REJECTED"),
             eq("Incorrect amount."));
   }
+
+  @Test
+  void publicPaymentRequiresANonemptyScreenshotEvenWithAReference() throws Exception {
+    String path = "/api/v1/public/orders/track/synthetic/payments";
+    String method = UUID.randomUUID().toString();
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                .param("paymentMethodId", method)
+                .param("transactionReference", "SYNTHETIC"))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                .file(
+                    new org.springframework.mock.web.MockMultipartFile(
+                        "evidence", "empty.png", "image/png", new byte[0]))
+                .param("paymentMethodId", method)
+                .param("transactionReference", "SYNTHETIC"))
+        .andExpect(status().isBadRequest());
+    org.mockito.Mockito.verifyNoInteractions(service);
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                .file(
+                    new org.springframework.mock.web.MockMultipartFile(
+                        "evidence", "synthetic.png", "image/png", new byte[] {1}))
+                .param("paymentMethodId", method))
+        .andExpect(status().isOk());
+    verify(service)
+        .submit(
+            eq("synthetic"),
+            eq(UUID.fromString(method)),
+            org.mockito.ArgumentMatchers.isNull(),
+            any(org.springframework.web.multipart.MultipartFile.class));
+  }
 }

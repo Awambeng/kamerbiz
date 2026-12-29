@@ -71,15 +71,37 @@ class CheckoutReservationIntegrationTest {
   }
 
   @Test
-  void withdrawalChargeIsIncludedInQuoteAndFrozenForExistingOrders() {
+  void newOrdersExcludeNetworkChargesAndExistingSnapshotsRemainUnchanged() {
+    jdbc.update("UPDATE product SET stock_quantity=3 WHERE id=?", product.getId());
     payments.saveMethod(
         vendor, business.id(), "MTN_MOMO", "Recipient", "000000000", true, new BigDecimal("300"));
     assertThat(payments.publicMethods(business.slug()).getFirst().withdrawalFee())
+        .isEqualByComparingTo("0");
+    var placed = orders.create(business.slug(), request(null));
+    assertThat(placed.total()).isEqualByComparingTo("25000");
+    assertThat(placed.withdrawalFee()).isEqualByComparingTo("0");
+    // Simulate a persisted pre-policy order; changing settings must not rewrite it.
+    jdbc.update(
+        "UPDATE customer_order SET withdrawal_fee=300,total_amount=25300 WHERE reference=?",
+        placed.reference());
+    payments.saveMethod(
+        vendor, business.id(), "MTN_MOMO", "Recipient", "000000000", true, new BigDecimal("900"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT withdrawal_fee FROM customer_order WHERE reference=?",
+                BigDecimal.class,
+                placed.reference()))
         .isEqualByComparingTo("300");
-    assertThatThrownBy(() -> orders.create(business.slug(), request(null)))
-        .isInstanceOf(ResponseStatusException.class)
-        .hasMessageContaining("TOTAL_CHANGED");
-    var request =
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT total_amount FROM customer_order WHERE reference=?",
+                BigDecimal.class,
+                placed.reference()))
+        .isEqualByComparingTo("25300");
+    var next = orders.create(business.slug(), request(null));
+    assertThat(next.total()).isEqualByComparingTo("25000");
+    assertThat(next.withdrawalFee()).isEqualByComparingTo("0");
+    var withOldCharge =
         new OrderService.CreateOrderRequest(
             "Shopper",
             "000000000",
@@ -89,28 +111,10 @@ class CheckoutReservationIntegrationTest {
             List.of(new OrderService.OrderLine(product.getId(), 1)),
             null,
             method.id(),
-            new BigDecimal("25300"));
-    var placed = orders.create(business.slug(), request);
-    assertThat(placed.total()).isEqualByComparingTo("25300");
-    assertThat(placed.withdrawalFee()).isEqualByComparingTo("300");
-    payments.saveMethod(
-        vendor, business.id(), "MTN_MOMO", "Recipient", "000000000", true, new BigDecimal("900"));
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT withdrawal_fee FROM customer_order WHERE reference=?",
-                BigDecimal.class,
-                placed.reference()))
-        .isEqualByComparingTo("300");
-    assertThatThrownBy(() ->
-            payments.saveMethod(
-                vendor,
-                business.id(),
-                "MTN_MOMO",
-                "Recipient",
-                "000000000",
-                true,
-                new BigDecimal("-1")))
-        .isInstanceOf(ResponseStatusException.class);
+            new BigDecimal("25900"));
+    assertThatThrownBy(() -> orders.create(business.slug(), withOldCharge))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("TOTAL_CHANGED");
   }
 
   @Test

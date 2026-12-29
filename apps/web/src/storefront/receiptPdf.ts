@@ -14,10 +14,10 @@ const words = {
     amount: "Amount",
     subtotal: "Items subtotal",
     delivery: "Delivery",
-    withdrawal: "Withdrawal charge",
+    withdrawal: "Vendor withdrawal fee",
     total: "TOTAL",
     track: "Track order",
-    note: "Order confirmation. Payment remains subject to the seller’s verification. Keep this receipt and your payment confirmation for delivery or refund enquiries.",
+    note: "Order confirmation. Network fees are paid separately. The vendor verifies your payment.",
     page: "Page",
     continued: "continued",
   },
@@ -32,10 +32,10 @@ const words = {
     amount: "Montant",
     subtotal: "Sous-total articles",
     delivery: "Livraison",
-    withdrawal: "Frais de retrait",
+    withdrawal: "Frais de retrait du vendeur",
     total: "TOTAL",
     track: "Suivre la commande",
-    note: "Confirmation de commande. Le paiement reste soumis à la vérification du vendeur. Conservez ce reçu et votre preuve de paiement pour toute question de livraison ou de remboursement.",
+    note: "Confirmation de commande. Les frais opérateur sont payés séparément. Le vendeur vérifie votre paiement.",
     page: "Page",
     continued: "suite",
   },
@@ -207,15 +207,15 @@ export async function createReceiptPdf(
   for (const [label, value] of [
     [t.subtotal, Math.round((order.total - delivery - withdrawal) * 100) / 100],
     [t.delivery, delivery],
-    [t.withdrawal, withdrawal],
+    ...(withdrawal > 0 ? [[t.withdrawal, withdrawal] as const] : []),
   ] as const) {
-    text(label, 105, y, 10);
-    text(money(value), right, y, 10, false, "right");
+    text(label, left + 2, y, 10);
+    text(money(value), right - 2, y, 10, false, "right");
     y += 7;
   }
   doc.setFillColor(245, 241, 232);
-  doc.rect(101, y - 4, 93, 13, "F");
-  text(t.total, 105, y + 4, 12, true);
+  doc.rect(left, y - 4, right - left, 13, "F");
+  text(t.total, left + 2, y + 4, 12, true);
   text(money(order.total), right - 2, y + 4, 13, true, "right");
   y += 20;
   for (const line of note) {

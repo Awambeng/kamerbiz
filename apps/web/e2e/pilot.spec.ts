@@ -778,7 +778,7 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
       "base64",
     );
     await guest
-      .getByLabel(/Receipt image/)
+      .getByLabel(/Payment screenshot/)
       .setInputFiles({ name: "synthetic-receipt.png", mimeType: "image/png", buffer: png });
     await guest.getByRole("button", { name: "Submit payment for review" }).click();
     await expect(guest.getByRole("heading", { name: "Payment under review" })).toBeVisible();

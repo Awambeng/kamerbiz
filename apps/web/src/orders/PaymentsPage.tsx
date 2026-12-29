@@ -228,8 +228,8 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
 
   function updateMethod(
     type: Method["type"],
-    field: "recipientName" | "paymentNumber" | "enabled" | "withdrawalFee",
-    value: string | boolean | number,
+    field: "recipientName" | "paymentNumber" | "enabled",
+    value: string | boolean,
   ) {
     setMethods((current) =>
       current.map((method) => (method.type === type ? { ...method, [field]: value } : method)),
@@ -246,7 +246,7 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: method.type,
-          withdrawalFee: method.withdrawalFee ?? 0,
+          withdrawalFee: 0,
           recipientName: method.recipientName,
           paymentNumber: method.paymentNumber,
           enabled: method.enabled,
@@ -450,30 +450,6 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
                       </label>
                       {canConfigure && (
                         <>
-                          <Label>
-                            {language === "fr"
-                              ? "Frais de retrait facturés au client (FCFA)"
-                              : "Customer withdrawal charge (FCFA)"}
-                            <Input
-                              type="number"
-                              min="0"
-                              max="100000"
-                              step="1"
-                              value={method.withdrawalFee ?? 0}
-                              onChange={(event) =>
-                                updateMethod(
-                                  method.type,
-                                  "withdrawalFee",
-                                  Number(event.target.value),
-                                )
-                              }
-                            />
-                          </Label>
-                          <p className="text-xs text-muted-foreground">
-                            {language === "fr"
-                              ? "Montant fixe ajouté au total avant la commande. Vérifiez votre tarif opérateur."
-                              : "A fixed charge added to the total before ordering. Check your operator’s tariff."}
-                          </p>
                           <Button
                             className="w-full rounded-lg"
                             disabled={

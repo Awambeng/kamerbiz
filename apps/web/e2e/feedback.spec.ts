@@ -24,85 +24,115 @@ async function signedOut(page: Page) {
   });
 }
 
-test("mobile guest can inspect the logo and download an itemized receipt with disclosed charges", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => localStorage.setItem("kamerbiz-language", "en"));
-  let quote: { expectedTotal: string } | undefined;
-  const logo =
-    "data:image/svg+xml," +
-    encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="green"/></svg>',
-    );
-  await page.route("**/api/v1/public/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/orders")) {
-      quote = route.request().postDataJSON();
+for (const network of [
+  { type: "MTN_MOMO", code: "*126#" },
+  { type: "ORANGE_MONEY", code: "#150#" },
+]) {
+  test(`mobile guest can inspect the logo and download an itemized receipt (${network.type})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.setItem("kamerbiz-language", "en"));
+    let quote: { expectedTotal: string } | undefined;
+    const logo =
+      "data:image/svg+xml," +
+      encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="green"/></svg>',
+      );
+    await page.route("**/api/v1/public/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith("/orders")) {
+        quote = route.request().postDataJSON();
+        return route.fulfill({
+          json: {
+            reference: "KB-FEEDBACK",
+            total: 1000,
+            withdrawalFee: 0,
+            createdAt: "2026-12-22T09:00:00Z",
+            serverTime: new Date().toISOString(),
+            reservationExpiresAt: new Date(Date.now() + 900000).toISOString(),
+            trackingUrl: "/track/synthetic",
+            statusUrl: "/order-status/synthetic",
+          },
+        });
+      }
+      if (path.endsWith("/payment-methods"))
+        return route.fulfill({
+          json: [
+            {
+              id: "mtn",
+              type: network.type,
+              recipientName: "Synthetic Shop",
+              paymentNumber: "600000000",
+              withdrawalFee: 100,
+            },
+          ],
+        });
+      if (path.endsWith("/verification")) return route.fulfill({ json: { verified: false } });
+      if (path.endsWith("/whatsapp")) return route.fulfill({ json: false });
       return route.fulfill({
         json: {
-          reference: "KB-FEEDBACK",
-          total: 1100,
-          withdrawalFee: 100,
-          createdAt: "2026-12-22T09:00:00Z",
-          serverTime: new Date().toISOString(),
-          reservationExpiresAt: new Date(Date.now() + 900000).toISOString(),
-          trackingUrl: "/track/synthetic",
-          statusUrl: "/order-status/synthetic",
+          name: "Synthetic Shop",
+          slug: "synthetic",
+          logoUrl: logo,
+          deliveryFee: 0,
+          country: "Cameroon",
+          products: [{ id: "basket", name: "Synthetic basket", price: 1000, stockQuantity: 3 }],
         },
       });
-    }
-    if (path.endsWith("/payment-methods"))
-      return route.fulfill({
-        json: [
-          {
-            id: "mtn",
-            type: "MTN_MOMO",
-            recipientName: "Synthetic Shop",
-            paymentNumber: "600000000",
-            withdrawalFee: 100,
-          },
-        ],
-      });
-    if (path.endsWith("/verification")) return route.fulfill({ json: { verified: false } });
-    if (path.endsWith("/whatsapp")) return route.fulfill({ json: false });
-    return route.fulfill({
-      json: {
-        name: "Synthetic Shop",
-        slug: "synthetic",
-        logoUrl: logo,
-        deliveryFee: 0,
-        country: "Cameroon",
-        products: [{ id: "basket", name: "Synthetic basket", price: 1000, stockQuantity: 3 }],
-      },
     });
+    await page.goto("/store/synthetic");
+    await page.getByRole("button", { name: "View logo for Synthetic Shop" }).click();
+    await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Buy now: Synthetic basket", exact: true }).click();
+    await page.getByLabel("Your name").fill("Synthetic shopper");
+    await page.getByLabel("Phone number").fill("600000000");
+    await page.getByText("Pickup", { exact: true }).click();
+    await expect(
+      page.getByText("Mobile Money fees are paid separately.", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(/Withdrawal charge included/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Continue to payment" }).click();
+    await expect(page.getByRole("heading", { name: "Your order receipt" })).toBeVisible();
+    expect(quote?.expectedTotal).toBe("1000.00");
+    await expect(page.getByText(`Dial ${network.code}`, { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(
+        "Send this amount to the vendor. Pay any network fees shown on your phone separately.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    const submit = page.getByRole("button", { name: "Submit payment for review", exact: true });
+    await expect(submit).toBeDisabled();
+    await page.getByLabel(/Payment screenshot/).setInputFiles({
+      name: "synthetic.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",
+        "base64",
+      ),
+    });
+    await expect(submit).toBeEnabled();
+    await expect(page.getByText("Share order summary")).toHaveCount(0);
+    const receiptPageUrl = page.url();
+    const pageCount = page.context().pages().length;
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download receipt" }).click();
+    const download = await downloadPromise;
+    await expect(page).toHaveURL(receiptPageUrl);
+    expect(page.context().pages()).toHaveLength(pageCount);
+    expect(download.suggestedFilename()).toBe("KamerBiz-KB-FEEDBACK.pdf");
+    const pdf = await readFile((await download.path())!);
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(pdf.toString("latin1")).toContain("/FontFile2");
+    expect(pdf.toString("latin1")).toContain(new URL("/order-status/synthetic", page.url()).href);
+    await download.saveAs(test.info().outputPath("customer-receipt.pdf"));
+    const receipt = page.getByRole("heading", { name: "Your order receipt" }).locator("..");
+    await expect(receipt.getByText("Items subtotal", { exact: true })).toBeVisible();
+    await expect(receipt.getByText("Vendor withdrawal fee", { exact: true })).toHaveCount(0);
   });
-  await page.goto("/store/synthetic");
-  await page.getByRole("button", { name: "View logo for Synthetic Shop" }).click();
-  await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Buy now: Synthetic basket", exact: true }).click();
-  await page.getByLabel("Your name").fill("Synthetic shopper");
-  await page.getByLabel("Phone number").fill("600000000");
-  await page.getByText("Pickup", { exact: true }).click();
-  await expect(
-    page.getByText("Withdrawal charge included: 100 FCFA", { exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Continue to payment" }).click();
-  await expect(page.getByRole("heading", { name: "Your order receipt" })).toBeVisible();
-  expect(quote?.expectedTotal).toBe("1100.00");
-  await expect(page.getByText("Share order summary")).toHaveCount(0);
-  const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download receipt" }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("KamerBiz-KB-FEEDBACK.pdf");
-  const pdf = await readFile((await download.path())!);
-  expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
-  expect(pdf.toString("latin1")).toContain("/FontFile2");
-  expect(pdf.toString("latin1")).toContain("http://localhost:15173/order-status/synthetic");
-  await download.saveAs(test.info().outputPath("customer-receipt.pdf"));
-  await expect(page.locator("dl").getByText("Withdrawal charge", { exact: true })).toBeVisible();
-});
+}
 
 test("mobile landing footer ends the document and layout shifts stay within the good threshold", async ({
   page,

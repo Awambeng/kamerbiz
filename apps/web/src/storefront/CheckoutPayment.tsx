@@ -27,14 +27,15 @@ const words = {
     connection: recoveryMessage("en", 0)!,
     title: "Pay for your order",
     instructions:
-      "Send the total directly to the store, then enter the transaction reference or attach the receipt.",
+      "Send this amount to the vendor. Pay any network fees shown on your phone separately.",
     reserved: "Stock held for",
     method: "Payment details",
     loading: "Loading payment details…",
     unavailable:
       "Payment details are unavailable. Open your tracking link to recover this checkout.",
-    reference: "Mobile Money transaction reference",
-    receipt: "Receipt image (JPG, PNG or WebP, up to 5 MB)",
+    reference: "Mobile Money transaction reference (optional)",
+    receipt: "Payment screenshot (required)",
+    formats: "JPG, PNG or WebP · up to 5 MB",
     submit: "Submit payment for review",
     busy: "Please wait…",
     cancel: "Cancel unpaid checkout",
@@ -57,14 +58,15 @@ const words = {
     connection: recoveryMessage("fr", 0)!,
     title: "Payer votre commande",
     instructions:
-      "Envoyez le montant directement à la boutique, puis saisissez la référence de transaction ou joignez le reçu.",
+      "Envoyez ce montant au vendeur. Payez séparément les frais opérateur affichés sur votre téléphone.",
     reserved: "Stock réservé pendant",
     method: "Informations de paiement",
     loading: "Chargement des informations de paiement…",
     unavailable:
       "Les informations de paiement sont indisponibles. Ouvrez le lien de suivi pour reprendre votre commande.",
-    reference: "Référence de transaction Mobile Money",
-    receipt: "Image du reçu (JPG, PNG ou WebP, 5 Mo maximum)",
+    reference: "Référence de transaction Mobile Money (facultatif)",
+    receipt: "Capture du paiement (obligatoire)",
+    formats: "JPG, PNG ou WebP · 5 Mo maximum",
     submit: "Soumettre le paiement pour vérification",
     busy: "Veuillez patienter…",
     cancel: "Annuler la commande non payée",
@@ -176,7 +178,7 @@ export default function CheckoutPayment({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!method || busy || performance.now() >= deadline || (!reference.trim() && !receipt)) return;
+    if (!method || busy || performance.now() >= deadline || !receipt) return;
     setBusy(true);
     setError("");
     const body = new FormData();
@@ -228,10 +230,14 @@ export default function CheckoutPayment({
         <p className="font-mono text-sm">{reservation.reference}</p>
         <h1 className="display-title text-4xl">{t.title}</h1>
         <p className="text-2xl font-bold tabular-nums">{formatMoney(reservation.total)}</p>
-        <p className="text-sm">
-          {language === "fr" ? "Frais de retrait inclus : " : "Withdrawal charge included: "}
-          {formatMoney(reservation.withdrawalFee ?? 0)}
-        </p>
+        {(reservation.withdrawalFee ?? 0) > 0 && (
+          <p className="text-sm">
+            {language === "fr"
+              ? "Frais de retrait du vendeur inclus : "
+              : "Vendor withdrawal fee included: "}
+            {formatMoney(reservation.withdrawalFee ?? 0)}
+          </p>
+        )}
         {!expired && (
           <p className="flex items-center gap-2 text-sm text-primary-foreground/85">
             <Clock3 className="size-4" aria-hidden="true" />
@@ -251,6 +257,7 @@ export default function CheckoutPayment({
             <section aria-label={t.method}>
               <PaymentMethodCard
                 type={method.type}
+                language={language}
                 recipientName={method.recipientName}
                 paymentNumber={method.paymentNumber}
                 copyLabel={t.copy}
@@ -274,15 +281,17 @@ export default function CheckoutPayment({
               {t.receipt}
               <Input
                 type="file"
+                required
                 accept="image/jpeg,image/png,image/webp"
                 onChange={(event) => setReceipt(event.target.files?.[0] ?? null)}
               />
+              <span className="text-xs font-normal text-muted-foreground">{t.formats}</span>
             </Label>
             <Button
               type="submit"
               variant="accent"
               className="w-full whitespace-normal"
-              disabled={busy || (!reference.trim() && !receipt)}
+              disabled={busy || !receipt}
             >
               {busy ? t.busy : t.submit}
             </Button>
