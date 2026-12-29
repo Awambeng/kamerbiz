@@ -35,7 +35,7 @@ The agent network is an additional acquisition channel. It is not a prerequisite
 | Order                | A checkout belonging to exactly one business in the first release.                                          |
 | Order item           | A product and quantity within an order. Optional agent attribution and commission snapshot are stored here. |
 | Shop sale receipt    | Original payment method, reference, recorder and retry identity for a completed physical purchase.          |
-| Payment submission   | Customer-provided transaction reference and optional private evidence.                                      |
+| Payment submission   | Customer-uploaded private screenshot evidence for one payment attempt.                                      |
 | Payment review       | Vendor's recorded decision after checking its actual payment account.                                       |
 | Fulfilment           | Vendor's preparation, pickup or delivery progress.                                                          |
 | Agent commission     | Commission calculation and current state for an attributed order item.                                      |
@@ -143,7 +143,7 @@ Each click applies to its specific product and browser. Pausing the promotion pr
 - Orders can be direct or agent-attributed; `agent_id` and `referral_attribution_id` are optional at order-item level.
 - Guest checkout stores customer contact and delivery/pickup details as order snapshots so later customer profile edits do not rewrite historical orders.
 - Order, payment and fulfilment have separate lifecycles.
-- Payment evidence is private. A screenshot or transaction reference is a submission, not proof of payment.
+- Payment evidence is private. A screenshot is a submission, not proof of payment.
 - Only an authorised vendor user can confirm payment after checking the vendor's actual account.
 - The platform records reviewer, timestamp and decision.
 - Fulfilment is performed by the vendor. KamerBiz does not take responsibility for delivery in the initial release.

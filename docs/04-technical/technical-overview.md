@@ -112,7 +112,7 @@ Customer access uses the private order tracking token:
 
 - `GET /api/v1/public/orders/track/{token}/payment-methods` returns the order vendor's enabled payment instructions.
 - `GET /api/v1/public/orders/track/{token}/payment` returns payment state, latest rejection reason, attempt count and the server calculated order amount.
-- `POST /api/v1/public/orders/track/{token}/payments` accepts multipart fields `paymentMethodId`, optional `transactionReference` and `evidence`.
+- `POST /api/v1/public/orders/track/{token}/payments` accepts multipart fields `paymentMethodId` and a required `evidence` screenshot. No transaction reference is typed.
 
 Vendor access requires an authenticated business member:
 

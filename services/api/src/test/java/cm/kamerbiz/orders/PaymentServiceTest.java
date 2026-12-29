@@ -125,7 +125,6 @@ class PaymentServiceTest {
         service.submit(
             "customer-private-token",
             method.getId(),
-            "TX-123",
             new MockMultipartFile("evidence", "proof.png", "image/png", PNG));
 
     assertThat(result.amount()).isEqualByComparingTo("24000");
@@ -146,7 +145,6 @@ class PaymentServiceTest {
             method.getId(),
             1,
             new BigDecimal("24000"),
-            null,
             "private/evidence");
     when(orders.findForUpdateByTrackingTokenHash(anyString())).thenReturn(Optional.of(order));
     when(submissions.findAllByOrderIdOrderByAttemptNumberDesc(order.getId()))
@@ -156,7 +154,6 @@ class PaymentServiceTest {
             service.submit(
                 "token",
                 method.getId(),
-                null,
                 new MockMultipartFile("evidence", "proof.png", "image/png", PNG)))
         .isInstanceOf(ResponseStatusException.class);
 
@@ -176,7 +173,6 @@ class PaymentServiceTest {
             method.getId(),
             1,
             new BigDecimal("24000"),
-            "TX-123",
             "private/evidence");
     when(authorization.requireMembership(eq(jwt), eq(businessId), any())).thenReturn(membership);
     when(submissions.findForUpdate(submission.getId(), businessId))
@@ -206,7 +202,6 @@ class PaymentServiceTest {
             method.getId(),
             1,
             new BigDecimal("24000"),
-            "TX-123",
             "private/evidence");
     when(authorization.requireMembership(eq(jwt), eq(businessId), any()))
         .thenReturn(membership(BusinessRole.MANAGER));
@@ -267,13 +262,7 @@ class PaymentServiceTest {
         new VendorPaymentMethod(businessId, "MTN_MOMO", "Grace Fashion", "677000000");
     PaymentSubmission rejected =
         new PaymentSubmission(
-            businessId,
-            order.getId(),
-            method.getId(),
-            1,
-            new BigDecimal("24000"),
-            "TX-OLD",
-            "private/old");
+            businessId, order.getId(), method.getId(), 1, new BigDecimal("24000"), "private/old");
     rejected.review("REJECTED", "Incorrect amount.", UUID.randomUUID());
     order.updatePaymentStatus("REJECTED");
     when(orders.findForUpdateByTrackingTokenHash(anyString())).thenReturn(Optional.of(order));
@@ -289,7 +278,6 @@ class PaymentServiceTest {
         service.submit(
             "customer-private-token",
             method.getId(),
-            "TX-NEW",
             new MockMultipartFile("evidence", "proof.png", "image/png", PNG));
 
     assertThat(result.attempt()).isEqualTo(2);
@@ -309,7 +297,6 @@ class PaymentServiceTest {
             service.submit(
                 "token",
                 method.getId(),
-                null,
                 new MockMultipartFile(
                     "evidence", "proof.txt", "text/plain", "not an image".getBytes())))
         .isInstanceOf(ResponseStatusException.class);
@@ -327,7 +314,6 @@ class PaymentServiceTest {
             UUID.randomUUID(),
             1,
             new BigDecimal("24000"),
-            null,
             "private/evidence");
     when(authorization.requireMembership(eq(jwt), eq(businessId), any()))
         .thenReturn(membership(BusinessRole.STAFF));
@@ -374,7 +360,6 @@ class PaymentServiceTest {
             method.getId(),
             1,
             new BigDecimal("24000"),
-            "TX-orphaned-order",
             "private/orphaned-order");
     PaymentSubmission orphanedMethod =
         new PaymentSubmission(
@@ -383,17 +368,10 @@ class PaymentServiceTest {
             UUID.randomUUID(),
             1,
             new BigDecimal("24000"),
-            "TX-orphaned-method",
             "private/orphaned-method");
     PaymentSubmission valid =
         new PaymentSubmission(
-            businessId,
-            order.getId(),
-            method.getId(),
-            1,
-            new BigDecimal("24000"),
-            "TX-valid",
-            "private/valid");
+            businessId, order.getId(), method.getId(), 1, new BigDecimal("24000"), "private/valid");
     when(authorization.requireMembership(eq(jwt), eq(businessId), any()))
         .thenReturn(membership(BusinessRole.STAFF));
     when(submissions.findAllByBusinessIdOrderBySubmittedAtDesc(businessId))
@@ -407,7 +385,6 @@ class PaymentServiceTest {
 
     assertThat(result).hasSize(1);
     assertThat(result.get(0).orderReference()).isEqualTo(order.getReference());
-    assertThat(result.get(0).transactionReference()).isEqualTo("TX-valid");
   }
 
   @Test

@@ -40,9 +40,12 @@ public class PaymentController {
   public PaymentSubmissionView submit(
       @PathVariable String token,
       @RequestParam UUID paymentMethodId,
-      @RequestParam(required = false) String transactionReference,
       @RequestPart(required = false) MultipartFile evidence) {
-    return service.submit(token, paymentMethodId, transactionReference, evidence);
+    if (evidence == null || evidence.isEmpty()) {
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.BAD_REQUEST, "Upload a payment screenshot.");
+    }
+    return service.submit(token, paymentMethodId, evidence);
   }
 
   @GetMapping("/api/v1/public/orders/track/{token}/payment-methods")

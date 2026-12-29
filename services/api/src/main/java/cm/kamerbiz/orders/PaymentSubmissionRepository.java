@@ -20,8 +20,7 @@ public interface PaymentSubmissionRepository extends JpaRepository<PaymentSubmis
       select p from PaymentSubmission p join CustomerOrder o on o.id = p.orderId and o.businessId = p.businessId
       where p.businessId = :businessId
         and (:status = '' or p.status = :status)
-        and (:search = '' or locate(:search, lower(o.reference)) > 0
-          or locate(:search, lower(p.transactionReference)) > 0)
+        and (:search = '' or locate(:search, lower(o.reference)) > 0)
       order by p.submittedAt desc, p.id asc
       """)
   org.springframework.data.domain.Slice<PaymentSubmission> findVendorQueue(
@@ -40,10 +39,8 @@ public interface PaymentSubmissionRepository extends JpaRepository<PaymentSubmis
           select p.id from payment_submission p
           where p.business_id = :businessId and p.id in (:ids) and exists (
               select 1 from payment_submission other
-              where other.business_id = p.business_id and other.order_id <> p.order_id and
-                ((p.evidence_sha256 is not null and other.evidence_sha256 = p.evidence_sha256) or
-                 (p.transaction_reference is not null and other.payment_method_id = p.payment_method_id
-                  and lower(other.transaction_reference) = lower(p.transaction_reference))))
+              where other.business_id = p.business_id and other.order_id <> p.order_id
+                and p.evidence_sha256 is not null and other.evidence_sha256 = p.evidence_sha256)
           """,
       nativeQuery = true)
   Set<UUID> findDuplicateEvidenceIds(

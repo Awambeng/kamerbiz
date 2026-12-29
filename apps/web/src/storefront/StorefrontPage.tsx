@@ -130,6 +130,9 @@ const words = {
       "An item is sold out or has less stock. We refreshed the catalogue. Review your order before continuing.",
     totalChanged: "The price or delivery fee changed. Review the updated total before continuing.",
     checkoutClosed: "This checkout has closed. Review your order to start again.",
+    pendingLimit:
+      "You already have 3 orders waiting for payment. Finish or cancel one of them, then order again.",
+    tooManyRequests: "Too many requests. Wait one minute, then try again.",
     deliveryFee: "Delivery fee",
     failed: "Could not open the store. Check your connection and try again.",
     retry: "Try again",
@@ -141,6 +144,7 @@ const words = {
     resumeOrder: "Resume or track your last order",
     paymentOptions: "Payment options",
     orderTotal: "Order total",
+    networkFees: "Mobile Money fees are paid separately.",
     unknownPaymentMethod: "Other payment method",
     noPaymentOptions:
       "The store has not added a Mobile Money number yet. Contact them to arrange payment.",
@@ -219,6 +223,9 @@ const words = {
       "Un article est épuisé ou le stock a diminué. Le catalogue a été actualisé. Vérifiez votre commande.",
     totalChanged: "Un prix ou les frais de livraison ont changé. Vérifiez le nouveau montant.",
     checkoutClosed: "Cette commande est fermée. Vérifiez vos articles pour recommencer.",
+    pendingLimit:
+      "Vous avez déjà 3 commandes en attente de paiement. Terminez ou annulez-en une, puis commandez à nouveau.",
+    tooManyRequests: "Trop de demandes. Attendez une minute, puis réessayez.",
     deliveryFee: "Frais de livraison",
     failed: "Impossible d’ouvrir la boutique. Vérifiez votre connexion et réessayez.",
     retry: "Réessayer",
@@ -230,6 +237,7 @@ const words = {
     resumeOrder: "Reprendre ou suivre votre dernière commande",
     paymentOptions: "Moyens de paiement",
     orderTotal: "Montant total",
+    networkFees: "Les frais Mobile Money sont payés séparément.",
     unknownPaymentMethod: "Autre moyen de paiement",
     noPaymentOptions:
       "La boutique n'a pas encore ajouté de numéro Mobile Money. Contactez-la pour convenir du paiement.",
@@ -490,11 +498,7 @@ export default function StorefrontPage() {
     0n,
   );
   const deliveryFee = method === "DELIVERY" ? (store?.deliveryFee ?? 0) : 0;
-  const withdrawalFee = minorUnits(
-    (paymentMethods.find((option) => option.id === checkoutMethod) ?? paymentMethods[0])
-      ?.withdrawalFee ?? 0,
-  );
-  const total = subtotal + minorUnits(deliveryFee) + withdrawalFee;
+  const total = subtotal + minorUnits(deliveryFee);
   const paymentMethodId =
     paymentMethods.find((option) => option.id === checkoutMethod)?.id ?? paymentMethods[0]?.id;
   const location = store ? [store.city, store.region].filter(Boolean).join(", ") : "";
@@ -603,6 +607,13 @@ export default function StorefrontPage() {
         await refreshCheckout();
         return;
       }
+      if (response.status === 429) {
+        const problem = (await response.json().catch(() => ({}))) as { message?: string };
+        setError(
+          problem.message === "TOO_MANY_PENDING_ORDERS" ? t.pendingLimit : t.tooManyRequests,
+        );
+        return;
+      }
       if (!response.ok) throw new Error();
       rememberCheckout(`/track/${reservationRequest.current.token}`);
       const created = (await response.json()) as CheckoutReservation;
@@ -612,7 +623,7 @@ export default function StorefrontPage() {
         createdAt: created.createdAt ?? created.serverTime,
         customerName: name,
         deliveryFee,
-        withdrawalFee: created.withdrawalFee ?? Number(withdrawalFee) / 100,
+        withdrawalFee: created.withdrawalFee ?? 0,
         items: orderLines.map((product) => ({
           name: product.name,
           quantity: lineQuantity(product),
@@ -956,10 +967,7 @@ export default function StorefrontPage() {
                     <span className="tabular-nums">{displayAmount(total)}</span>
                   </p>
 
-                  <p className="text-sm">
-                    {lang === "fr" ? "Frais de retrait inclus : " : "Withdrawal charge included: "}
-                    {displayAmount(withdrawalFee)}
-                  </p>
+                  <p className="text-xs text-muted-foreground">{t.networkFees}</p>
                   <Button
                     className="w-full rounded-full"
                     size="lg"
@@ -1056,10 +1064,6 @@ export default function StorefrontPage() {
                       </li>
                     ))}
                   </ul>
-                  <p className="text-sm">
-                    {lang === "fr" ? "Frais de retrait : " : "Withdrawal charge: "}
-                    {displayAmount(withdrawalFee)}
-                  </p>
                   <dl className="mt-5 space-y-2 border-t border-border/70 pt-4 text-xs">
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-muted-foreground">{t.subtotal}</dt>

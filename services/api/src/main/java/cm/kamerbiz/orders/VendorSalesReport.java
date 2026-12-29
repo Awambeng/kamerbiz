@@ -306,7 +306,9 @@ public class VendorSalesReport {
         jdbc.query(
             """
             select id,reference,customer_name,order_status,fulfilment_status,payment_status,total_amount,created_at
-            from customer_order where business_id=? order by created_at desc,id limit 5
+            from customer_order where business_id=?
+              and not (order_status='NEW' and payment_status='UNPAID' and reservation_expires_at is not null)
+            order by created_at desc,id limit 5
             """,
             (rs, n) ->
                 new RecentOrder(
@@ -333,7 +335,8 @@ public class VendorSalesReport {
             businessId);
     return jdbc.queryForObject(
         """
-        select count(*) filter (where order_status='NEW') new_orders,count(*) filter (where order_status='ACCEPTED') active_orders,
+        select count(*) filter (where order_status='NEW'
+            and not (payment_status='UNPAID' and reservation_expires_at is not null)) new_orders,count(*) filter (where order_status='ACCEPTED') active_orders,
           count(*) filter (where payment_status='SUBMITTED') pending_payments,
           coalesce(sum(total_amount) filter (where payment_status='VERIFIED' and created_at>=now()-interval '30 days'),0) period_sales,
           (select count(*) from product where business_id=? and not archived and not moderated and stock_quantity<=5) inventory_alerts

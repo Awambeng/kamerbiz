@@ -44,7 +44,7 @@ The agent network should not be implemented as a vendor-approved or invitation-o
 ### Payments and fulfilment
 
 - Vendor payment instructions for supported local payment methods.
-- Customer submission of transaction reference and optional screenshot.
+- Customer upload of a payment screenshot for review.
 - Vendor payment confirmation or rejection after checking their own account.
 - Separate order, payment and fulfilment statuses.
 - Basic delivery and pickup management.

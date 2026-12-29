@@ -772,13 +772,12 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await statusPage.goto(sharedUrl);
     await expect(statusPage.getByText("Payment not submitted")).toBeVisible();
     await expect(statusPage.getByRole("button", { name: "Cancel unpaid checkout" })).toHaveCount(0);
-    await guest.getByLabel("Mobile Money transaction reference").fill("SYN-" + id);
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",
       "base64",
     );
     await guest
-      .getByLabel(/Receipt image/)
+      .getByLabel(/Payment screenshot/)
       .setInputFiles({ name: "synthetic-receipt.png", mimeType: "image/png", buffer: png });
     await guest.getByRole("button", { name: "Submit payment for review" }).click();
     await expect(guest.getByRole("heading", { name: "Payment under review" })).toBeVisible();
@@ -831,7 +830,7 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await expect(paymentNotice.getByRole("button", { name: "Mark as read" })).toHaveCount(0);
     await vendor.getByRole("button", { name: "Mark all as read" }).click();
     await expect(vendor.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
-    const orderNotice = vendor.getByRole("article", { name: "New order", exact: true });
+    const orderNotice = vendor.getByRole("article", { name: "Order · Accepted", exact: true });
     await orderNotice.getByRole("link", { name: "Open record" }).click();
     await expect(vendor).toHaveURL(/workspace\/orders\?business=.+&focus=.+/);
     await vendor.reload();

@@ -81,7 +81,9 @@ export function PaymentMethodCard({
   copyLabel,
   onCopy,
   className,
+  language,
 }: {
+  language?: "en" | "fr";
   type: string;
   recipientName: string;
   paymentNumber: string;
@@ -93,6 +95,7 @@ export function PaymentMethodCard({
 }) {
   const brand = brandOf(type);
 
+  const dialCode = type === "MTN_MOMO" ? "*126#" : type === "ORANGE_MONEY" ? "#150#" : null;
   const content = (
     <>
       <div className="flex items-center gap-2.5 px-3.5 pt-3">
@@ -102,6 +105,12 @@ export function PaymentMethodCard({
             Mobile Money
           </p>
           <p className="truncate text-[13px] font-semibold leading-tight">{brand.name}</p>
+          {language && dialCode && (
+            <p className="mt-1 text-xs">
+              {language === "fr" ? "Composez" : "Dial"}{" "}
+              <strong className="font-mono">{dialCode}</strong>
+            </p>
+          )}
         </div>
         {onSelect && (
           <span

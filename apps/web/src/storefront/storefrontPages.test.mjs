@@ -396,7 +396,7 @@ test("customer tracking page renders the translated order progress", async () =>
   assert.match(html, /Nouvelle/);
   assert.match(html, /Non planifiée/);
   assert.match(html, /Montant à payer/);
-  assert.match(html, /Reçu de paiement/);
+  assert.match(html, /Capture du paiement/);
   assert.match(html, /Envoyer la preuve de paiement/);
 });
 
@@ -445,7 +445,7 @@ test("customer tracking renders verified and rejected payment states in French",
   ]);
   const verified = renderToStaticMarkup(React.createElement(verifiedPage));
   assert.match(verified, /Paiement vérifié/);
-  assert.doesNotMatch(verified, /Reçu de paiement/);
+  assert.doesNotMatch(verified, /Capture du paiement/);
 
   const rejectedPage = await loadPage("./OrderTrackingPage.tsx", [
     {
@@ -469,7 +469,7 @@ test("customer tracking renders verified and rejected payment states in French",
   const rejected = renderToStaticMarkup(React.createElement(rejectedPage));
   assert.match(rejected, /Paiement refusé/);
   assert.match(rejected, /Montant incorrect/);
-  assert.match(rejected, /Reçu de paiement/);
+  assert.match(rejected, /Capture du paiement/);
 });
 
 test("vendor payment queue shows the customer order reference and review actions in French", async () => {
@@ -492,7 +492,6 @@ test("vendor payment queue shows the customer order reference and review actions
         recipientName: "Grace Fashion",
         paymentNumber: "677000000",
         amount: 24000,
-        transactionReference: "TX-123",
         status: "SUBMITTED",
         rejectionReason: null,
       },

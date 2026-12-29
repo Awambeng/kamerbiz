@@ -38,6 +38,9 @@ class CheckoutReservationIntegrationTest {
   @Autowired private NotificationController notifications;
   @Autowired private JdbcTemplate jdbc;
 
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  private software.amazon.awssdk.services.s3.S3Client storage;
+
   private BusinessService.BusinessResponse business;
   private Product product;
   private PaymentService.PaymentMethodView method;
@@ -71,15 +74,37 @@ class CheckoutReservationIntegrationTest {
   }
 
   @Test
-  void withdrawalChargeIsIncludedInQuoteAndFrozenForExistingOrders() {
+  void newOrdersExcludeNetworkChargesAndExistingSnapshotsRemainUnchanged() {
+    jdbc.update("UPDATE product SET stock_quantity=3 WHERE id=?", product.getId());
     payments.saveMethod(
         vendor, business.id(), "MTN_MOMO", "Recipient", "000000000", true, new BigDecimal("300"));
     assertThat(payments.publicMethods(business.slug()).getFirst().withdrawalFee())
+        .isEqualByComparingTo("0");
+    var placed = orders.create(business.slug(), request(null));
+    assertThat(placed.total()).isEqualByComparingTo("25000");
+    assertThat(placed.withdrawalFee()).isEqualByComparingTo("0");
+    // Simulate a persisted pre-policy order; changing settings must not rewrite it.
+    jdbc.update(
+        "UPDATE customer_order SET withdrawal_fee=300,total_amount=25300 WHERE reference=?",
+        placed.reference());
+    payments.saveMethod(
+        vendor, business.id(), "MTN_MOMO", "Recipient", "000000000", true, new BigDecimal("900"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT withdrawal_fee FROM customer_order WHERE reference=?",
+                BigDecimal.class,
+                placed.reference()))
         .isEqualByComparingTo("300");
-    assertThatThrownBy(() -> orders.create(business.slug(), request(null)))
-        .isInstanceOf(ResponseStatusException.class)
-        .hasMessageContaining("TOTAL_CHANGED");
-    var request =
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT total_amount FROM customer_order WHERE reference=?",
+                BigDecimal.class,
+                placed.reference()))
+        .isEqualByComparingTo("25300");
+    var next = orders.create(business.slug(), request(null));
+    assertThat(next.total()).isEqualByComparingTo("25000");
+    assertThat(next.withdrawalFee()).isEqualByComparingTo("0");
+    var withOldCharge =
         new OrderService.CreateOrderRequest(
             "Shopper",
             "000000000",
@@ -89,28 +114,10 @@ class CheckoutReservationIntegrationTest {
             List.of(new OrderService.OrderLine(product.getId(), 1)),
             null,
             method.id(),
-            new BigDecimal("25300"));
-    var placed = orders.create(business.slug(), request);
-    assertThat(placed.total()).isEqualByComparingTo("25300");
-    assertThat(placed.withdrawalFee()).isEqualByComparingTo("300");
-    payments.saveMethod(
-        vendor, business.id(), "MTN_MOMO", "Recipient", "000000000", true, new BigDecimal("900"));
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT withdrawal_fee FROM customer_order WHERE reference=?",
-                BigDecimal.class,
-                placed.reference()))
-        .isEqualByComparingTo("300");
-    assertThatThrownBy(() ->
-            payments.saveMethod(
-                vendor,
-                business.id(),
-                "MTN_MOMO",
-                "Recipient",
-                "000000000",
-                true,
-                new BigDecimal("-1")))
-        .isInstanceOf(ResponseStatusException.class);
+            new BigDecimal("25900"));
+    assertThatThrownBy(() -> orders.create(business.slug(), withOldCharge))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("TOTAL_CHANGED");
   }
 
   @Test
@@ -188,8 +195,8 @@ class CheckoutReservationIntegrationTest {
     payments.saveMethod(vendor, business.id(), "MTN_MOMO", "Updated recipient", "000000001", false);
     assertThat(payments.methodsForOrder(token).getFirst().recipientName())
         .isEqualTo("Original recipient");
-    var evidence = payments.submit(token, method.id(), "DEMO-12345", null);
-    assertThat(evidence.hasEvidence()).isFalse();
+    var evidence = payments.submit(token, method.id(), receipt());
+    assertThat(evidence.hasEvidence()).isTrue();
     assertThat(evidence.status()).isEqualTo("SUBMITTED");
     assertThatThrownBy(() -> orders.cancelReservation(token))
         .isInstanceOf(ResponseStatusException.class);
@@ -202,7 +209,13 @@ class CheckoutReservationIntegrationTest {
   void notificationTargetsResolveOnlyWhileTheRecipientHasBusinessAccess() {
     var placed = orders.create(business.slug(), request("4".repeat(64)));
     var order = orders.list(vendor, business.id()).getFirst();
-    var evidence = payments.submit(placed.trackingUrl().substring(7), method.id(), "INBOX", null);
+    var evidence = payments.submit(placed.trackingUrl().substring(7), method.id(), receipt());
+    // An unpaid hold stays quiet; the payment and the accepted order tell the vendor.
+    assertThat(notifications.list(vendor, 0))
+        .filteredOn(row -> placed.reference().equals(row.get("reference")))
+        .extracting(row -> row.get("destination"))
+        .containsOnly("/workspace/payments?business=" + business.id() + "&focus=" + order.id());
+    payments.review(vendor, business.id(), evidence.id(), "VERIFIED", null);
     String query = "?business=" + business.id() + "&focus=" + order.id();
     assertThat(notifications.list(vendor, 0))
         .filteredOn(row -> placed.reference().equals(row.get("reference")))
@@ -226,7 +239,7 @@ class CheckoutReservationIntegrationTest {
   void salesPeriodUsesCameroonOrderDatesAndPendingCountTracksReview() {
     var placed = orders.create(business.slug(), request("3".repeat(64)));
     String token = placed.trackingUrl().substring(7);
-    var evidence = payments.submit(token, method.id(), "PERIOD-CHECK", null);
+    var evidence = payments.submit(token, method.id(), receipt());
     assertThat(report.pendingPayments(vendor, business.id()).count()).isOne();
     for (var period : VendorSalesReport.Period.values()) {
       assertThat(report.summary(vendor, business.id(), period).netRevenue()).isZero();
@@ -341,7 +354,7 @@ class CheckoutReservationIntegrationTest {
             UUID.class,
             created.reference());
     assertThat(payments.methodsForOrder(token)).isEmpty();
-    assertThatThrownBy(() -> payments.submit(token, method.id(), "DEMO-LATE", null))
+    assertThatThrownBy(() -> payments.submit(token, method.id(), receipt()))
         .isInstanceOf(ResponseStatusException.class);
     orders.expireReservation(orderId, Instant.now());
     assertThat(orders.track(token).status()).isEqualTo("EXPIRED");
@@ -413,7 +426,7 @@ class CheckoutReservationIntegrationTest {
     assertThatThrownBy(() -> refunds.record(vendor, businessId, order.id(), credit))
         .isInstanceOf(ResponseStatusException.class)
         .hasMessageContaining("verified");
-    var proof = payments.submit(token, method.id(), "EXAMPLE-sale", null);
+    var proof = payments.submit(token, method.id(), receipt());
     payments.review(vendor, businessId, proof.id(), "VERIFIED", null);
     var barrier = new CyclicBarrier(2);
     try (var executor = Executors.newFixedThreadPool(2)) {
@@ -529,7 +542,7 @@ class CheckoutReservationIntegrationTest {
             method.id(),
             new BigDecimal("26500"));
     String token = orders.create(business.slug(), req).trackingUrl().substring("/track/".length());
-    var proof = payments.submit(token, method.id(), "EXAMPLE-delivery", null);
+    var proof = payments.submit(token, method.id(), receipt());
     payments.review(vendor, business.id(), proof.id(), "VERIFIED", null);
     orders.fulfil(vendor, business.id(), proof.orderId(), "DISPATCHED");
     orders.fulfil(vendor, business.id(), proof.orderId(), "DELIVERED");
@@ -561,15 +574,14 @@ class CheckoutReservationIntegrationTest {
   }
 
   @Test
-  void vendorSeesReusedReferencesAcrossOrdersAndRejectedStockExpires() {
+  void vendorSeesReusedReceiptsAcrossOrdersAndRejectedStockExpires() {
     jdbc.update("update product set stock_quantity=2 where id=?", product.getId());
     String first =
         orders.create(business.slug(), request(null)).trackingUrl().substring("/track/".length());
     String second =
         orders.create(business.slug(), request(null)).trackingUrl().substring("/track/".length());
-    var evidence = payments.submit(first, method.id(), "EXAMPLE-same", null);
-    assertThat(payments.submit(second, method.id(), "example-same", null).duplicateEvidence())
-        .isFalse();
+    var evidence = payments.submit(first, method.id(), receipt());
+    assertThat(payments.submit(second, method.id(), receipt()).duplicateEvidence()).isFalse();
     assertThat(payments.list(vendor, business.id()))
         .hasSize(2)
         .allMatch(PaymentService.PaymentSubmissionView::duplicateEvidence);
@@ -588,7 +600,7 @@ class CheckoutReservationIntegrationTest {
   void stockOnlyReturnRestocksOnceWithoutRecordingCash() {
     String token =
         orders.create(business.slug(), request(null)).trackingUrl().substring("/track/".length());
-    var proof = payments.submit(token, method.id(), "EXAMPLE-stock-return", null);
+    var proof = payments.submit(token, method.id(), receipt());
     payments.review(vendor, business.id(), proof.id(), "VERIFIED", null);
     orders.fulfil(vendor, business.id(), proof.orderId(), "READY_FOR_PICKUP");
     orders.fulfil(vendor, business.id(), proof.orderId(), "COMPLETED");
@@ -620,13 +632,13 @@ class CheckoutReservationIntegrationTest {
     jdbc.update(
         "update product set archived=true where business_id=? and product_code='HIDDEN'",
         businessId);
-    for (String reference : List.of("RECENT", "OLD", "PENDING")) {
+    for (String label : List.of("RECENT", "OLD", "PENDING")) {
       String token =
           orders.create(business.slug(), request(null)).trackingUrl().substring("/track/".length());
-      var proof = payments.submit(token, method.id(), reference, null);
-      if (!reference.equals("PENDING"))
+      var proof = payments.submit(token, method.id(), receipt());
+      if (!label.equals("PENDING"))
         payments.review(vendor, businessId, proof.id(), "VERIFIED", null);
-      if (reference.equals("OLD"))
+      if (label.equals("OLD"))
         jdbc.update(
             "update customer_order set created_at=now()-interval '31 days' where id=?",
             proof.orderId());
@@ -641,6 +653,47 @@ class CheckoutReservationIntegrationTest {
     assertThat(overview.attentionProducts())
         .extracting(VendorSalesReport.StockAlert::name)
         .containsExactly("Midi dress");
+  }
+
+  @Test
+  void unpaidHoldsStayOutOfTheVendorQueueAndOnePhoneKeepsThree() {
+    jdbc.update("update product set stock_quantity=10 where id=?", product.getId());
+    var first = orders.create(business.slug(), request(null));
+    orders.create(business.slug(), request(null));
+    orders.create(business.slug(), request(null));
+    assertThatThrownBy(() -> orders.create(business.slug(), request(null)))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            error -> {
+              assertThat(error.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+              assertThat(error.getReason()).isEqualTo("TOO_MANY_PENDING_ORDERS");
+            });
+
+    assertThat(orders.page(vendor, business.id(), 0).entries()).isEmpty();
+    assertThat(orders.page(vendor, business.id(), 0, null, "", "NEW").entries()).isEmpty();
+    assertThat(report.overview(vendor, business.id()).newOrders()).isZero();
+    assertThat(report.overview(vendor, business.id()).recentOrders()).isEmpty();
+    var held = orders.list(vendor, business.id()).getFirst();
+    assertThat(orders.page(vendor, business.id(), 0, held.id()).entries())
+        .extracting(OrderService.VendorOrderResponse::reference)
+        .containsExactly(held.reference());
+
+    payments.submit(first.trackingUrl().substring("/track/".length()), method.id(), receipt());
+    assertThat(orders.page(vendor, business.id(), 0).entries())
+        .extracting(OrderService.VendorOrderResponse::reference)
+        .containsExactly(first.reference());
+    assertThat(report.overview(vendor, business.id()).newOrders()).isOne();
+    assertThat(report.overview(vendor, business.id()).recentOrders()).hasSize(1);
+  }
+
+  static final byte[] RECEIPT_BYTES =
+      java.util.Base64.getDecoder()
+          .decode(
+              "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC");
+
+  static org.springframework.mock.web.MockMultipartFile receipt() {
+    return new org.springframework.mock.web.MockMultipartFile(
+        "evidence", "receipt.png", "image/png", RECEIPT_BYTES);
   }
 
   private OrderService.OrderCreated tryCheckout(CyclicBarrier start) throws Exception {
