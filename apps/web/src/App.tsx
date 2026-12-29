@@ -1146,6 +1146,7 @@ function BusinessWorkspace() {
                 <ProductPage
                   key={selected.id}
                   businessId={selected.id}
+                  storeSlug={selected.slug}
                   role={selected.role}
                   language={language}
                   onCommission={

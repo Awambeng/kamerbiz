@@ -1,6 +1,7 @@
 import { request, requestErrorStatus } from "../network/request.mjs";
 import { PublicVerificationBadge } from "./VerificationBadge";
 import ProductGallery from "./ProductGallery";
+import StockAlertForm from "./StockAlertForm";
 import { decimalAmount, displayAmount, minorUnits } from "./checkoutAmounts.mjs";
 import { useLanguage } from "../lib/language";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
@@ -45,6 +46,7 @@ type Product = {
   stockQuantity: number;
   imageUrl: string | null;
   imageUrls?: string[];
+  stockAlertsAvailable?: boolean;
 };
 
 type PaymentMethod = { id: string; type: string; withdrawalFee?: number };
@@ -310,6 +312,8 @@ export default function StorefrontPage() {
   const reservationRequest = useRef<{ payload: string; token: string } | null>(null);
   const [shareOrder, setShareOrder] = useState<ShareableOrder | null>(null);
   const [failedImages, setFailedImages] = useState(new Set<string>());
+  const [directProduct, setDirectProduct] = useState<Product | null>(null);
+  const [directLoading, setDirectLoading] = useState(false);
   const storeEndpoint = `/api/v1/public/stores/${encodeURIComponent(slug)}`;
   const resumeKey = `kamerbiz-checkout:${slug}`;
 
@@ -393,6 +397,38 @@ export default function StorefrontPage() {
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
 
+  const storeLoaded = Boolean(store);
+  const productListed = store?.products.some((item) => item.id === productId) ?? false;
+  useEffect(() => {
+    let active = true;
+    const abort = new AbortController();
+    setDirectProduct(null);
+    if (!productId || !storeLoaded || productListed) {
+      setDirectLoading(false);
+      return;
+    }
+    setDirectLoading(true);
+    request(`${storeEndpoint}/products/${encodeURIComponent(productId)}`, {
+      cache: "no-store",
+      signal: abort.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        return (await response.json()) as Product;
+      })
+      .then((result) => {
+        if (active) setDirectProduct(result);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setDirectLoading(false);
+      });
+    return () => {
+      active = false;
+      abort.abort();
+    };
+  }, [productId, storeLoaded, productListed, storeEndpoint]);
+
   const products = (store?.products ?? []).filter((product) => product.stockQuantity > 0);
   const categories = products.reduce<{ name: string; count: number }[]>((list, product) => {
     const name = product.category?.trim();
@@ -402,7 +438,9 @@ export default function StorefrontPage() {
     else list.push({ name, count: 1 });
     return list;
   }, []);
-  const activeProduct = products.find((product) => product.id === productId) ?? null;
+  const activeProduct =
+    products.find((product) => product.id === productId) ??
+    (directProduct?.id === productId ? directProduct : null);
 
   useEffect(() => {
     if (!store) return;
@@ -1059,6 +1097,12 @@ export default function StorefrontPage() {
   }
 
   if (productId) {
+    if (directLoading)
+      return (
+        <main className="grid min-h-screen place-items-center bg-background">
+          <p role="status">{t.loading}</p>
+        </main>
+      );
     if (!activeProduct) {
       return (
         <main className="surface-paper flex min-h-screen flex-col">
@@ -1172,62 +1216,69 @@ export default function StorefrontPage() {
                 </p>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-end gap-3 border-t border-border/70 pt-5">
-                <div>
-                  <p className="mb-1.5 text-[11px] font-semibold text-muted-foreground">
-                    {t.quantity}
-                  </p>
-                  <div className="flex h-11 items-center rounded-full border border-input bg-card">
-                    <button
-                      type="button"
-                      aria-label={t.decrease}
-                      className="grid h-full w-10 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-                      disabled={quantity <= 1}
-                      onClick={() => setQuantity((current) => Math.max(1, current - 1))}
-                    >
-                      <Minus className="size-4" aria-hidden="true" />
-                    </button>
-                    <span className="w-8 text-center text-sm font-semibold tabular-nums">
-                      {quantity}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={t.increase}
-                      className="grid h-full w-10 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-                      disabled={quantity >= Math.min(activeProduct.stockQuantity, 100)}
-                      onClick={() =>
-                        setQuantity((current) =>
-                          Math.min(activeProduct.stockQuantity, 100, current + 1),
-                        )
-                      }
-                    >
-                      <Plus className="size-4" aria-hidden="true" />
-                    </button>
+              {activeProduct.stockQuantity > 0 && (
+                <div className="mt-6 flex flex-wrap items-end gap-3 border-t border-border/70 pt-5">
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold text-muted-foreground">
+                      {t.quantity}
+                    </p>
+                    <div className="flex h-11 items-center rounded-full border border-input bg-card">
+                      <button
+                        type="button"
+                        aria-label={t.decrease}
+                        className="grid h-full w-10 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+                        disabled={quantity <= 1}
+                        onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+                      >
+                        <Minus className="size-4" aria-hidden="true" />
+                      </button>
+                      <span className="w-8 text-center text-sm font-semibold tabular-nums">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={t.increase}
+                        className="grid h-full w-10 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+                        disabled={quantity >= Math.min(activeProduct.stockQuantity, 100)}
+                        onClick={() =>
+                          setQuantity((current) =>
+                            Math.min(activeProduct.stockQuantity, 100, current + 1),
+                          )
+                        }
+                      >
+                        <Plus className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
+                  <Button
+                    size="lg"
+                    variant="accent"
+                    className="flex-1 rounded-full sm:flex-none"
+                    disabled={activeProduct.stockQuantity < 1}
+                    onClick={() => openCheckout({ id: activeProduct.id, quantity })}
+                  >
+                    {t.buyNow}
+                    <ArrowRight aria-hidden="true" />
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="min-w-[12rem] flex-1 rounded-full sm:flex-none"
+                    disabled={
+                      activeProduct.stockQuantity < 1 ||
+                      (cart[activeProduct.id] ?? 0) + quantity > activeProduct.stockQuantity
+                    }
+                    onClick={() => addToCart(activeProduct, quantity)}
+                  >
+                    <ShoppingBag className="size-4" aria-hidden="true" />
+                    {activeProduct.stockQuantity < 1 ? t.soldOut : t.addLong}
+                  </Button>
                 </div>
-                <Button
-                  size="lg"
-                  variant="accent"
-                  className="flex-1 rounded-full sm:flex-none"
-                  onClick={() => openCheckout({ id: activeProduct.id, quantity })}
-                >
-                  {t.buyNow}
-                  <ArrowRight aria-hidden="true" />
-                </Button>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="min-w-[12rem] flex-1 rounded-full sm:flex-none"
-                  disabled={
-                    activeProduct.stockQuantity < 1 ||
-                    (cart[activeProduct.id] ?? 0) + quantity > activeProduct.stockQuantity
-                  }
-                  onClick={() => addToCart(activeProduct, quantity)}
-                >
-                  <ShoppingBag className="size-4" aria-hidden="true" />
-                  {activeProduct.stockQuantity < 1 ? t.soldOut : t.addLong}
-                </Button>
-              </div>
+              )}
+
+              {activeProduct.stockQuantity < 1 && activeProduct.stockAlertsAvailable && (
+                <StockAlertForm slug={slug} productId={activeProduct.id} language={lang} />
+              )}
 
               <div className="mt-6 rounded-2xl border border-border/70 bg-card/70 p-4">
                 <p className="text-sm font-semibold">{t.contactStore}</p>
