@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { useLanguage } from "@/lib/language";
 import { displayAmount, minorUnits } from "./checkoutAmounts.mjs";
+import { rememberStore, rememberAgent } from "./recentStores.mjs";
 type Product = {
   productId: string;
   name: string;
@@ -58,6 +59,7 @@ export default function AgentStorefrontPage() {
         if (current) {
           setResult({ value });
           document.title = value.name + " · KamerBiz";
+          rememberStore(value.name, "/agents/" + slug);
         }
       })
       .catch(() => {
@@ -87,6 +89,8 @@ export default function AgentStorefrontPage() {
         !target.pathname.startsWith("/store/")
       )
         throw new Error();
+      const storePath = target.pathname.split("/").slice(0, 3).join("/");
+      rememberAgent(storePath, slug);
       window.location.assign(target.href);
     } catch {
       setVisitFailed(true);
@@ -96,7 +100,7 @@ export default function AgentStorefrontPage() {
   }
   const profile = result?.value;
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="agent-storefront min-h-screen bg-background text-foreground">
       <header className="border-b bg-card">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <a href="/" aria-label={fr ? "Accueil KamerBiz" : "KamerBiz home"}>
@@ -263,7 +267,7 @@ export default function AgentStorefrontPage() {
                         asChild
                         size="sm"
                         variant="outline"
-                        className="mt-1 w-full"
+                        className="mt-1 h-auto min-h-11 w-full whitespace-normal text-center"
                         disabled={Boolean(busy)}
                       >
                         <a
@@ -286,7 +290,7 @@ export default function AgentStorefrontPage() {
             {(page > 0 || profile.hasNext) && (
               <nav
                 aria-label={fr ? "Pages de la sélection" : "Selection pages"}
-                className="flex justify-center gap-2"
+                className="flex flex-wrap justify-center gap-2"
               >
                 <Button
                   variant="outline"

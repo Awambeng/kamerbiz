@@ -32,6 +32,7 @@ import AccountSettings from "./account/AccountSettings";
 import LandingContent from "./landing/LandingContent";
 import LandingHero from "./landing/LandingHero";
 import LandingSurface from "./landing/LandingSurface";
+import RecentStores from "./storefront/RecentStores";
 import { ProfileLogoUpload } from "./components/ProfileLogoUpload";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
@@ -779,6 +780,7 @@ function BusinessWorkspace() {
         </header>
 
         <main id="homepage-main" className="flex-1">
+          <RecentStores language={language} />
           <LandingHero
             language={language}
             agent={location.agent}

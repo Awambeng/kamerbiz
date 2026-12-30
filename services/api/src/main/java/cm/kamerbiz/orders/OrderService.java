@@ -305,6 +305,41 @@ public class OrderService {
   }
 
   @Transactional(readOnly = true)
+  public ReceiptResponse receipt(String token) {
+    CustomerOrder order =
+        orders
+            .findByTrackingTokenHash(hashToken(token))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if ("UNPAID".equals(order.getPaymentStatus()))
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    BusinessAccount business = businesses.findById(order.getBusinessId()).orElseThrow();
+    var lines = items.findAllByOrderId(order.getId());
+    BigDecimal subtotal =
+        lines.stream()
+            .map(CustomerOrderItem::getLineTotal)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    return new ReceiptResponse(
+        business.getName(),
+        business.getSlug(),
+        order.getReference(),
+        order.getTotalAmount(),
+        order.getCreatedAt(),
+        order.getCustomerName(),
+        order.getTotalAmount().subtract(subtotal).subtract(order.getWithdrawalFee()),
+        order.getWithdrawalFee(),
+        order.publicStatusUrl(),
+        lines.stream()
+            .map(item ->
+                new OrderItemResponse(
+                    item.getId(),
+                    item.getProductName(),
+                    item.getUnitPrice(),
+                    item.getQuantity(),
+                    item.getLineTotal()))
+            .toList());
+  }
+
+  @Transactional(readOnly = true)
   public TrackingResponse sharedStatus(UUID key) {
     return statusResponse(
         orders
@@ -319,7 +354,8 @@ public class OrderService {
         order.getFulfilmentStatus(),
         order.getPaymentStatus(),
         order.getReservationExpiresAt(),
-        order.getRefundedAmount());
+        order.getRefundedAmount(),
+        businesses.findById(order.getBusinessId()).orElseThrow().getSlug());
   }
 
   @Transactional(readOnly = true)
@@ -558,7 +594,20 @@ public class OrderService {
       String fulfilmentStatus,
       String paymentStatus,
       Instant reservationExpiresAt,
-      BigDecimal refundedAmount) {}
+      BigDecimal refundedAmount,
+      String storeSlug) {}
+
+  public record ReceiptResponse(
+      String storeName,
+      String storeSlug,
+      String reference,
+      BigDecimal total,
+      Instant createdAt,
+      String customerName,
+      BigDecimal deliveryFee,
+      BigDecimal withdrawalFee,
+      String statusUrl,
+      List<OrderItemResponse> items) {}
 
   public record OrderItemResponse(
       UUID id, String name, BigDecimal unitPrice, int quantity, BigDecimal total) {}

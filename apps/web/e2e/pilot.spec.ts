@@ -780,6 +780,18 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await guest.getByText("Pickup", { exact: true }).first().click();
     await guest.getByRole("button", { name: "Continue to payment" }).click();
     await expect(guest.getByRole("link", { name: "Open WhatsApp" })).toHaveCount(0);
+    await expect(guest.getByRole("button", { name: "Download receipt", exact: true })).toHaveCount(
+      0,
+    );
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",
+      "base64",
+    );
+    await guest
+      .getByLabel(/Payment screenshot/)
+      .setInputFiles({ name: "synthetic-receipt.png", mimeType: "image/png", buffer: png });
+    await guest.getByRole("button", { name: "Submit payment for review" }).click();
+    await expect(guest.getByRole("heading", { name: "Payment under review" })).toBeVisible();
     const receiptDownload = guest.waitForEvent("download");
     await guest.getByRole("button", { name: "Download receipt", exact: true }).click();
     const receiptFile = await receiptDownload;
@@ -791,23 +803,22 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     expect(new URL(sharedUrl).pathname).toMatch(/^\/order-status\//);
     const statusPage = await guest.context().newPage();
     await statusPage.goto(sharedUrl);
-    await expect(statusPage.getByText("Payment not submitted")).toBeVisible();
+    await expect(statusPage.getByText(/Payment submitted/)).toBeVisible();
     await expect(statusPage.getByRole("button", { name: "Cancel unpaid checkout" })).toHaveCount(0);
-    const png = Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWJSCbL9D8JMDFAAAAAA//+iu436AAAABklEQVQDACuSA2kghaXwAAAAAElFTkSuQmCC",
-      "base64",
-    );
-    await guest
-      .getByLabel(/Payment screenshot/)
-      .setInputFiles({ name: "synthetic-receipt.png", mimeType: "image/png", buffer: png });
-    await guest.getByRole("button", { name: "Submit payment for review" }).click();
-    await expect(guest.getByRole("heading", { name: "Payment under review" })).toBeVisible();
+
     await expect(
       guest.getByRole("button", { name: "Download receipt", exact: true }),
     ).toBeVisible();
     await expect(guest.getByRole("link", { name: "Open WhatsApp" })).toHaveCount(0);
     await guest.getByRole("link", { name: "Track your order" }).click();
     await expect(guest.getByText("KB-", { exact: false }).first()).toBeVisible();
+    await expect(
+      guest.getByRole("button", { name: "Download receipt", exact: true }),
+    ).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Back to store", exact: true })).toHaveAttribute(
+      "href",
+      /\/store\//,
+    );
     await agent.getByRole("button", { name: "My activity" }).click();
     await expect(
       agent
@@ -831,6 +842,14 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await vendor.getByRole("button", { name: "View receipt" }).click();
     await expect(vendor.getByRole("dialog", { name: "View receipt" }).locator("img")).toBeVisible();
     await vendor.keyboard.press("Escape");
+    await vendor.getByRole("button", { name: "Reject payment", exact: true }).click();
+    await expect(vendor.getByRole("button", { name: "Confirm payment", exact: true })).toHaveCount(
+      0,
+    );
+    await expect(
+      vendor.getByRole("button", { name: "Confirm rejection", exact: true }),
+    ).toBeDisabled();
+    await vendor.getByRole("button", { name: "Cancel rejection", exact: true }).click();
     await vendor.getByRole("button", { name: "Confirm payment" }).click();
     await vendor.getByRole("link", { name: "Show full list" }).click();
     const paidOrder = (await vendor
@@ -853,14 +872,14 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await vendor.getByRole("button", { name: "Notifications", exact: true }).click();
     await expect(
       vendor.getByRole("button", { name: "Notifications", exact: true }),
-    ).toHaveAttribute("aria-description", /[1-9]/);
+    ).not.toHaveAttribute("aria-description", /[1-9]/);
     await expect(paymentNotice.getByRole("link", { name: "Open record" })).toBeVisible();
     await expect(paymentNotice.getByRole("button", { name: "Mark as read" })).toHaveCount(0);
-    await vendor.getByRole("button", { name: "Mark all as read" }).click();
     await expect(vendor.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
-    const orderNotice = vendor.getByRole("article", { name: "Order · Accepted", exact: true });
-    await orderNotice.getByRole("link", { name: "Open record" }).click();
-    await expect(vendor).toHaveURL(/workspace\/orders\?business=.+&focus=.+/);
+    await expect(
+      vendor.getByRole("article", { name: "Order · Accepted", exact: true }),
+    ).toHaveCount(0);
+    await vendor.getByRole("button", { name: "Orders", exact: true }).click();
     await vendor.reload();
     await vendor
       .getByRole("table", { name: "Orders" })
@@ -1006,7 +1025,6 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await expect(
       vendor.getByRole("img", { name: "Payment proof preview", exact: true }),
     ).toBeVisible();
-    await vendor.getByLabel("Transfer reference").fill("PAY-" + id);
     await vendor.getByLabel("Payment date").fill(new Date().toISOString().slice(0, 10));
     await vendor.getByRole("button", { name: "Save record" }).click();
     await expect(
@@ -1030,7 +1048,10 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
     await agent.getByRole("button", { name: "Save response", exact: true }).click();
     await expect(agent.getByText("Receipt confirmed", { exact: true }).first()).toBeVisible();
 
-    await expect(agent.getByText(new RegExp("PAY-" + id))).toBeVisible();
+    const focusedPayout = new URL(agent.url()).searchParams.get("focus")!;
+    await expect(
+      agent.getByRole("button", { name: focusedPayout.slice(0, 8), exact: true }),
+    ).toBeVisible();
     await vendor.getByRole("button", { name: "Orders", exact: true }).click();
     await vendor.getByLabel("Find an order").fill("677000007");
     await vendor.getByRole("button", { name: "Search", exact: true }).click();
@@ -1069,11 +1090,10 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
         .filter({ hasText: /^Disputed$/ }),
     ).toBeVisible();
     await vendor.getByRole("button", { name: "Notifications", exact: true }).click();
-    await vendor
-      .getByRole("article", { name: "Commission · Disputed", exact: true })
-      .getByRole("link", { name: "Open record" })
-      .click();
-    await expect(vendor).toHaveURL(/workspace\/commissions\?business=.+&focus=.+/);
+    await expect(
+      vendor.getByRole("article", { name: "Commission · Disputed", exact: true }),
+    ).toHaveCount(0);
+    await vendor.getByRole("button", { name: "Agent commissions", exact: true }).click();
     await expect(
       vendor
         .getByRole("table", { name: "Commissions", exact: true })
@@ -1081,13 +1101,52 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
         .filter({ hasText: /^Disputed$/ }),
     ).toBeVisible();
     await agent.reload();
-    await agent.getByRole("button", { name: "My activity", exact: true }).click();
+    await agent.getByRole("button", { name: "Notifications", exact: true }).click();
+    await agent
+      .getByRole("article", { name: "Commission · Disputed", exact: true })
+      .getByRole("link", { name: "Open record" })
+      .click();
+    await expect(agent).toHaveURL(/tab=activity&focus=.+/);
     await expect(
       agent
         .getByRole("table", { name: "Commissions", exact: true })
         .locator("span")
         .filter({ hasText: /^Disputed$/ }),
     ).toBeVisible();
+    await vendor
+      .getByRole("table", { name: "Commissions", exact: true })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
+    const vendorResolution = vendor.getByRole("region", { name: "Resolve together" });
+    await vendorResolution
+      .getByLabel("Resolution note")
+      .fill("Agreed after discussing the returned sale");
+    await vendorResolution.getByRole("button", { name: "Propose resolution", exact: true }).click();
+    await expect(vendorResolution.getByText("Waiting for the other party.")).toBeVisible();
+    await expect(vendorResolution.getByRole("button", { name: "Accept resolution" })).toHaveCount(
+      0,
+    );
+    await agent.setViewportSize({ width: 390, height: 844 });
+    await agent.reload();
+    const agentResolution = agent.getByRole("region", { name: "Resolve together" });
+    await expect(agentResolution).toContainText("Agreed after discussing the returned sale");
+    expect(await agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await agent.screenshot({
+      path: test.info().outputPath("dispute-resolution-mobile.png"),
+      fullPage: true,
+    });
+    await agentResolution.getByRole("button", { name: "Accept resolution", exact: true }).click();
+    await expect(
+      agent
+        .getByRole("table", { name: "Commissions", exact: true })
+        .getByText("Reversed", { exact: true })
+        .first(),
+    ).toBeVisible();
+    await expect(agent.getByText("Payout recorded", { exact: true })).toBeVisible();
+    await agent.getByText("Resolution history", { exact: true }).click();
+    await expect(agentResolution).toContainText("Accepted");
   } finally {
     await agentContext.close();
     await customerContext.close();
@@ -1296,6 +1355,23 @@ test("owner invites a manager, grants reporting and removes access", async ({
     await owner.getByLabel("Email address").fill(process.env.E2E_ADMIN_EMAIL!);
     await owner.getByRole("combobox", { name: "Role", exact: true }).selectOption("MANAGER");
     await owner.getByRole("button", { name: "Create invitation" }).click();
+    await owner.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async (value: string) => {
+            Object.assign(window, { copiedInvitation: value });
+          },
+        },
+      }),
+    );
+    await owner.getByRole("button", { name: "Copy invitation link", exact: true }).click();
+    await expect(owner.getByRole("button", { name: "Link copied", exact: true })).toBeVisible();
+    expect(
+      await owner.evaluate(
+        () => (window as unknown as { copiedInvitation: string }).copiedInvitation,
+      ),
+    ).toBe(await owner.getByLabel("Share this invitation link (7 days)").inputValue());
     await manager.goto(await owner.getByLabel("Share this invitation link (7 days)").inputValue());
     await manager.getByRole("button", { name: "Sign in", exact: true }).click();
     await manager.locator("input[name=username]").fill(process.env.E2E_ADMIN_EMAIL!);
@@ -1656,7 +1732,6 @@ test("settlement schedules and agent receipt responses preserve separate financi
     await agent.goto(agentLedger);
     await owner.getByRole("button", { name: "Record a batch payout (1)", exact: true }).click();
     await owner.getByRole("combobox", { name: "Payment method", exact: true }).selectOption("CASH");
-    await owner.getByLabel("Transfer reference", { exact: true }).fill("SETTLEMENT-" + id);
     const parts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Africa/Douala",
       year: "numeric",
@@ -1667,13 +1742,20 @@ test("settlement schedules and agent receipt responses preserve separate financi
       .map((type) => parts.find((part) => part.type === type)!.value)
       .join("-");
     await owner.getByLabel("Payment date", { exact: true }).fill(today);
+    const payoutResponse = owner.waitForResponse(
+      (response) =>
+        response.url().endsWith("/payouts") &&
+        response.request().method() === "POST" &&
+        response.ok(),
+    );
     await owner.getByRole("button", { name: "Save record", exact: true }).click();
+    const payoutLabel = ((await (await payoutResponse).json()) as { id: string }).id.slice(0, 8);
     await expect(owner.getByRole("table", { name: "Commissions", exact: true })).toContainText(
       "Paid",
     );
     await owner.getByRole("button", { name: "Payout history", exact: true }).click();
     await expect(owner.getByText("Awaiting agent confirmation", { exact: true })).toBeVisible();
-    await owner.getByText("SETTLEMENT-" + id, { exact: true }).click();
+    await owner.getByRole("button", { name: payoutLabel, exact: true }).click();
     const historyProof = owner.getByLabel("Attach payment proof (up to 2 MB)");
     await historyProof.setInputFiles({
       name: "spoofed.png",
@@ -1705,7 +1787,7 @@ test("settlement schedules and agent receipt responses preserve separate financi
       await owner.evaluate(() => (window as unknown as { proofExecuted?: boolean }).proofExecuted),
     ).toBeUndefined();
     await agent.getByRole("button", { name: "Payout history", exact: true }).click();
-    await agent.getByText("SETTLEMENT-" + id, { exact: true }).click();
+    await agent.getByRole("button", { name: payoutLabel, exact: true }).click();
     await agent.getByRole("button", { name: "Confirm receipt", exact: true }).click();
     await agent.getByLabel("I received the full amount shown.").check();
     let originalResponse: unknown;
@@ -1731,7 +1813,7 @@ test("settlement schedules and agent receipt responses preserve separate financi
       .getByRole("link", { name: "Open record", exact: true })
       .click();
     await expect(owner).toHaveURL(/ledger=payouts&focus=/);
-    await expect(owner.getByText("SETTLEMENT-" + id, { exact: true })).toBeVisible();
+    await expect(owner.getByRole("button", { name: payoutLabel, exact: true })).toBeVisible();
     await expect(owner.getByRole("button", { name: "Confirm receipt", exact: true })).toHaveCount(
       0,
     );
@@ -2086,6 +2168,10 @@ test("verified signup, password recovery and email delivery survive SMTP failure
     await sale.getByLabel("Payment received and items handed over").check();
     await sale.getByRole("button", { name: "Record sale", exact: true }).click();
     await expect(owner.getByText("Sale recorded.", { exact: true })).toBeVisible();
+    // Recording your own sale is quiet. Exercise SMTP retries with an actionable test alert.
+    execFileSync("bash", ["../../infra/test/email-fixture.sh", "queued-alert", account.email], {
+      stdio: "pipe",
+    });
     await admin.getByLabel("Email status", { exact: true }).selectOption("RETRYING");
     await expect
       .poll(

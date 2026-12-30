@@ -45,6 +45,7 @@ class CheckoutReservationIntegrationTest {
   private Product product;
   private PaymentService.PaymentMethodView method;
   private Jwt vendor;
+  private UUID notificationStaff;
 
   @BeforeEach
   void setUp() {
@@ -71,6 +72,64 @@ class CheckoutReservationIntegrationTest {
     method =
         payments.saveMethod(
             vendor, business.id(), "MTN_MOMO", "Original recipient", "000000000", true);
+  }
+
+  @Test
+  void paymentReviewNotifiesFulfilmentStaffOnceWithoutEchoingRoutineActions() {
+    UUID staff = UUID.randomUUID();
+    notificationStaff = staff;
+    jdbc.update(
+        "insert into user_account(id,identity_issuer,identity_subject,created_at,updated_at) values(?,?,?,now(),now())",
+        staff,
+        "http://localhost/test",
+        UUID.randomUUID().toString());
+    jdbc.update(
+        "insert into business_membership(id,business_id,user_id,role) values(?,?,?,'STAFF')",
+        UUID.randomUUID(),
+        business.id(),
+        staff);
+    var placed = orders.create(business.slug(), request("c".repeat(64)));
+    var submitted = payments.submit(placed.trackingUrl().substring(7), method.id(), receipt());
+    products.flush();
+    assertThat(
+            jdbc.queryForList(
+                "select kind from account_notification where user_id=? and reference=?",
+                String.class,
+                staff,
+                placed.reference()))
+        .isEmpty();
+    payments.review(vendor, business.id(), submitted.id(), "VERIFIED", null);
+    var order = orders.list(vendor, business.id()).getFirst();
+    orders.fulfil(vendor, business.id(), order.id(), "READY_FOR_PICKUP");
+    orders.fulfil(vendor, business.id(), order.id(), "COMPLETED");
+    products.flush();
+    assertThat(
+            jdbc.queryForList(
+                "select kind from account_notification where user_id=? and reference=?",
+                String.class,
+                staff,
+                placed.reference()))
+        .containsExactly("ORDER_READY");
+    assertThat(notifications.list(vendor, 0))
+        .filteredOn(row -> placed.reference().equals(row.get("reference")))
+        .extracting(row -> row.get("kind"))
+        .containsExactly("PAYMENT_SUBMITTED");
+  }
+
+  @Test
+  void privateReceiptAppearsOnlyAfterPaymentSubmission() {
+    var placed = orders.create(business.slug(), request("a".repeat(64)));
+    String token = placed.trackingUrl().substring(7);
+    assertThatThrownBy(() -> orders.receipt(token)).isInstanceOf(ResponseStatusException.class);
+    payments.submit(token, method.id(), receipt());
+    var document = orders.receipt(token);
+    assertThat(document.storeSlug()).isEqualTo(business.slug());
+    assertThat(document.total()).isEqualByComparingTo("25000");
+    assertThat(document.items())
+        .singleElement()
+        .satisfies(item -> assertThat(item.quantity()).isEqualTo(1));
+    assertThatThrownBy(() -> orders.receipt("b".repeat(64)))
+        .isInstanceOf(ResponseStatusException.class);
   }
 
   @Test
@@ -169,6 +228,8 @@ class CheckoutReservationIntegrationTest {
     jdbc.update("delete from vendor_payment_method where business_id = ?", id);
     jdbc.update("delete from product where business_id = ?", id);
     jdbc.update("delete from business_membership where business_id = ?", id);
+    if (notificationStaff != null)
+      jdbc.update("delete from user_account where id=?", notificationStaff);
     jdbc.update("delete from business_account where id = ?", id);
     jdbc.update(
         "delete from user_account where identity_issuer = ? and identity_subject = ?",
@@ -210,7 +271,7 @@ class CheckoutReservationIntegrationTest {
     var placed = orders.create(business.slug(), request("4".repeat(64)));
     var order = orders.list(vendor, business.id()).getFirst();
     var evidence = payments.submit(placed.trackingUrl().substring(7), method.id(), receipt());
-    // An unpaid hold stays quiet; the payment and the accepted order tell the vendor.
+    // Payment submissions need review; the reviewing owner is not alerted about their own action.
     assertThat(notifications.list(vendor, 0))
         .filteredOn(row -> placed.reference().equals(row.get("reference")))
         .extracting(row -> row.get("destination"))
@@ -220,7 +281,7 @@ class CheckoutReservationIntegrationTest {
     assertThat(notifications.list(vendor, 0))
         .filteredOn(row -> placed.reference().equals(row.get("reference")))
         .extracting(row -> row.get("destination"))
-        .contains("/workspace/orders" + query, "/workspace/payments" + query);
+        .containsOnly("/workspace/payments" + query);
     assertThat(orders.page(vendor, business.id(), 0, order.id()).entries())
         .extracting(OrderService.VendorOrderResponse::id)
         .containsExactly(order.id());

@@ -1,3 +1,4 @@
+import { rememberStore, rememberAgent, agentReturn } from "./recentStores.mjs";
 import { request, requestErrorStatus } from "../network/request.mjs";
 import { PublicVerificationBadge } from "./VerificationBadge";
 import ProductGallery from "./ProductGallery";
@@ -280,6 +281,9 @@ function stockState(product: Product, t: { soldOut: string; lowStock: string; in
 export default function StorefrontPage() {
   const pathParts = window.location.pathname.split("/").filter(Boolean);
   const slug = pathParts[1] ?? "";
+  const suppliedAgent = new URLSearchParams(window.location.search).get("agent");
+  const validAgent = suppliedAgent && /^[a-zA-Z0-9_-]+$/.test(suppliedAgent) ? suppliedAgent : null;
+  const agentSelection = validAgent ? "/agents/" + validAgent : agentReturn("/store/" + slug);
   const initialProductId = pathParts[2] === "p" ? (pathParts[3] ?? "") : "";
   const [lang, setLang] = useLanguage();
   const t = words[lang];
@@ -299,6 +303,12 @@ export default function StorefrontPage() {
       return {};
     }
   });
+  useEffect(() => {
+    if (store) {
+      rememberStore(store.name, "/store/" + slug);
+      if (validAgent) rememberAgent("/store/" + slug, validAgent);
+    }
+  }, [store, slug, validAgent]);
   const [checkout, setCheckout] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -732,6 +742,18 @@ export default function StorefrontPage() {
           </Button>
         )}
       </div>
+      {agentSelection && (
+        <div className="mx-auto max-w-7xl px-4 py-2 text-sm">
+          <a
+            className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+            href={agentSelection!}
+          >
+            {lang === "fr"
+              ? "Retour à la sélection de votre agent"
+              : "Back to your agent’s selection"}
+          </a>
+        </div>
+      )}
       {resumeUrl && !checkout && !reservation && !reference && (
         <div className="border-t border-border/60 bg-secondary/40">
           <div className="mx-auto w-full max-w-7xl px-4 py-2 sm:px-6">
@@ -821,11 +843,6 @@ export default function StorefrontPage() {
               void refreshCheckout();
             }}
           />
-          {shareOrder?.statusUrl && (
-            <div className="mt-4">
-              <CustomerReceipt order={shareOrder} storeName={store.name} language={lang} />
-            </div>
-          )}
         </section>
       </main>
     );

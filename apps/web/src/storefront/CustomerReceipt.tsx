@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/utils";
 import type { ShareableOrder } from "@/orders/ShareOrder";
@@ -11,6 +11,8 @@ const words = {
     total: "Total",
     download: "Download receipt",
     preparing: "Preparing…",
+    share: "Save or share PDF",
+    saveHint: "On iPhone, choose Save to Files.",
     failed: "Could not download the receipt. Please try again.",
     note: "Order confirmation. The vendor verifies your payment.",
   },
@@ -22,6 +24,8 @@ const words = {
     total: "Total",
     download: "Télécharger le reçu",
     preparing: "Préparation…",
+    share: "Enregistrer ou partager le PDF",
+    saveHint: "Sur iPhone, choisissez Enregistrer dans Fichiers.",
     failed: "Téléchargement impossible. Réessayez.",
     note: "Confirmation de commande. Le vendeur vérifie votre paiement.",
   },
@@ -44,23 +48,58 @@ export default function CustomerReceipt({
   const subtotal = Math.round((order.total - delivery - withdrawal) * 100) / 100;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  async function download() {
+  const [prepared, setPrepared] = useState<{ url: string; file: File } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    let url: string | undefined;
+    setPrepared(null);
+    setFailed(false);
+    void (async () => {
+      const { createReceiptPdf } = await import("./receiptPdf");
+      const pdf = await createReceiptPdf(order, storeName, language, window.location.origin);
+      if (!active) return;
+      const filename = `KamerBiz-${order.reference.replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
+      const blob = pdf.output("blob");
+      url = URL.createObjectURL(blob);
+      setPrepared({ url, file: new File([blob], filename, { type: "application/pdf" }) });
+    })().catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => {
+      active = false;
+      if (url) {
+        const completedUrl = url;
+        window.setTimeout(() => URL.revokeObjectURL(completedUrl), 60000);
+      }
+    };
+  }, [order, storeName, language, attempt]);
+  function download() {
+    if (!prepared) {
+      if (failed) setAttempt((value) => value + 1);
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = prepared.url;
+    link.download = prepared.file.name;
+    link.style.display = "none";
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+  const canShare =
+    prepared &&
+    typeof navigator.canShare === "function" &&
+    navigator.canShare({ files: [prepared.file] });
+  async function save() {
+    if (!prepared) return;
     setBusy(true);
     setFailed(false);
     try {
-      const { createReceiptPdf } = await import("./receiptPdf");
-      const pdf = await createReceiptPdf(order, storeName, language, window.location.origin);
-      const url = URL.createObjectURL(pdf.output("blob"));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `KamerBiz-${order.reference.replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
-      link.style.display = "none";
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch {
-      setFailed(true);
+      // The PDF is ready before this click, preserving native user activation on iPhone.
+      await navigator.share({ files: [prepared.file], title: t.title });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -104,9 +143,22 @@ export default function CustomerReceipt({
         </dl>
       </div>
       <p className="text-xs text-muted-foreground">{t.note}</p>
-      <Button type="button" variant="outline" disabled={busy} onClick={() => void download()}>
-        {busy ? t.preparing : t.download}
+      <Button
+        type="button"
+        variant="outline"
+        disabled={busy || (!prepared && !failed)}
+        onClick={download}
+      >
+        {!prepared && !failed ? t.preparing : t.download}
       </Button>
+      {canShare && (
+        <div className="space-y-2">
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void save()}>
+            {t.share}
+          </Button>
+          <p className="text-xs text-muted-foreground">{t.saveHint}</p>
+        </div>
+      )}
       {failed && (
         <p role="alert" className="text-sm text-destructive">
           {t.failed}
