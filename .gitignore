@@ -30,6 +30,9 @@ Thumbs.db
 *.sqlite
 uploads/
 
+# Local product import test pack
+temp/product-import/
+
 # TypeScript build cache
 *.tsbuildinfo
 
