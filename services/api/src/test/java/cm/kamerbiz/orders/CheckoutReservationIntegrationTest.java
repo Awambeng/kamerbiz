@@ -656,6 +656,53 @@ class CheckoutReservationIntegrationTest {
   }
 
   @Test
+  void rejectedOrdersNeverCountAsVerifiedRevenueOrBestSellers() throws Exception {
+    jdbc.update("update product set stock_quantity=2 where id=?", product.getId());
+    String rejectedToken =
+        orders.create(business.slug(), request(null)).trackingUrl().substring("/track/".length());
+    var rejectedProof = payments.submit(rejectedToken, method.id(), receipt());
+    payments.review(vendor, business.id(), rejectedProof.id(), "VERIFIED", null);
+    // Simulate a legacy order rejected after its payment was already verified.
+    jdbc.update(
+        "update customer_order set order_status='REJECTED' where id=?", rejectedProof.orderId());
+    String soldToken =
+        orders.create(business.slug(), request(null)).trackingUrl().substring("/track/".length());
+    var soldProof = payments.submit(soldToken, method.id(), receipt());
+    payments.review(vendor, business.id(), soldProof.id(), "VERIFIED", null);
+
+    var stats = report.summary(vendor, business.id());
+    assertThat(stats.orderCount()).isEqualTo(2);
+    assertThat(stats.verifiedCount()).isOne();
+    assertThat(stats.grossRevenue()).isEqualByComparingTo("25000");
+    assertThat(stats.netRevenue()).isEqualByComparingTo("25000");
+    assertThat(stats.averageOrderValue()).isEqualByComparingTo("25000");
+    assertThat(stats.topProducts())
+        .singleElement()
+        .satisfies(item -> assertThat(item.revenue()).isEqualByComparingTo("25000"));
+    assertThat(report.overview(vendor, business.id()).periodSales()).isEqualByComparingTo("25000");
+
+    String reference =
+        jdbc.queryForObject(
+            "select reference from customer_order where id=?",
+            String.class,
+            rejectedProof.orderId());
+    var csv = new org.springframework.mock.web.MockHttpServletResponse();
+    report.download(
+        vendor,
+        business.id(),
+        VendorSalesReport.Period.ALL,
+        VendorSalesReport.ExportType.ORDERS,
+        null,
+        csv);
+    assertThat(
+            java.util.Arrays.stream(csv.getContentAsString().split("\r\n"))
+                .filter(row -> row.contains(reference))
+                .findFirst()
+                .orElseThrow())
+        .endsWith("\"Rejected\",\"Verified\",\"25000.00\",\"0.00\",\"0\"");
+  }
+
+  @Test
   void unpaidHoldsStayOutOfTheVendorQueueAndOnePhoneKeepsThree() {
     jdbc.update("update product set stock_quantity=10 where id=?", product.getId());
     var first = orders.create(business.slug(), request(null));

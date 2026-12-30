@@ -358,6 +358,10 @@ class AttentionIntegrationTest {
     assertThat(new BigDecimal(summary.current().netSales())).isEqualByComparingTo("1000");
     assertThat(summary.previous().orders()).isZero();
     assertThat(new BigDecimal(summary.payable())).isEqualByComparingTo("100");
+    db.update("update customer_order set order_status='REJECTED' where id=?", order);
+    var rejected = attention.weekly(owner, business, week);
+    assertThat(rejected.current().orders()).isOne();
+    assertThat(new BigDecimal(rejected.current().netSales())).isZero();
   }
 
   @Test

@@ -200,7 +200,7 @@ public class AttentionService {
 
   private PeriodTotals totals(UUID business, LocalDate week) {
     return db.queryForObject(
-        "select count(*),count(*) filter(where order_status='COMPLETED'),(coalesce(sum(total_amount) filter(where payment_status='VERIFIED'),0)-coalesce(sum(refunded_amount),0))::text from customer_order where business_id=? and created_at>=? and created_at<?",
+        "select count(*),count(*) filter(where order_status='COMPLETED'),(coalesce(sum(total_amount) filter(where payment_status='VERIFIED' and order_status<>'REJECTED'),0)-coalesce(sum(refunded_amount) filter(where order_status<>'REJECTED'),0))::text from customer_order where business_id=? and created_at>=? and created_at<?",
         (rs, n) -> new PeriodTotals(rs.getLong(1), rs.getLong(2), rs.getString(3)),
         business,
         week.atStartOfDay(ZONE).toOffsetDateTime(),
