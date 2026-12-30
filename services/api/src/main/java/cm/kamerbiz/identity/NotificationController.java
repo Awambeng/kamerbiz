@@ -72,7 +72,7 @@ public class NotificationController {
         left join business_account ab on ab.id=a.business_id
         left join customer_order o on o.reference=n.reference
           and (n.kind='NEW_ORDER' or starts_with(n.kind,'ORDER_') or starts_with(n.kind,'PAYMENT_')
-            or starts_with(n.kind,'FULFILMENT_'))
+            or starts_with(n.kind,'FULFILMENT_') or n.kind='REFUND_RECORDED')
           and exists (select 1 from business_membership m where m.business_id=o.business_id and m.user_id=n.user_id)
         left join agent_commission c on c.id=n.target_id and starts_with(n.kind,'COMMISSION_') and n.kind<>'COMMISSION_REMINDER'
         left join business_membership cm on cm.business_id=c.business_id and cm.user_id=n.user_id

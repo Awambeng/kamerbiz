@@ -97,6 +97,66 @@ class AgentNetworkIntegrationTest {
   }
 
   @Test
+  void sharedReferralsOfferPublishedAgentSelectionWithoutBlockingTheVendor() throws Exception {
+    String slug = "agent-" + UUID.randomUUID();
+    jdbc.update(
+        "insert into agent_storefront(agent_id,slug,name,published) values(?,?,?,true)",
+        network.agentId(agent),
+        slug,
+        "Agent selection");
+    String token = link(agent);
+    http.perform(get("/api/v1/public/referrals/" + token))
+        .andExpect(status().isSeeOther())
+        .andExpect(
+            header()
+                .string(
+                    "Location",
+                    "/store/" + shop.slug() + "/p/" + product.getId() + "?agent=" + slug));
+    jdbc.update(
+        "update agent_storefront set published=false where agent_id=?", network.agentId(agent));
+    assertThat(network.visit(token, null).agentStoreSlug()).isNull();
+  }
+
+  @Test
+  void separateGuestPhoneEarnsFiveHundredAndPayoutNeedsNoTypedReference() {
+    product =
+        products.saveAndFlush(
+            new Product(
+                shop.id(),
+                "POUCH",
+                "Pouch",
+                null,
+                "Accessories",
+                new BigDecimal("6500"),
+                10,
+                null));
+    configure("FIXED", "500");
+    var created = buy(network.visit(link(agent), null).browserToken(), "600000003", 1);
+    var submitted = payments.submit(created.trackingUrl().substring(7), method, receipt());
+    payments.review(vendor, shop.id(), submitted.id(), "VERIFIED", null);
+    var order = orders.list(vendor, shop.id()).getFirst();
+    orders.fulfil(vendor, shop.id(), order.id(), "READY_FOR_PICKUP");
+    orders.fulfil(vendor, shop.id(), order.id(), "COMPLETED");
+    var commission = ledger.agentCommissions(agent, 0).getFirst();
+    assertThat(commission.status()).isEqualTo("PAYABLE");
+    assertThat(commission.amount()).isEqualByComparingTo("500");
+    var request =
+        new CommissionService.PayoutRequest(
+            commission.agentId(),
+            List.of(commission.id()),
+            new BigDecimal("500"),
+            "MTN_MOMO",
+            null,
+            LocalDate.now().minusDays(1),
+            UUID.randomUUID());
+    var paid = ledger.recordPayout(vendor, shop.id(), request);
+    assertThat(paid.reference()).startsWith("KB-PAYOUT-");
+    assertThat(ledger.recordPayout(vendor, shop.id(), request).id()).isEqualTo(paid.id());
+    buy(network.visit(link(agent), null).browserToken(), "600000001", 1);
+    assertThat(ledger.agentCommissions(agent, 0)).hasSize(1);
+  }
+
+  @Test
   void savedPromotionFiltersApplyBeforePaginationAndRemainAgentScoped() throws Exception {
     String prefix = "Polish " + UUID.randomUUID();
     String category = "Category " + UUID.randomUUID();

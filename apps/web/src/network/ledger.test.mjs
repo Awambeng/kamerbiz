@@ -206,7 +206,7 @@ test("vendor payout keeps its retry key, allocations and external transfer detai
   const values = {
     amount: "100",
     method: "MTN_MOMO",
-    reference: "SYNTHETIC-PAY",
+    reference: null,
     paidOn: "2026-12-13",
   };
   try {
@@ -240,11 +240,14 @@ test("vendor payout keeps its retry key, allocations and external transfer detai
   }
 });
 
-test("only payable agent entries expose a copyable business contact", async () => {
+test("payable and disputed agent entries expose a copyable business contact", async () => {
   const props = { businessPhone: "+237 600 000 010", contact: true };
   const { html } = await ledger(props);
   assert.match(html, /href="tel:\+237600000010"/);
   assert.match(html, /Copy number/);
+  const disputed = await ledger({ ...props, status: "DISPUTED" });
+  assert.match(disputed.html, /Contact the store/);
+  assert.match(disputed.html, /href="tel:/);
   for (const override of [{ status: "PENDING" }, { status: "PAID" }, { businessId: "store-a" }]) {
     const result = await ledger({ ...props, ...override });
     assert.doesNotMatch(result.html, /Call business|Copy number/);

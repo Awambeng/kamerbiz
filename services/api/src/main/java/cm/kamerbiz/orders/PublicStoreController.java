@@ -49,6 +49,14 @@ public class PublicStoreController {
     return service.track(token);
   }
 
+  @GetMapping("/orders/track/{token}/receipt")
+  public org.springframework.http.ResponseEntity<OrderService.ReceiptResponse> receipt(
+      @PathVariable String token) {
+    return org.springframework.http.ResponseEntity.ok()
+        .cacheControl(org.springframework.http.CacheControl.noStore())
+        .body(service.receipt(token));
+  }
+
   @PostMapping("/orders/track/{token}/cancel")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void cancel(@PathVariable String token) {

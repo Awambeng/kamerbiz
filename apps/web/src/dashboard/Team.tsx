@@ -77,6 +77,17 @@ export default function Team({ businessId, language }: { businessId: string; lan
     base = "/businesses/" + businessId + "/team";
   const api = useApi();
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  async function copyInvitation() {
+    setCopyFailed(false);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setCopyFailed(true);
+    }
+  }
   const [rev, setRev] = useState(0);
   const result = useResource<{ members: Member[]; pending: Pending[] }>(base, rev);
   const [email, setEmail] = useState(""),
@@ -107,6 +118,7 @@ export default function Team({ businessId, language }: { businessId: string; lan
       );
       setInviteOpen(true);
       setLink(new URL(data.path, window.location.origin).href);
+      setCopied(false);
       setEmail("");
     });
   }
@@ -119,7 +131,7 @@ export default function Team({ businessId, language }: { businessId: string; lan
   }
   return (
     <section className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight">{fr ? "Équipe" : "Team"}</h1>
         <Button
           variant="accent"
@@ -162,10 +174,28 @@ export default function Team({ businessId, language }: { businessId: string; lan
           </p>
           <Button disabled={busy}>{fr ? "Créer l’invitation" : "Create invitation"}</Button>
           {link && (
-            <label className="block text-sm">
-              {fr ? "Lien à partager (7 jours)" : "Share this invitation link (7 days)"}
-              <Input readOnly value={link} onFocus={(e) => e.target.select()} />
-            </label>
+            <div className="space-y-2">
+              <label className="block text-sm">
+                {fr ? "Lien à partager (7 jours)" : "Share this invitation link (7 days)"}
+                <Input readOnly value={link} onFocus={(e) => e.target.select()} />
+              </label>
+              <Button type="button" variant="outline" onClick={() => void copyInvitation()}>
+                {copied
+                  ? fr
+                    ? "Lien copié"
+                    : "Link copied"
+                  : fr
+                    ? "Copier le lien d’invitation"
+                    : "Copy invitation link"}
+              </Button>
+              {copyFailed && (
+                <p role="status" className="text-sm">
+                  {fr
+                    ? "Sélectionnez le lien ci-dessus pour le copier."
+                    : "Select the link above to copy it."}
+                </p>
+              )}
+            </div>
           )}
           <Button type="button" variant="ghost" onClick={() => setInviteOpen(false)}>
             {fr ? "Fermer" : "Close"}

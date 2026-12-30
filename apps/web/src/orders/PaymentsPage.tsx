@@ -683,14 +683,30 @@ export default function PaymentsPage({ businessId, language, role, onReviewed, f
                   </Label>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    disabled={busy === item.id}
-                    onClick={() => void review(item, "VERIFIED")}
-                  >
-                    <Check className="size-3.5" aria-hidden="true" />
-                    {t.verify}
-                  </Button>
+                  {!rejecting && (
+                    <Button
+                      size="sm"
+                      disabled={busy === item.id}
+                      onClick={() => void review(item, "VERIFIED")}
+                    >
+                      <Check className="size-3.5" aria-hidden="true" />
+                      {t.verify}
+                    </Button>
+                  )}
+                  {rejecting && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy === item.id}
+                      onClick={() => {
+                        setRejecting(false);
+                        setReason("");
+                      }}
+                    >
+                      {fr ? "Annuler le refus" : "Cancel rejection"}
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"

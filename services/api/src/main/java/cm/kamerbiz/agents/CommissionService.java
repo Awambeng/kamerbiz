@@ -92,7 +92,7 @@ public class CommissionService {
       @NotEmpty @Size(max = 100) List<@NotNull UUID> commissionIds,
       @NotNull @Positive @Digits(integer = 18, fraction = 0) BigDecimal amount,
       @NotNull @Pattern(regexp = "MTN_MOMO|ORANGE_MONEY|BANK|CASH") String method,
-      @NotBlank @Size(max = 120) String reference,
+      @Size(max = 120) String reference,
       @NotNull LocalDate paidOn,
       @NotNull UUID requestKey) {}
 
@@ -521,6 +521,10 @@ public class CommissionService {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Invalid date or repeated commission.");
     }
+    String paymentReference =
+        request.reference() == null || request.reference().isBlank()
+            ? "KB-PAYOUT-" + request.requestKey()
+            : request.reference().strip();
     // Serialize same-business payout keys before inspecting receipts. Lock commission rows in
     // stable order
     // to serialize with refunds and disputes across independent transactions.
@@ -538,7 +542,7 @@ public class CommissionService {
       if (p.agentId().equals(request.agentId())
           && p.amount().compareTo(request.amount()) == 0
           && p.method().equals(request.method())
-          && p.reference().equals(request.reference().strip())
+          && p.reference().equals(paymentReference)
           && p.paidOn().equals(request.paidOn())
           && new HashSet<>(Arrays.asList(p.commissionIds()))
               .equals(new HashSet<>(request.commissionIds()))) return p;
@@ -573,7 +577,7 @@ public class CommissionService {
                 request.agentId(),
                 request.amount(),
                 request.method(),
-                request.reference().strip(),
+                paymentReference,
                 request.paidOn(),
                 request.requestKey(),
                 actor)

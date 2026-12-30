@@ -1,3 +1,5 @@
+import CustomerReceipt from "./CustomerReceipt";
+import type { ShareableOrder } from "@/orders/ShareOrder";
 import { request, recoveryMessage, requestErrorStatus } from "../network/request.mjs";
 import OrderHistory from "./OrderHistory";
 import { useLanguage } from "../lib/language";
@@ -13,6 +15,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 type Tracking = {
   reference: string;
+  storeSlug?: string;
   status: string;
   fulfilmentStatus: string;
   paymentStatus: string;
@@ -121,6 +124,7 @@ export default function OrderTrackingPage() {
   const [error, setError] = useState("");
 
   const [refreshRevision, setRefreshRevision] = useState(0);
+  const [receipt, setReceipt] = useState<(ShareableOrder & { storeName: string }) | null>(null);
   const orderRevision = useRef(0);
   const paymentRevision = useRef(0);
 
@@ -242,6 +246,26 @@ export default function OrderTrackingPage() {
   }
 
   const paymentStatus = shared ? data?.paymentStatus : payment?.status;
+  useEffect(() => {
+    if (shared || !paymentStatus || paymentStatus === "UNPAID") {
+      setReceipt(null);
+      return;
+    }
+    let active = true;
+    const abort = new AbortController();
+    void request(`/api/v1/public/orders/track/${encodeURIComponent(token)}/receipt`, {
+      cache: "no-store",
+      signal: abort.signal,
+    })
+      .then(async (response) => {
+        if (active && response.ok) setReceipt(await response.json());
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      abort.abort();
+    };
+  }, [shared, token, paymentStatus, refreshRevision]);
   const steps = data
     ? [
         { label: t.order, value: orderStatusLabel(language, data.status), icon: Package },
@@ -299,6 +323,14 @@ export default function OrderTrackingPage() {
       </header>
 
       <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+        {data?.storeSlug && (
+          <a
+            href={"/store/" + encodeURIComponent(data.storeSlug)}
+            className="mb-4 inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+          >
+            {language === "fr" ? "Retour à la boutique" : "Back to store"}
+          </a>
+        )}
         <p className="eyebrow text-center">{t.tracking}</p>
 
         {failed && data && (
@@ -523,6 +555,9 @@ export default function OrderTrackingPage() {
                   </CardContent>
                 </Card>
               )}
+            {receipt && (
+              <CustomerReceipt order={receipt} storeName={receipt.storeName} language={language} />
+            )}
           </div>
         ) : (
           <p className="mt-10 text-center text-sm text-muted-foreground">{t.loading}</p>

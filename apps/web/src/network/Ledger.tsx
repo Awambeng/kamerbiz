@@ -97,7 +97,7 @@ const words = {
     amount: "Amount paid (FCFA)",
     method: "Payment method",
     paidOn: "Payment date",
-    reference: "Transfer reference",
+    reference: "Payout ID",
     reason: "Reason for dispute",
     dispute: "Report a discrepancy",
     cancel: "Cancel",
@@ -141,7 +141,7 @@ const words = {
     amount: "Montant versé (FCFA)",
     method: "Mode de paiement",
     paidOn: "Date du versement",
-    reference: "Référence du transfert",
+    reference: "Identifiant du versement",
     reason: "Motif de la contestation",
     dispute: "Signaler un écart",
     cancel: "Annuler",
@@ -305,7 +305,7 @@ export default function Ledger({
             commissionIds: [selected.id, ...additional],
             amount: form.get("amount"),
             method: form.get("method"),
-            reference: form.get("reference"),
+            reference: null,
             paidOn: form.get("paidOn"),
           }),
         );
@@ -429,10 +429,6 @@ export default function Ledger({
               </p>
             )}
             <Label>
-              {t.reference}
-              <Input required maxLength={100} name="reference" />
-            </Label>
-            <Label>
               {t.paidOn}
               <Input
                 name="paidOn"
@@ -481,8 +477,18 @@ export default function Ledger({
   function commissionDetails(c: Commission) {
     return (
       <div className="space-y-3">
-        {" "}
-        {!businessId && c.status === "PAYABLE" && !c.settled && (
+        {c.status === "DISPUTED" && (
+          <p className="text-sm text-muted-foreground">
+            {language === "fr"
+              ? businessId
+                ? "Commission suspendue jusqu’à la résolution du litige par un administrateur."
+                : "Commission suspendue. Contactez la boutique ; un administrateur résout le litige."
+              : businessId
+                ? "Commission paused until an administrator resolves the dispute."
+                : "Commission paused. Contact the store; an administrator resolves the dispute."}
+          </p>
+        )}{" "}
+        {!businessId && (c.status === "DISPUTED" || (c.status === "PAYABLE" && !c.settled)) && (
           <div className="space-y-2">
             <Button
               variant="outline"
@@ -912,7 +918,7 @@ export default function Ledger({
                         aria-expanded={expanded === p.id || Boolean(focus)}
                         onClick={() => setExpanded(expanded === p.id ? null : p.id)}
                       >
-                        {p.reference}
+                        {p.id.slice(0, 8)}
                       </button>
                       <p className="text-xs text-muted-foreground md:hidden">{p.paidOn}</p>
                     </TableCell>

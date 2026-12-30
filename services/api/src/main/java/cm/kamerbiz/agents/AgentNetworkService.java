@@ -108,7 +108,7 @@ public class AgentNetworkService {
 
   public record Link(String url) {}
 
-  record Visit(String storeSlug, UUID productId, String browserToken) {}
+  record Visit(String storeSlug, UUID productId, String browserToken, String agentStoreSlug) {}
 
   private record Referral(
       UUID agentId,
@@ -369,7 +369,13 @@ public class AgentNetworkService {
             """)
         .param(referral)
         .update();
-    return new Visit(r.storeSlug(), r.productId(), bearer);
+    String agentStoreSlug =
+        db.sql("SELECT slug FROM agent_storefront WHERE agent_id=? AND published")
+            .param(r.agentId())
+            .query(String.class)
+            .optional()
+            .orElse(null);
+    return new Visit(r.storeSlug(), r.productId(), bearer, agentStoreSlug);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

@@ -44,6 +44,24 @@ for (const network of [
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "canShare", {
+        configurable: true,
+        value: (data: ShareData) => Boolean(data.files?.length),
+      });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: async (data: ShareData) => {
+          Object.assign(window, {
+            sharedReceipt: {
+              name: data.files?.[0]?.name,
+              type: data.files?.[0]?.type,
+              active: navigator.userActivation?.isActive,
+            },
+          });
+        },
+      });
+    });
     await page.addInitScript(() => localStorage.setItem("kamerbiz-language", "en"));
     let quote: { expectedTotal: string } | undefined;
     const logo =
@@ -106,7 +124,7 @@ for (const network of [
     ).toBeVisible();
     await expect(page.getByText(/Withdrawal charge included/)).toHaveCount(0);
     await page.getByRole("button", { name: "Continue to payment" }).click();
-    await expect(page.getByRole("heading", { name: "Your order receipt" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your order receipt" })).toHaveCount(0);
     expect(quote?.expectedTotal).toBe("1000.00");
     await expect(page.getByText(`Dial ${network.code}`, { exact: true })).toBeVisible();
     await expect(
@@ -126,6 +144,8 @@ for (const network of [
       ),
     });
     await expect(submit).toBeEnabled();
+    await submit.click();
+    await expect(page.getByRole("heading", { name: "Your order receipt" })).toBeVisible();
     await expect(page.getByText("Share order summary")).toHaveCount(0);
     const receiptPageUrl = page.url();
     const pageCount = page.context().pages().length;
@@ -140,6 +160,16 @@ for (const network of [
     expect(pdf.toString("latin1")).toContain("/FontFile2");
     expect(pdf.toString("latin1")).toContain(new URL("/order-status/synthetic", page.url()).href);
     await download.saveAs(test.info().outputPath("customer-receipt.pdf"));
+    await page.getByRole("button", { name: "Save or share PDF", exact: true }).click();
+    const shared = await page.evaluate(
+      () =>
+        (window as unknown as { sharedReceipt: { name: string; type: string; active: boolean } })
+          .sharedReceipt,
+    );
+    expect(shared.name).toBe("KamerBiz-KB-FEEDBACK.pdf");
+    expect(shared.type).toBe("application/pdf");
+    expect(shared.active).toBe(true);
+
     const receipt = page.getByRole("heading", { name: "Your order receipt" }).locator("..");
     await expect(receipt.getByText("Items subtotal", { exact: true })).toBeVisible();
     await expect(receipt.getByText("Vendor withdrawal fee", { exact: true })).toHaveCount(0);
@@ -481,4 +511,78 @@ test.describe("homepage mobile reflow and motion", () => {
     await expect(page.locator(".landing-preview-view")).toHaveCSS("animation-name", "none");
     await expect(page.locator(".landing-preview-view")).toHaveCSS("opacity", "1");
   });
+});
+
+test("agent selections fit phones and guests can return to their agent and recent stores", async ({
+  page,
+}) => {
+  await signedOut(page);
+  await page.route("**/api/v1/public/agents/demo**", (route) =>
+    route.fulfill({
+      json: {
+        name: "Demo agent",
+        introduction: "Local products ".repeat(12),
+        products: [
+          {
+            productId: "basket",
+            name: "A-long-product-name-".repeat(8),
+            businessName: "Synthetic Shop",
+            city: "Douala",
+            category: "Accessories",
+            price: "1000",
+            referralUrl: "/api/v1/public/referrals/synthetic",
+          },
+        ],
+        hasNext: false,
+      },
+    }),
+  );
+  await page.route("**/api/v1/public/stores/synthetic**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/payment-methods")) return route.fulfill({ json: [] });
+    if (path.endsWith("/verification")) return route.fulfill({ json: { verified: false } });
+    if (path.endsWith("/whatsapp")) return route.fulfill({ json: false });
+    return route.fulfill({
+      json: {
+        name: "Synthetic Shop",
+        slug: "synthetic",
+        country: "Cameroon",
+        deliveryFee: 0,
+        products: [{ id: "basket", name: "Basket", price: 1000, stockQuantity: 3 }],
+      },
+    });
+  });
+  await page.route("**/api/v1/public/referrals/synthetic", (route) =>
+    route.fulfill({ status: 302, headers: { Location: "/store/synthetic/p/basket" } }),
+  );
+  await page.goto("/agents/demo");
+  for (const language of ["en", "fr"]) {
+    await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
+    for (const width of [280, 320, 390, 640, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.screenshot({
+    path: test.info().outputPath("agent-selection-phone.png"),
+    fullPage: true,
+  });
+  await page.getByRole("link", { name: /View product/ }).click();
+  await expect(page).toHaveURL(/\/store\/synthetic/);
+  await page.getByRole("link", { name: "Back to your agent’s selection", exact: true }).click();
+  await expect(page).toHaveURL(/\/agents\/demo$/);
+  await page.goto("/");
+  const recent = page.getByRole("region", { name: "Your recent stores", exact: true });
+  await expect(recent.getByRole("link", { name: "Demo agent", exact: true })).toHaveAttribute(
+    "href",
+    "/agents/demo",
+  );
+  await expect(recent.getByRole("link", { name: "Synthetic Shop", exact: true })).toHaveAttribute(
+    "href",
+    "/store/synthetic",
+  );
 });

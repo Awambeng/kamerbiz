@@ -71,8 +71,14 @@ public class AgentNetworkController {
   public ResponseEntity<Void> visit(
       @PathVariable String token, @CookieValue(value = "kb_ref", required = false) String cookie) {
     var visit = agents.visit(token, cookie);
+    String destination = "/store/" + visit.storeSlug() + "/p/" + visit.productId();
+    if (visit.agentStoreSlug() != null)
+      destination +=
+          "?agent="
+              + java.net.URLEncoder.encode(
+                  visit.agentStoreSlug(), java.nio.charset.StandardCharsets.UTF_8);
     return ResponseEntity.status(HttpStatus.SEE_OTHER)
-        .location(URI.create("/store/" + visit.storeSlug() + "/p/" + visit.productId()))
+        .location(URI.create(destination))
         .header(
             HttpHeaders.SET_COOKIE,
             ResponseCookie.from("kb_ref", visit.browserToken())

@@ -315,3 +315,13 @@ Use one coordinated hero entrance, once-only section reveals, staggered setup st
 ### Identity form headings
 
 Sign-in, password reset and registration keep the language selector inside the form card, beside the page heading. Use the native Keycloak heading utilities in a two-column grid: the heading wraps in the flexible first column and the selector remains on the right, vertically centred. Keep the selector out of the page-level brand area and preserve native keyboard and locale navigation. Test that the heading, language selector and fields stay within the card on desktop and phones.
+
+### Guest continuity, receipts and review actions
+
+Remember up to six recently visited public vendor or agent storefronts in this browser. Homepage shortcuts contain public store paths only, never private order tokens. Agent-to-vendor navigation offers a return link to the agent’s selection for up to 30 days; it does not create or extend commission attribution, which remains server-controlled per product. Tracking pages link back to the vendor store.
+
+Hide order receipts while a checkout is unpaid. After payment evidence is submitted, show the PDF action on confirmation and private tracking pages. Prepare the PDF before the download/share click so native user activation is preserved. Offer native file sharing where supported; iPhone users choose Save to Files. Retain a normal download fallback and distinguish order confirmation from verified payment.
+
+Payment rejection hides the payment-confirmation action until rejection is cancelled. Team invitations offer a copy action and manual selection fallback. Commission payouts use a stable system-generated record ID when no reference is supplied; do not ask vendors to type a transfer reference. A disputed commission is paused until an administrator resolves it, with vendor contact available to the affected agent.
+
+Vendor notifications represent work and exceptions: payment submissions go to reviewers, verified payments create one preparation handoff for other team members, and routine fulfilment updates stay in order history. Refunds and disputes notify the relevant roles without echoing the actor’s own action. Customer tracking, commission updates and stock/account alerts remain independent.

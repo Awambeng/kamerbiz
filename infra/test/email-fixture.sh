@@ -2,7 +2,17 @@
 # Configure only the isolated synthetic realm; never the development/production realm.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-[[ "${1:-}" == configure || "${1:-}" == verify || "${1:-}" == restore || "${1:-}" == expire || "${1:-}" == failed-alert ]]
+[[ "${1:-}" == configure || "${1:-}" == verify || "${1:-}" == restore || "${1:-}" == expire || "${1:-}" == failed-alert || "${1:-}" == queued-alert ]]
+if [[ "$1" == queued-alert ]]; then
+  [[ "${2:-}" =~ ^mailowner-[a-f0-9]{8}@example\.invalid$ ]]
+  infra/test/stack.sh exec -T postgres psql -X -qAt -v ON_ERROR_STOP=1 -v "recipient=$2" -U kamerbiz -d kamerbiz <<'SQL'
+INSERT INTO account_notification(user_id,kind,reference)
+  SELECT id,'PAYMENT_SUBMITTED','synthetic-email-retry'
+  FROM user_account WHERE identity_issuer='http://localhost:18081/realms/kamerbiz'
+    AND email=:'recipient' AND email_verified AND status='ACTIVE' RETURNING id;
+SQL
+  exit
+fi
 if [[ "$1" == failed-alert ]]; then
   [[ "${2:-}" =~ ^mailowner-[a-f0-9]{8}@example\.invalid$ ]]
   infra/test/stack.sh exec -T postgres psql -X -qAt -v ON_ERROR_STOP=1 -v "recipient=$2" -U kamerbiz -d kamerbiz <<'SQL'
