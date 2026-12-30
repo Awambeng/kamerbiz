@@ -12,14 +12,26 @@ async function signedOut(page: Page) {
   );
   await page.route("**/protocol/openid-connect/auth?**", (route) => {
     const url = new URL(route.request().url());
+    if (page.context().browser()?.browserType().name() !== "webkit") {
+      return route.fulfill({
+        status: 302,
+        headers: {
+          Location:
+            url.searchParams.get("redirect_uri") +
+            "#error=login_required&state=" +
+            url.searchParams.get("state"),
+        },
+      });
+    }
+    const callback = new URL(url.searchParams.get("redirect_uri")!);
+    callback.hash = new URLSearchParams({
+      error: "login_required",
+      state: url.searchParams.get("state")!,
+    }).toString();
+    // WebKit cannot fulfill a mocked redirect status; navigate the probe frame instead.
     return route.fulfill({
-      status: 302,
-      headers: {
-        Location:
-          url.searchParams.get("redirect_uri") +
-          "#error=login_required&state=" +
-          url.searchParams.get("state"),
-      },
+      contentType: "text/html",
+      body: `<script>location.replace(${JSON.stringify(callback.href)})</script>`,
     });
   });
 }
@@ -361,4 +373,112 @@ test("sales agents are discoverable from navigation and their own signup panel",
     );
     expect(new URL(page.url()).searchParams.get("ui_locales")).toBe(language);
   }
+});
+
+test.describe("homepage mobile reflow and motion", () => {
+  test.use({ isMobile: true, hasTouch: true });
+
+  test("content fits narrow phones and enlarged text without clipping", async ({ page }) => {
+    await signedOut(page);
+    for (const path of ["/", "/agent"]) {
+      for (const language of ["en", "fr"] as const) {
+        await page.goto(path);
+        await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of [280, 320, 360, 390, 430, 640, 767, 768, 820]) {
+          await page.setViewportSize({ width, height: 844 });
+          for (const view of [0, 1, 2]) {
+            await page.locator(".landing-preview-switch button").nth(view).click();
+            const overflow = await page.evaluate(() => {
+              const viewport = document.documentElement.clientWidth;
+              return Array.from(
+                document.querySelectorAll<HTMLElement>(".landing-surface *"),
+              ).flatMap((element) => {
+                const rect = element.getBoundingClientRect();
+                const style = getComputedStyle(element);
+                if (
+                  !rect.width ||
+                  !rect.height ||
+                  style.position === "fixed" ||
+                  style.position === "absolute" ||
+                  element.closest("svg")
+                )
+                  return [];
+                if (
+                  rect.left < -1 ||
+                  rect.right > viewport + 1 ||
+                  element.scrollWidth > element.clientWidth + 2
+                )
+                  return [
+                    {
+                      tag: element.tagName,
+                      text: element.textContent?.trim().slice(0, 60),
+                      width: element.clientWidth,
+                      scroll: element.scrollWidth,
+                    },
+                  ];
+                return [];
+              });
+            });
+            expect(overflow, `${path} ${language} ${width}px preview ${view}`).toEqual([]);
+            expect(
+              await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+            ).toBe(true);
+          }
+        }
+        await page.setViewportSize({ width: 320, height: 844 });
+        await page.addStyleTag({ content: "html { font-size: 24px; }" });
+        for (const view of [0, 1, 2]) {
+          await page.locator(".landing-preview-switch button").nth(view).click();
+          const clipped = await page.locator(".landing-surface").evaluate((root) =>
+            Array.from(root.querySelectorAll<HTMLElement>("h1, h2, h3, p, button, a, dt, dd"))
+              .filter((element) => {
+                const rect = element.getBoundingClientRect();
+                return (
+                  rect.width > 0 &&
+                  getComputedStyle(element).position !== "fixed" &&
+                  (rect.left < -1 ||
+                    rect.right > innerWidth + 1 ||
+                    element.scrollWidth > element.clientWidth + 2)
+                );
+              })
+              .map((element) => element.textContent?.trim().slice(0, 60)),
+          );
+          expect(clipped, `${path} ${language} enlarged text preview ${view}`).toEqual([]);
+        }
+      }
+    }
+  });
+
+  test("motion enhances entry and previews while respecting reduced motion", async ({ page }) => {
+    await signedOut(page);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    const headline = page.locator(".landing-hero-copy");
+    await expect(headline).toHaveCSS("animation-name", "landing-enter");
+    const role = page.locator(".landing-role-section");
+    await role.scrollIntoViewIfNeeded();
+    await expect(role).toHaveAttribute("data-motion-visible", "true");
+    await page.locator("#how-it-works").scrollIntoViewIfNeeded();
+    await expect(page.locator("#how-it-works")).toHaveAttribute("data-motion-visible", "true");
+    await expect(page.locator(".landing-steps li").last()).toHaveCSS(
+      "animation-name",
+      "landing-reveal",
+    );
+    await page.locator(".landing-preview-switch button").nth(1).click();
+    await expect(page.locator(".landing-preview-view")).toHaveCSS(
+      "animation-name",
+      "landing-preview-enter",
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await expect(headline).toHaveCSS("animation-name", "none");
+    await expect(headline).toHaveCSS("opacity", "1");
+    await role.scrollIntoViewIfNeeded();
+    await expect(role).toHaveCSS("animation-name", "none");
+    await expect(role).toHaveCSS("opacity", "1");
+    await page.locator(".landing-preview-switch button").nth(2).click();
+    await expect(page.locator(".landing-preview-view")).toHaveCSS("animation-name", "none");
+    await expect(page.locator(".landing-preview-view")).toHaveCSS("opacity", "1");
+  });
 });

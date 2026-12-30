@@ -206,7 +206,12 @@ export default function LandingContent({
   const t = copy[language];
   return (
     <div className="landing-content">
-      <section id="features" aria-labelledby="landing-features" className="scroll-mt-8">
+      <section
+        data-landing-reveal
+        id="features"
+        aria-labelledby="landing-features"
+        className="scroll-mt-8"
+      >
         <div className="max-w-2xl">
           <h2 id="landing-features" className="landing-section-title">
             {agent ? t.agentFeaturesTitle : t.title}
@@ -231,7 +236,12 @@ export default function LandingContent({
           <ProductPreview language={language} agent={agent} />
         </div>
       </section>
-      <section id="how-it-works" aria-labelledby="landing-steps" className="scroll-mt-8">
+      <section
+        data-landing-reveal="steps"
+        id="how-it-works"
+        aria-labelledby="landing-steps"
+        className="scroll-mt-8"
+      >
         <h2 id="landing-steps" className="landing-section-title">
           {t.stepsTitle}
         </h2>
@@ -248,6 +258,7 @@ export default function LandingContent({
         </ol>
       </section>
       <section
+        data-landing-reveal
         id="questions"
         aria-labelledby="landing-faq"
         className="grid scroll-mt-8 gap-7 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16"
@@ -268,7 +279,7 @@ export default function LandingContent({
           ))}
         </div>
       </section>
-      <section aria-labelledby="landing-start" className="landing-start">
+      <section data-landing-reveal aria-labelledby="landing-start" className="landing-start">
         <div>
           <h2 id="landing-start" className="landing-section-title">
             {t.ctaTitle}

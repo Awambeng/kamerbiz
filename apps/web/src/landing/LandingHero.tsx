@@ -150,86 +150,90 @@ export function ProductPreview({ language, agent }: { language: Language; agent:
           </div>
         </div>
         <div id="homepage-preview-content" className="landing-preview-content" aria-live="polite">
-          {view === "shop" ? (
-            <div className="landing-preview-products">
-              {[
-                ["woven-tote", t.tote, 15000],
-                ["batik-shirt", t.shirt, 18000],
-              ].map(([asset, name, price]) => (
-                <div key={asset} className="min-w-0">
-                  <img
-                    src={`/images/demo/${asset}.webp`}
-                    alt={String(name)}
-                    width={850}
-                    height={850}
-                    fetchPriority="high"
-                  />
-                  <p className="mt-3 text-xs text-primary">{t.available}</p>
-                  <p className="mt-1 font-medium">{name}</p>
-                  <p className="mt-1 text-sm tabular-nums">{money(Number(price))}</p>
-                </div>
-              ))}
-            </div>
-          ) : view === "orders" ? (
-            <div>
-              <h2 className="text-lg font-semibold">{t.order}</h2>
-              <p className="mt-1 text-xs text-muted-foreground">{t.orderRef}</p>
-              <p className="mt-5 inline-flex items-center gap-2 text-sm font-medium">
-                <span className="size-2 rounded-full bg-accent" />
-                {t.payment}
-              </p>
-              <dl className="landing-preview-values mt-5">
-                <div>
-                  <dt>{t.tote}</dt>
-                  <dd>{money(15000)}</dd>
-                </div>
-                <div>
-                  <dt>{t.delivery}</dt>
-                  <dd>{money(1500)}</dd>
-                </div>
-                <div className="font-semibold">
-                  <dt>{t.total}</dt>
-                  <dd>{money(16500)}</dd>
-                </div>
-              </dl>
-              <p className="mt-5 text-xs leading-relaxed text-muted-foreground">{t.paymentNote}</p>
-            </div>
-          ) : (
-            <div>
-              <h2 className="text-lg font-semibold">{t.offer}</h2>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t.offerNote}</p>
-              <div className="mt-5 flex items-center gap-3">
-                <img
-                  className="size-16 rounded-lg object-cover"
-                  src="/images/demo/woven-tote.webp"
-                  alt=""
-                  width={64}
-                  height={64}
-                />
-                <div>
-                  <p className="font-medium">{t.tote}</p>
-                  <p className="mt-1 text-sm tabular-nums">{money(15000)}</p>
-                </div>
+          <div key={view} className="landing-preview-view">
+            {view === "shop" ? (
+              <div className="landing-preview-products">
+                {[
+                  ["woven-tote", t.tote, 15000],
+                  ["batik-shirt", t.shirt, 18000],
+                ].map(([asset, name, price]) => (
+                  <div key={asset} className="min-w-0">
+                    <img
+                      src={`/images/demo/${asset}.webp`}
+                      alt={String(name)}
+                      width={850}
+                      height={850}
+                      fetchPriority="high"
+                    />
+                    <p className="mt-3 text-xs text-primary">{t.available}</p>
+                    <p className="mt-1 font-medium">{name}</p>
+                    <p className="mt-1 text-sm tabular-nums">{money(Number(price))}</p>
+                  </div>
+                ))}
               </div>
-              <dl className="landing-preview-values mt-5">
-                <div>
-                  <dt>{t.commission}</dt>
-                  <dd>{money(1500)}</dd>
-                </div>
-                <div>
-                  <dt>{t.attribution}</dt>
-                  <dd>{t.days}</dd>
-                </div>
-              </dl>
-              <div className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-                <LinkIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                <p>
-                  <span className="block font-medium text-foreground">{t.link}</span>
-                  {t.linkNote}
+            ) : view === "orders" ? (
+              <div>
+                <h2 className="text-lg font-semibold">{t.order}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">{t.orderRef}</p>
+                <p className="mt-5 inline-flex items-center gap-2 text-sm font-medium">
+                  <span className="size-2 rounded-full bg-accent" />
+                  {t.payment}
+                </p>
+                <dl className="landing-preview-values mt-5">
+                  <div>
+                    <dt>{t.tote}</dt>
+                    <dd>{money(15000)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t.delivery}</dt>
+                    <dd>{money(1500)}</dd>
+                  </div>
+                  <div className="font-semibold">
+                    <dt>{t.total}</dt>
+                    <dd>{money(16500)}</dd>
+                  </div>
+                </dl>
+                <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
+                  {t.paymentNote}
                 </p>
               </div>
-            </div>
-          )}
+            ) : (
+              <div>
+                <h2 className="text-lg font-semibold">{t.offer}</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t.offerNote}</p>
+                <div className="mt-5 flex items-center gap-3">
+                  <img
+                    className="size-16 rounded-lg object-cover"
+                    src="/images/demo/woven-tote.webp"
+                    alt=""
+                    width={64}
+                    height={64}
+                  />
+                  <div>
+                    <p className="font-medium">{t.tote}</p>
+                    <p className="mt-1 text-sm tabular-nums">{money(15000)}</p>
+                  </div>
+                </div>
+                <dl className="landing-preview-values mt-5">
+                  <div>
+                    <dt>{t.commission}</dt>
+                    <dd>{money(1500)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t.attribution}</dt>
+                    <dd>{t.days}</dd>
+                  </div>
+                </dl>
+                <div className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                  <LinkIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  <p>
+                    <span className="block font-medium text-foreground">{t.link}</span>
+                    {t.linkNote}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </Card>
       <figcaption className="mt-4 max-w-lg text-xs leading-relaxed text-muted-foreground">
@@ -314,7 +318,11 @@ export default function LandingHero({
           </div>
         </div>
       </section>
-      <section className="landing-role-section" aria-labelledby="homepage-other-role">
+      <section
+        data-landing-reveal
+        className="landing-role-section"
+        aria-labelledby="homepage-other-role"
+      >
         <Card className="landing-role-panel">
           <span className="landing-role-icon" aria-hidden="true">
             {agent ? <Store /> : <Users />}
@@ -338,7 +346,7 @@ export default function LandingHero({
             </Button>
             <a
               href={agent ? "/" : "/agent"}
-              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-foreground"
+              className="inline-flex min-h-11 min-w-0 max-w-full items-center whitespace-normal rounded-sm text-center text-sm font-medium text-primary underline underline-offset-4 hover:text-foreground"
             >
               {agent ? t.businessWorkspace : t.workspace}
             </a>

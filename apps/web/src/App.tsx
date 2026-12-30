@@ -31,6 +31,7 @@ import { ShopVerification } from "./account/Verification";
 import AccountSettings from "./account/AccountSettings";
 import LandingContent from "./landing/LandingContent";
 import LandingHero from "./landing/LandingHero";
+import LandingSurface from "./landing/LandingSurface";
 import { ProfileLogoUpload } from "./components/ProfileLogoUpload";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
@@ -709,7 +710,7 @@ function BusinessWorkspace() {
 
   if (!auth.authenticated) {
     return (
-      <div className="landing-surface flex min-h-svh flex-col">
+      <LandingSurface>
         <a href="#homepage-main" className="workspace-skip-link">
           {language === "fr" ? "Aller au contenu" : "Skip to content"}
         </a>
@@ -804,7 +805,7 @@ function BusinessWorkspace() {
             </span>
           </div>
         </footer>
-      </div>
+      </LandingSurface>
     );
   }
 
