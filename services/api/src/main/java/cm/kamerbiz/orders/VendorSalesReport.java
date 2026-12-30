@@ -108,7 +108,7 @@ public class VendorSalesReport {
             select p.id, p.name, sum(i.quantity-coalesce(r.units,0)) units, sum(i.line_total-coalesce(r.amount,0)) revenue
             from customer_order o join customer_order_item i on i.order_id = o.id
             join product p on p.id = i.product_id left join refunds r on r.order_item_id = i.id
-            where o.business_id = ? and o.payment_status = 'VERIFIED' and o.created_at >= ? and o.created_at < ?
+            where o.business_id = ? and o.payment_status = 'VERIFIED' and o.order_status <> 'REJECTED' and o.created_at >= ? and o.created_at < ?
             group by p.id,p.name having sum(i.line_total-coalesce(r.amount,0)) > 0
             order by revenue desc,units desc,p.id limit 10
             """,
@@ -131,10 +131,10 @@ public class VendorSalesReport {
           from product where business_id = ? and not archived and not moderated
         ), totals as (
           select count(*) orders, count(*) filter (where order_status='COMPLETED') completed,
-            count(*) filter (where payment_status='VERIFIED') verified,
-            coalesce(sum(total_amount) filter (where payment_status='VERIFIED'),0) gross,
-            coalesce(sum(refunded_amount),0) refunds,
-            coalesce(round(avg(total_amount-refunded_amount) filter (where payment_status='VERIFIED'),2),0) average_value
+            count(*) filter (where payment_status='VERIFIED' and order_status <> 'REJECTED') verified,
+            coalesce(sum(total_amount) filter (where payment_status='VERIFIED' and order_status <> 'REJECTED'),0) gross,
+            coalesce(sum(refunded_amount) filter (where order_status <> 'REJECTED'),0) refunds,
+            coalesce(round(avg(total_amount-refunded_amount) filter (where payment_status='VERIFIED' and order_status <> 'REJECTED'),2),0) average_value
           from customer_order where business_id = ? and created_at >= ? and created_at < ?
         )
         select orders,completed,verified,gross,refunds,gross-refunds net,average_value,units,unavailable,low from totals cross join inventory
@@ -240,7 +240,9 @@ public class VendorSalesReport {
                     displayStatus(rs.getString(4)),
                     total,
                     refunds,
-                    "VERIFIED".equals(rs.getString(4)) ? total.subtract(refunds) : BigDecimal.ZERO);
+                    "VERIFIED".equals(rs.getString(4)) && !"REJECTED".equals(rs.getString(3))
+                        ? total.subtract(refunds)
+                        : BigDecimal.ZERO);
               });
     } else {
       var report = summary(jwt, businessId, period, selected);
@@ -338,7 +340,7 @@ public class VendorSalesReport {
         select count(*) filter (where order_status='NEW'
             and not (payment_status='UNPAID' and reservation_expires_at is not null)) new_orders,count(*) filter (where order_status='ACCEPTED') active_orders,
           count(*) filter (where payment_status='SUBMITTED') pending_payments,
-          coalesce(sum(total_amount) filter (where payment_status='VERIFIED' and created_at>=now()-interval '30 days'),0) period_sales,
+          coalesce(sum(total_amount) filter (where payment_status='VERIFIED' and order_status <> 'REJECTED' and created_at>=now()-interval '30 days'),0) period_sales,
           (select count(*) from product where business_id=? and not archived and not moderated and stock_quantity<=5) inventory_alerts
         from customer_order where business_id=?
         """,
