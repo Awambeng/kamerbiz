@@ -20,7 +20,6 @@ const words = {
     audit: "Audit log",
     hide: "Hide product",
     restore: "Restore product",
-    resolve: "Resolve dispute",
     reason: "Reason",
     confirm: "Confirm",
     cancel: "Cancel",
@@ -50,7 +49,6 @@ const words = {
     audit: "Journal d’audit",
     hide: "Masquer le produit",
     restore: "Rétablir le produit",
-    resolve: "Résoudre le litige",
     reason: "Motif",
     confirm: "Confirmer",
     cancel: "Annuler",
@@ -148,12 +146,6 @@ export default function Oversight({ language }: { language: Language }) {
           api,
           "/admin/products/" + selected.id + "/moderation",
           json("PATCH", { moderated: !selected.moderated, reason }),
-        );
-      else
-        await read(
-          api,
-          "/admin/commissions/" + selected.id + "/resolution",
-          json("PUT", { reason }),
         );
       setSelected(null);
     });
@@ -254,10 +246,9 @@ export default function Oversight({ language }: { language: Language }) {
               </div>
             </form>
           ) : (
-            (collection === "products" ||
-              (collection === "commissions" && row.status === "DISPUTED")) && (
+            collection === "products" && (
               <Button variant="outline" size="sm" onClick={() => setSelected(row)}>
-                {collection === "commissions" ? t.resolve : row.moderated ? t.restore : t.hide}
+                {row.moderated ? t.restore : t.hide}
               </Button>
             )
           )}

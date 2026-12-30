@@ -49,6 +49,7 @@ class AgentNetworkIntegrationTest {
   @Autowired MockMvc http;
   @Autowired AgentNetworkService network;
   @Autowired CommissionService ledger;
+  @Autowired CommissionResolutionService resolutions;
   @Autowired BusinessService businesses;
   @Autowired ProductRepository products;
   @Autowired PaymentService payments;
@@ -836,7 +837,145 @@ class AgentNetworkIntegrationTest {
   }
 
   @Test
-  void excessTermsForeignMerchantMembershipAndDisputeGuards() {
+  void disputeResolutionNeedsTheOtherPartyAndKeepsDeclinedAndWithdrawnHistory() {
+    buy(network.visit(link(agent), null).browserToken(), "600000003", 1);
+    var c = ledger.agentCommissions(agent, 0).getFirst();
+    ledger.vendorDispute(vendor, shop.id(), c.id(), "Check this commission");
+    resolutions.propose(vendor, shop.id(), c.id(), "The calculation is correct");
+    var p = resolutions.list(agent, null, c.id()).getFirst();
+    assertThat(p.proposedStatus()).isEqualTo("PENDING");
+    assertThatThrownBy(() ->
+            resolutions.respond(
+                vendor,
+                shop.id(),
+                c.id(),
+                p.id(),
+                new CommissionResolutionService.Decision("ACCEPTED", "")))
+        .isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(() -> resolutions.list(rival, null, c.id()))
+        .isInstanceOf(ResponseStatusException.class);
+    assertThatThrownBy(() -> resolutions.propose(rival, shop.id(), c.id(), "Foreign owner"))
+        .isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(() ->
+            resolutions.respond(
+                agent,
+                null,
+                c.id(),
+                p.id(),
+                new CommissionResolutionService.Decision("DECLINED", "")))
+        .isInstanceOf(ResponseStatusException.class);
+    resolutions.respond(
+        agent,
+        null,
+        c.id(),
+        p.id(),
+        new CommissionResolutionService.Decision("DECLINED", "Please check again"));
+    assertThat(ledger.agentCommissions(agent, 0).getFirst().status()).isEqualTo("DISPUTED");
+    assertThat(resolutions.list(agent, null, c.id()).getFirst().responseReason())
+        .isEqualTo("Please check again");
+    resolutions.propose(agent, null, c.id(), "Please close after our discussion");
+    var withdrawn =
+        resolutions.list(agent, null, c.id()).stream()
+            .filter(r -> r.status().equals("PENDING"))
+            .findFirst()
+            .orElseThrow();
+    resolutions.respond(
+        agent,
+        null,
+        c.id(),
+        withdrawn.id(),
+        new CommissionResolutionService.Decision("WITHDRAWN", ""));
+    assertThat(resolutions.list(agent, null, c.id()))
+        .extracting(CommissionResolutionService.Resolution::status)
+        .containsExactlyInAnyOrder("DECLINED", "WITHDRAWN");
+    resolutions.propose(agent, null, c.id(), "Calculation agreed");
+    var accepted =
+        resolutions.list(agent, null, c.id()).stream()
+            .filter(r -> r.status().equals("PENDING"))
+            .findFirst()
+            .orElseThrow();
+    resolutions.respond(
+        vendor,
+        shop.id(),
+        c.id(),
+        accepted.id(),
+        new CommissionResolutionService.Decision("ACCEPTED", ""));
+    assertThat(ledger.agentCommissions(agent, 0).getFirst().status()).isEqualTo("PENDING");
+    assertThatThrownBy(() ->
+            resolutions.respond(
+                vendor,
+                shop.id(),
+                c.id(),
+                accepted.id(),
+                new CommissionResolutionService.Decision("ACCEPTED", "")))
+        .isInstanceOf(ResponseStatusException.class);
+    assertThat(notifications.list(vendor, 0))
+        .extracting(n -> n.get("kind"))
+        .contains("COMMISSION_RESOLUTION_PROPOSED");
+    assertThat(notifications.list(agent, 0))
+        .extracting(n -> n.get("kind"))
+        .contains("COMMISSION_RESOLUTION_PROPOSED");
+  }
+
+  @Test
+  void staleResolutionCannotOverrideRefundsOrModifyRecordedPayouts() {
+    configure("FIXED", "70");
+    var created = buy(network.visit(link(agent), null).browserToken(), "600000003", 2);
+    var evidence = payments.submit(created.trackingUrl().substring(7), method, receipt());
+    payments.review(vendor, shop.id(), evidence.id(), "VERIFIED", null);
+    var order = orders.list(vendor, shop.id()).getFirst();
+    orders.fulfil(vendor, shop.id(), order.id(), "READY_FOR_PICKUP");
+    orders.fulfil(vendor, shop.id(), order.id(), "COMPLETED");
+    var c = ledger.agentCommissions(agent, 0).getFirst();
+    var payout = ledger.recordPayout(vendor, shop.id(), payout(c, "140"));
+    ledger.vendorDispute(vendor, shop.id(), c.id(), "Reconcile recorded payout");
+    resolutions.propose(vendor, shop.id(), c.id(), "Transfer received");
+    var original = resolutions.list(agent, null, c.id()).getFirst();
+    refunds.record(
+        vendor,
+        shop.id(),
+        order.id(),
+        new OrderRefundService.RefundRequest(
+            UUID.randomUUID(),
+            order.items().getFirst().id(),
+            new BigDecimal("100"),
+            0,
+            "R-STALE",
+            "Partial refund"));
+    assertThat(resolutions.list(agent, null, c.id()).getFirst().stale()).isTrue();
+    assertThatThrownBy(() ->
+            resolutions.respond(
+                agent,
+                null,
+                c.id(),
+                original.id(),
+                new CommissionResolutionService.Decision("ACCEPTED", "")))
+        .isInstanceOf(ResponseStatusException.class);
+    resolutions.propose(agent, null, c.id(), "Agreed after partial refund");
+    var current =
+        resolutions.list(agent, null, c.id()).stream()
+            .filter(r -> r.status().equals("PENDING"))
+            .findFirst()
+            .orElseThrow();
+    assertThat(current.amount()).isEqualByComparingTo("112");
+    assertThat(current.proposedStatus()).isEqualTo("PAID");
+    resolutions.respond(
+        vendor,
+        shop.id(),
+        c.id(),
+        current.id(),
+        new CommissionResolutionService.Decision("ACCEPTED", ""));
+    var resolved = ledger.agentCommissions(agent, 0).getFirst();
+    assertThat(resolved.status()).isEqualTo("PAID");
+    assertThat(resolved.settled()).isTrue();
+    assertThat(ledger.agentPayouts(agent, 0).getFirst().id()).isEqualTo(payout.id());
+    assertThat(ledger.agentPayouts(agent, 0).getFirst().amount()).isEqualByComparingTo("140");
+    assertThatThrownBy(() -> ledger.recordPayout(vendor, shop.id(), payout(resolved, "112")))
+        .isInstanceOf(ResponseStatusException.class);
+  }
+
+  @Test
+  void excessTermsForeignMerchantMembershipAndDisputeGuards() throws Exception {
     assertThatThrownBy(() -> configure("PERCENT", "101"))
         .isInstanceOf(ResponseStatusException.class);
     assertThatThrownBy(() -> configure("FIXED", "251")).isInstanceOf(ResponseStatusException.class);
@@ -865,15 +1004,26 @@ class AgentNetworkIntegrationTest {
     assertThat(notifications.list(vendor, 0))
         .extracting(row -> row.get("destination"))
         .contains("/workspace/commissions?business=" + shop.id() + "&focus=" + commission.id());
-    assertThatThrownBy(() -> ledger.resolve(vendor, commission.id(), "Reviewed"))
-        .isInstanceOf(AccessDeniedException.class);
     assertThat(ledger.agentCommissions(agent, 0).getFirst().status()).isEqualTo("DISPUTED");
     jdbc.update(
         "INSERT INTO user_platform_role(id,user_id,role) VALUES(gen_random_uuid(),?,'PLATFORM_ADMIN')",
         network.userId(vendor));
     assertThat(ledger.adminHistory(vendor, commission.id(), 0).getFirst().reason())
         .isEqualTo("Please check");
-    ledger.resolve(vendor, commission.id(), "Verified outstanding order");
+    http.perform(
+            put("/api/v1/admin/commissions/" + commission.id() + "/resolution")
+                .with(jwt().jwt(vendor))
+                .contentType("application/json")
+                .content("{\"reason\":\"Platform must not intervene\"}"))
+        .andExpect(status().isNotFound());
+    resolutions.propose(vendor, shop.id(), commission.id(), "Verified outstanding order");
+    var proposal = resolutions.list(agent, null, commission.id()).getFirst();
+    resolutions.respond(
+        agent,
+        null,
+        commission.id(),
+        proposal.id(),
+        new CommissionResolutionService.Decision("ACCEPTED", "Agreed"));
     assertThat(ledger.agentCommissions(agent, 0).getFirst().status()).isEqualTo("PENDING");
     ledger.vendorDispute(vendor, shop.id(), commission.id(), "Reconcile transfer");
     assertThat(ledger.agentHistory(agent, commission.id(), 0).getFirst().reason())

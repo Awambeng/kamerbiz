@@ -26,29 +26,28 @@ Inspect the disputed commission and its order, refunds and payout allocations. R
 
 All paths below are relative to `/api/v1`. Authenticated routes require a bearer access token. Vendor finance routes require the shop owner. Agent list queries are scoped to the current agent. List pagination starts at `page=0` with 50 rows per page.
 
-| Method and path                                         | Request or response                                                                                                      |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| GET /agent/profile                                      | Returns enrolled, payoutPhone, payoutName, canEnroll and stable salesCode.                                               |
-| PUT /agent/profile                                      | Send payoutPhone and payoutName to register or update.                                                                   |
-| GET /agent/offers                                       | Optional q, category and page. Returns product information, current terms and vendor name.                               |
-| POST /agent/links/{productId}                           | Returns a reusable relative url.                                                                                         |
-| GET /public/referrals/{token}                           | Returns 303 to the product and sets the browser cookie on a valid visit.                                                 |
-| GET /businesses/{business}/products/{product}/promotion | Returns enabled, kind, value and conditions.                                                                             |
-| PUT /businesses/{business}/products/{product}/promotion | Send enabled, kind (FIXED or PERCENT), value and conditions.                                                             |
-| GET /agent/metrics                                      | Returns lifetime clicks, measuredClicks, convertedClicks, attributedOrders, pending, payable and historical paid totals. |
-| GET /agent/performance                                  | Per-product click, attributed order, completed order and earning totals ranked by completed orders.                      |
-| GET /businesses/{business}/agent-performance            | Per-agent click, order and earning totals for this vendor.                                                               |
-| GET /agent/commissions/{id}/events                      | The signed-in agent's commission history, newest first.                                                                  |
-| GET /businesses/{business}/commissions/{id}/events      | The vendor's commission history, newest first.                                                                           |
-| GET /agent/commissions                                  | Returns item-level amounts and statuses across the agent's businesses.                                                   |
-| GET /businesses/{business}/commissions                  | Returns item-level obligations and agent payout contact for the selected business.                                       |
-| GET /agent/payouts                                      | Returns the agent's historical payout receipts.                                                                          |
-| GET /businesses/{business}/payouts                      | Returns receipts for the selected business.                                                                              |
-| POST /businesses/{business}/payouts                     | Send agentId, commissionIds (1–100 unique IDs), integer XAF amount, method, reference, paidOn and requestKey (UUID).     |
-| POST /agent/commissions/{id}/disputes                   | Send reason. Returns 204 on success.                                                                                     |
-| POST /businesses/{business}/commissions/{id}/disputes   | Vendor owner opens a dispute with a reason.                                                                              |
-| GET /admin/commissions/{id}/events                      | Administrator reads the dispute reason and prior events before resolving.                                                |
-| PUT /admin/commissions/{id}/resolution                  | Send reason. Returns 204 on success. Requires the persisted PLATFORM_ADMIN role.                                         |
+| Method and path                                         | Request or response                                                                                                           |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| GET /agent/profile                                      | Returns enrolled, payoutPhone, payoutName, canEnroll and stable salesCode.                                                    |
+| PUT /agent/profile                                      | Send payoutPhone and payoutName to register or update.                                                                        |
+| GET /agent/offers                                       | Optional q, category and page. Returns product information, current terms and vendor name.                                    |
+| POST /agent/links/{productId}                           | Returns a reusable relative url.                                                                                              |
+| GET /public/referrals/{token}                           | Returns 303 to the product and sets the browser cookie on a valid visit.                                                      |
+| GET /businesses/{business}/products/{product}/promotion | Returns enabled, kind, value and conditions.                                                                                  |
+| PUT /businesses/{business}/products/{product}/promotion | Send enabled, kind (FIXED or PERCENT), value and conditions.                                                                  |
+| GET /agent/metrics                                      | Returns lifetime clicks, measuredClicks, convertedClicks, attributedOrders, pending, payable and historical paid totals.      |
+| GET /agent/performance                                  | Per-product click, attributed order, completed order and earning totals ranked by completed orders.                           |
+| GET /businesses/{business}/agent-performance            | Per-agent click, order and earning totals for this vendor.                                                                    |
+| GET /agent/commissions/{id}/events                      | The signed-in agent's commission history, newest first.                                                                       |
+| GET /businesses/{business}/commissions/{id}/events      | The vendor's commission history, newest first.                                                                                |
+| GET /agent/commissions                                  | Returns item-level amounts and statuses across the agent's businesses.                                                        |
+| GET /businesses/{business}/commissions                  | Returns item-level obligations and agent payout contact for the selected business.                                            |
+| GET /agent/payouts                                      | Returns the agent's historical payout receipts.                                                                               |
+| GET /businesses/{business}/payouts                      | Returns receipts for the selected business.                                                                                   |
+| POST /businesses/{business}/payouts                     | Send agentId, commissionIds (1–100 unique IDs), integer XAF amount, method, optional reference, paidOn and requestKey (UUID). |
+| POST /agent/commissions/{id}/disputes                   | Send reason. Returns 204 on success.                                                                                          |
+| POST /businesses/{business}/commissions/{id}/disputes   | Vendor owner opens a dispute with a reason.                                                                                   |
+| GET /admin/commissions/{id}/events                      | Administrator reads the dispute history; no resolution action.                                                                |
 
 Each measured click receives a fresh random identifier. Converted clicks count distinct measured clicks followed by at least one completed, payment-verified order. Divide convertedClicks by measuredClicks when the denominator is positive. Repeat orders from one click count once. Historical conversions count completed sales even if a later refund is recorded. The verifiedMerchandise field in performance reports sums verified attributed merchandise after line refunds.
 
@@ -73,7 +72,7 @@ The owner’s **Agent commissions → Payment schedule** supports `ON_REQUEST`, 
 
 Payout responses include `receiptStatus` (`RECORDED`, `CONFIRMED`, `DISPUTED`), `receiptReason`, `receiptAt` and `receiptRevision`. Existing transfer fields and allocated amounts stay intact. Vendor payout queries accept an optional `focus` payout UUID. Only the payee can respond; an owner cannot confirm on the agent's behalf. A response locks the receipt and uses its revision plus a per-receipt request key to prevent duplicate/conflicting writes. Discrepancies lock allocated commissions in stable order and create financial dispute events with their actual prior status. Both response and notification are transactional.
 
-An agent may report a problem after confirmation or later confirm receiving the transfer. Confirmation never resolves a commission dispute; the existing administrator reconciliation remains required. Owner notifications link to `/workspace/commissions?business={id}&ledger=payouts&focus={payout}` and are rechecked against current ownership. In-app indicators and manually refreshed balances are available; automatic transfers are not implemented. Grouped in-app scheduled reminders are described below.
+An agent may report a problem after confirmation or later confirm receiving the transfer. Confirmation never resolves a commission dispute; vendor and agent must separately agree to close the dispute. Owner notifications link to `/workspace/commissions?business={id}&ledger=payouts&focus={payout}` and are rechecked against current ownership. In-app indicators and manually refreshed balances are available; automatic transfers are not implemented. Grouped in-app scheduled reminders are described below.
 
 See the [settlement rules](../05-delivery/commission-settlement-plan.md) and [guided cases](../05-delivery/manual-pilot-testing.md#agent-commissions-and-payouts-owner).
 
@@ -174,3 +173,9 @@ days on or before the measurement-start date return null because they do not
 have complete coverage. Requesting another agent's unsaved product returns 404.
 The browser requests this series only when a promotion's details are expanded.
 No additional schema change is needed beyond V820.
+
+## Dispute agreement
+
+Use `/agent/commissions/{id}/resolutions` or `/businesses/{business}/commissions/{id}/resolutions`. Only the affected agent or a current owner of that business has access. `GET` returns up to 50 proposals with their status, proposed side, reason, amount, resulting commission status, response reason and stale flag. `POST` accepts a nonblank `reason` (up to 500 characters) and returns 204. One current proposal may await a response per commission.
+
+`PUT {resolutions-path}/{proposalId}` accepts `decision` (`ACCEPTED`, `DECLINED` or `WITHDRAWN`) and an optional `reason`. A decline requires a reason. Only the opposite party may accept or decline; the proposing party may withdraw. An acceptance rechecks the locked order and commission snapshot, records both the agreement and commission event, and restores the state supported by the existing order and payout ledger. It never changes a recorded payout or creates a new payment. A stale, duplicate or already answered decision returns 409. A changed commission requires a fresh proposal. Declines leave the dispute open. Notifications go to the relevant party; existing commission updates announce acceptance. The removed admin resolution endpoint returns 404.

@@ -97,6 +97,10 @@ async function ledger({
   };
   const source = (await readFile(new URL("./Ledger.tsx", import.meta.url), "utf8"))
     .replace(
+      'import DisputeResolution from "./DisputeResolution";',
+      "const DisputeResolution = () => null;",
+    )
+    .replace(
       'import PaymentProofPreview from "./PaymentProofPreview";',
       "const PaymentProofPreview = () => null;",
     )
@@ -246,7 +250,7 @@ test("payable and disputed agent entries expose a copyable business contact", as
   assert.match(html, /href="tel:\+237600000010"/);
   assert.match(html, /Copy number/);
   const disputed = await ledger({ ...props, status: "DISPUTED" });
-  assert.match(disputed.html, /Contact the store/);
+  assert.match(disputed.html, /Contact business about payment/);
   assert.match(disputed.html, /href="tel:/);
   for (const override of [{ status: "PENDING" }, { status: "PAID" }, { businessId: "store-a" }]) {
     const result = await ledger({ ...props, ...override });

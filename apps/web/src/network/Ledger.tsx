@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import PayoutEvidence from "./PayoutEvidence";
+import DisputeResolution from "./DisputeResolution";
 import PaymentProofPreview from "./PaymentProofPreview";
 import PayoutResponse, { receiptLabel } from "./PayoutResponse";
 import { dueDate, wholeMoney } from "./Settlement";
@@ -48,6 +49,7 @@ type Commission = {
   payoutName?: string;
   businessPhone?: string | null;
   settled?: boolean;
+  hasResolutions?: boolean;
   dueOn?: string | null;
   overdue?: boolean;
 };
@@ -477,17 +479,19 @@ export default function Ledger({
   function commissionDetails(c: Commission) {
     return (
       <div className="space-y-3">
-        {c.status === "DISPUTED" && (
-          <p className="text-sm text-muted-foreground">
-            {language === "fr"
-              ? businessId
-                ? "Commission suspendue jusqu’à la résolution du litige par un administrateur."
-                : "Commission suspendue. Contactez la boutique ; un administrateur résout le litige."
-              : businessId
-                ? "Commission paused until an administrator resolves the dispute."
-                : "Commission paused. Contact the store; an administrator resolves the dispute."}
-          </p>
-        )}{" "}
+        {(c.status === "DISPUTED" || c.hasResolutions) && (
+          <DisputeResolution
+            base={base}
+            commissionId={c.id}
+            language={language}
+            open={c.status === "DISPUTED"}
+            canAct={manage}
+            onChanged={() => {
+              mutation.refresh();
+              onChanged?.();
+            }}
+          />
+        )}
         {!businessId && (c.status === "DISPUTED" || (c.status === "PAYABLE" && !c.settled)) && (
           <div className="space-y-2">
             <Button

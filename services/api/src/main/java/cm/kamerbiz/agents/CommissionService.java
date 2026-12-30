@@ -69,7 +69,8 @@ public class CommissionService {
       String conditions,
       Instant clickedAt,
       LocalDate dueOn,
-      boolean overdue) {}
+      boolean overdue,
+      boolean hasResolutions) {}
 
   public record Payout(
       UUID id,
@@ -126,7 +127,8 @@ public class CommissionService {
         b.name AS business_name,c.quantity,c.kind,c.value,c.basis,c.original_amount,c.amount,c.amount::text AS amount_exact,c.status,
         ag.payout_phone,ag.payout_name,coalesce(nullif(b.phone,''),nullif(b.whatsapp,'')) AS business_phone,
         EXISTS (SELECT 1 FROM payout_item pi WHERE pi.commission_id=c.id) AS settled,c.currency,c.conditions,c.clicked_at,c.due_on,
-        coalesce(c.status='PAYABLE' AND c.due_on<(now() AT TIME ZONE 'Africa/Douala')::date,false) AS overdue FROM agent_commission c JOIN customer_order_item i ON i.id=c.order_item_id
+        coalesce(c.status='PAYABLE' AND c.due_on<(now() AT TIME ZONE 'Africa/Douala')::date,false) AS overdue,
+        EXISTS(SELECT 1 FROM commission_resolution cr WHERE cr.commission_id=c.id) AS has_resolutions FROM agent_commission c JOIN customer_order_item i ON i.id=c.order_item_id
         JOIN customer_order o ON o.id=c.order_id JOIN user_account u ON u.id=c.agent_id
         JOIN business_account b ON b.id=c.business_id JOIN agent_profile ag ON ag.user_id=c.agent_id
       """;
@@ -647,37 +649,6 @@ public class CommissionService {
   public List<Event> adminHistory(Jwt jwt, UUID id, int page) {
     administrator(jwt);
     return history(db.sql("SELECT id FROM agent_commission WHERE id=?").param(id), page);
-  }
-
-  public void resolve(Jwt jwt, UUID id, String reason) {
-    UUID actor = administrator(jwt);
-    // Refund and fulfilment transactions lock the parent order before touching the commission.
-    // Re-read order state in a fresh statement after obtaining the same lock.
-    db.sql(
-            """
-            SELECT o.id FROM customer_order o JOIN agent_commission c ON c.order_id=o.id
-            WHERE c.id=? FOR UPDATE OF o
-            """)
-        .param(id)
-        .query(UUID.class)
-        .optional()
-        .orElseThrow(AgentNetworkService::missing);
-    var status =
-        db.sql(
-                """
-                SELECT CASE WHEN c.amount=0 OR o.order_status IN ('CANCELLED','EXPIRED','REJECTED') THEN 'REVERSED'
-                    WHEN pi.commission_id IS NOT NULL THEN 'PAID'
-                    WHEN o.payment_status='VERIFIED' AND o.order_status='COMPLETED' AND o.fulfilment_status IN ('COMPLETED','DELIVERED')
-                        THEN 'PAYABLE' ELSE 'PENDING' END
-                FROM agent_commission c JOIN customer_order o ON o.id=c.order_id
-                LEFT JOIN payout_item pi ON pi.commission_id=c.id
-                WHERE c.id=? AND c.status='DISPUTED' FOR UPDATE OF c
-                """)
-            .param(id)
-            .query(String.class)
-            .optional()
-            .orElseThrow(() -> conflict("No open dispute."));
-    transition(id, "DISPUTED", status, actor, reason);
   }
 
   private void transition(UUID id, String prior, String next, UUID actor, String reason) {

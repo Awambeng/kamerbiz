@@ -245,13 +245,4 @@ public class AgentNetworkController {
       @RequestParam(defaultValue = "0") int page) {
     return ledger.adminHistory(jwt, id, page);
   }
-
-  @PutMapping("/admin/commissions/{id}/resolution")
-  @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void resolve(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID id,
-      @Valid @RequestBody CommissionService.Reason request) {
-    ledger.resolve(jwt, id, request.reason());
-  }
 }

@@ -1113,6 +1113,40 @@ test("vendor, independent agent and mobile guest complete an attributed sale, pa
         .locator("span")
         .filter({ hasText: /^Disputed$/ }),
     ).toBeVisible();
+    await vendor
+      .getByRole("table", { name: "Commissions", exact: true })
+      .getByRole("button", { name: /^KB-/ })
+      .click();
+    const vendorResolution = vendor.getByRole("region", { name: "Resolve together" });
+    await vendorResolution
+      .getByLabel("Resolution note")
+      .fill("Agreed after discussing the returned sale");
+    await vendorResolution.getByRole("button", { name: "Propose resolution", exact: true }).click();
+    await expect(vendorResolution.getByText("Waiting for the other party.")).toBeVisible();
+    await expect(vendorResolution.getByRole("button", { name: "Accept resolution" })).toHaveCount(
+      0,
+    );
+    await agent.setViewportSize({ width: 390, height: 844 });
+    await agent.reload();
+    const agentResolution = agent.getByRole("region", { name: "Resolve together" });
+    await expect(agentResolution).toContainText("Agreed after discussing the returned sale");
+    expect(await agent.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await agent.screenshot({
+      path: test.info().outputPath("dispute-resolution-mobile.png"),
+      fullPage: true,
+    });
+    await agentResolution.getByRole("button", { name: "Accept resolution", exact: true }).click();
+    await expect(
+      agent
+        .getByRole("table", { name: "Commissions", exact: true })
+        .getByText("Reversed", { exact: true })
+        .first(),
+    ).toBeVisible();
+    await expect(agent.getByText("Payout recorded", { exact: true })).toBeVisible();
+    await agent.getByText("Resolution history", { exact: true }).click();
+    await expect(agentResolution).toContainText("Accepted");
   } finally {
     await agentContext.close();
     await customerContext.close();
