@@ -19,7 +19,7 @@ async function checkIdentityLayout(page: Page, field: string, passwordOnRegistra
   await expect(brand).toHaveText("KamerBiz");
   await expect(brand).toHaveCSS("flex-direction", "row");
   await expect(brand).toHaveCSS("align-items", "center");
-  await expect(page.locator(".kb-auth-header #login-select-toggle")).toBeVisible();
+  await expect(page.locator("main .pf-v5-c-login__main-header #login-select-toggle")).toBeVisible();
   await expect(page.locator("main .pf-m-primary").first()).toHaveCSS(
     "background-color",
     "rgb(244, 119, 33)",
@@ -30,9 +30,12 @@ async function checkIdentityLayout(page: Page, field: string, passwordOnRegistra
   const card = (await page.locator("main").boundingBox())!;
   expect(card.width).toBeGreaterThanOrEqual(Math.min(width - 34, 420));
   const locale = (await page.locator("#login-select-toggle").boundingBox())!;
-  const logo = (await brand.boundingBox())!;
-  expect(locale.y + locale.height).toBeLessThanOrEqual(logo.y + 1);
-  expect(locale.x + locale.width).toBeGreaterThanOrEqual(width - 20);
+  const title = (await page.locator("#kc-page-title").boundingBox())!;
+  expect(locale.x).toBeGreaterThanOrEqual(title.x + title.width);
+  expect(locale.x + locale.width).toBeLessThanOrEqual(card.x + card.width);
+  expect(locale.y).toBeGreaterThanOrEqual(card.y);
+  expect(locale.y + locale.height).toBeLessThanOrEqual(card.y + card.height);
+  expect(Math.abs(locale.y + locale.height / 2 - title.y - title.height / 2)).toBeLessThan(2);
   if (field === "firstName") {
     if (passwordOnRegistration) {
       const password = (await page.locator("#password").boundingBox())!;

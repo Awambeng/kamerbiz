@@ -311,3 +311,7 @@ Design guidance: [Anthropic frontend-design](https://github.com/anthropics/skill
 The homepage must reflow below 320px and with enlarged text. Do not hide page overflow to conceal layout defects: shrink flexible containers, wrap labels and amount rows, and keep every action inside its panel. The public landing surface overrides the global body minimum width; workspace sizing remains independent.
 
 Use one coordinated hero entrance, once-only section reveals, staggered setup steps, short preview changes and FAQ feedback. `LandingSurface` observes section entry without hiding content before JavaScript runs; content remains available if observers are unavailable. Animate only opacity and transforms, keep image hover zoom inside its image frame, and avoid loops or automatic scrolling. All motion enhancements are scoped to `prefers-reduced-motion: no-preference`. Registration and navigation remain usable during animation.
+
+### Identity form headings
+
+Sign-in, password reset and registration keep the language selector inside the form card, beside the page heading. Use the native Keycloak heading utilities in a two-column grid: the heading wraps in the flexible first column and the selector remains on the right, vertically centred. Keep the selector out of the page-level brand area and preserve native keyboard and locale navigation. Test that the heading, language selector and fields stay within the card on desktop and phones.
