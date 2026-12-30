@@ -45,7 +45,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: 1fr;
   gap: 1rem;
   min-block-size: 100dvh;
   inline-size: 100%;
@@ -60,7 +60,7 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "header" "main";
   margin-inline: auto;
-  grid-row: 2;
+  grid-row: 1;
   align-self: center;
 }
 
@@ -118,7 +118,9 @@
 
 main.pf-v5-c-login__main .pf-v5-c-login__main-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title utilities";
+  align-items: center;
   gap: 0.625rem;
   border-top: 0;
   justify-items: start;
@@ -126,7 +128,9 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
 }
 
 #kc-page-title {
-  grid-area: auto;
+  grid-area: title;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: clamp(1.4rem, 4vw, 1.75rem);
   font-weight: 700;
@@ -135,16 +139,12 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
   color: var(--kb-text);
 }
 
-.kb-auth-header {
-  justify-self: stretch;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.kb-auth-header .pf-v5-c-login__main-header-utilities {
+main.pf-v5-c-login__main .pf-v5-c-login__main-header-utilities {
+  grid-area: utilities;
+  align-self: center;
+  justify-self: end;
   margin: 0;
 }
-
 
 .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control {
   inline-size: 6.5rem;
@@ -157,6 +157,7 @@ main.pf-v5-c-login__main .pf-v5-c-login__main-header {
 }
 
 .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control select {
+  min-block-size: calc(2.5rem - 2px);
   padding-inline-start: 0.75rem;
   background: transparent;
   color: inherit;
