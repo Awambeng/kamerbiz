@@ -12,14 +12,26 @@ async function signedOut(page: Page) {
   );
   await page.route("**/protocol/openid-connect/auth?**", (route) => {
     const url = new URL(route.request().url());
+    if (page.context().browser()?.browserType().name() !== "webkit") {
+      return route.fulfill({
+        status: 302,
+        headers: {
+          Location:
+            url.searchParams.get("redirect_uri") +
+            "#error=login_required&state=" +
+            url.searchParams.get("state"),
+        },
+      });
+    }
+    const callback = new URL(url.searchParams.get("redirect_uri")!);
+    callback.hash = new URLSearchParams({
+      error: "login_required",
+      state: url.searchParams.get("state")!,
+    }).toString();
+    // WebKit cannot fulfill a mocked redirect status; navigate the probe frame instead.
     return route.fulfill({
-      status: 302,
-      headers: {
-        Location:
-          url.searchParams.get("redirect_uri") +
-          "#error=login_required&state=" +
-          url.searchParams.get("state"),
-      },
+      contentType: "text/html",
+      body: `<script>location.replace(${JSON.stringify(callback.href)})</script>`,
     });
   });
 }
@@ -178,12 +190,44 @@ test("landing explains each account type, FAQ and registration in both languages
       await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
       const title = agent
         ? language === "fr"
-          ? "Recommandez des produits. Suivez vos gains."
-          : "Share products. Keep track of what you earn."
+          ? "Choisissez vos produits. Suivez vos gains."
+          : "Choose products. Follow your earnings."
         : language === "fr"
-          ? "Faites avancer votre boutique. Gardez une vue d’ensemble."
-          : "Keep your shop moving. Keep the details together.";
+          ? "Tout pour votre quotidien."
+          : "Built around your daily work.";
       await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await expect(page.locator("#homepage-title")).toBeVisible();
+      const heroPhoto = page.locator(".landing-hero-photo img");
+      await expect
+        .poll(() =>
+          heroPhoto.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+        )
+        .toBe(true);
+      const preview = page.locator(".landing-preview");
+      const choices = preview.getByRole("button");
+      for (const index of [0, 1, 2]) {
+        await choices.nth(index).focus();
+        await page.keyboard.press("Enter");
+        await expect(choices.nth(index)).toHaveAttribute("aria-pressed", "true");
+        await expect(page).toHaveURL(new RegExp(`preview=${["shop", "orders", "agents"][index]}`));
+        if (index === 1)
+          await expect(preview).toContainText(
+            language === "fr" ? "Paiement non soumis" : "Payment not submitted",
+          );
+        if (index === 2)
+          await expect(preview).toContainText(language === "fr" ? "30 jours" : "30 days");
+      }
+      await page.reload();
+      await expect(choices.nth(2)).toHaveAttribute("aria-pressed", "true");
+      await choices.nth(agent ? 2 : 0).click();
+      await expect
+        .poll(() =>
+          preview
+            .locator("img")
+            .first()
+            .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+        )
+        .toBe(true);
       await expect(page.locator("#how-it-works li")).toHaveCount(3);
       const question = page.locator("#questions summary").nth(2);
       await question.focus();
@@ -192,13 +236,48 @@ test("landing explains each account type, FAQ and registration in both languages
       await expect(page.locator("#questions details").nth(2)).toContainText(
         language === "fr" ? "hors de KamerBiz" : "outside KamerBiz",
       );
-      for (const width of [320, 390, 768, 1280]) {
+      for (const width of [320, 390, 768, 1280, 1920]) {
         await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect(heroPhoto).toBeInViewport({ ratio: 1 });
+        await expect
+          .poll(() => heroPhoto.evaluate((image: HTMLImageElement) => image.currentSrc))
+          .toContain(width < 768 ? "kamerbiz-market-hero-small.webp" : "kamerbiz-market-hero.webp");
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
+        for (const index of [0, 1, 2]) {
+          await choices.nth(index).click();
+          expect(
+            await preview.evaluate((element) => element.scrollWidth <= element.clientWidth),
+          ).toBe(true);
+        }
+        await choices.nth(agent ? 2 : 0).click();
+        const hero = await page.locator(".landing-hero").boundingBox();
+        expect(Math.round(hero!.x)).toBe(0);
+        expect(Math.round(hero!.width)).toBe(
+          await page.evaluate(() => document.documentElement.clientWidth),
+        );
       }
+      await page.setViewportSize({ width: 1440, height: 960 });
+      await page.evaluate(() => {
+        (document.activeElement as HTMLElement)?.blur();
+        window.scrollTo(0, 0);
+      });
+      await page.mouse.move(0, 0);
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`landing-${agent ? "agent" : "business"}-${language}-desktop.png`),
+      });
       await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.mouse.move(0, 0);
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`landing-${agent ? "agent" : "business"}-${language}-phone.png`),
+      });
       const result = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
@@ -229,4 +308,177 @@ test("landing explains each account type, FAQ and registration in both languages
     new URL("/agent", test.info().project.use.baseURL).href,
   );
   expect(new URL(page.url()).searchParams.get("ui_locales")).toBe("fr");
+});
+
+test("sales agents are discoverable from navigation and their own signup panel", async ({
+  page,
+}) => {
+  await signedOut(page);
+  await page.route("**/protocol/openid-connect/registrations?**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>Registration fixture</p>" }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const language of ["en", "fr"] as const) {
+    await page.goto("/");
+    await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
+    const navigation = page.getByRole("navigation", {
+      name: language === "fr" ? "Type de compte" : "Account type",
+      exact: true,
+    });
+    const agents = navigation.getByRole("link", {
+      name: language === "fr" ? "Agents commerciaux" : "Sales agents",
+      exact: true,
+    });
+    const businesses = navigation.getByRole("link", {
+      name: language === "fr" ? "Entreprises" : "Businesses",
+      exact: true,
+    });
+    await expect(agents).toBeInViewport();
+    await agents.click();
+    await expect(page).toHaveURL(/\/agent$/);
+    await expect(agents).toHaveAttribute("aria-current", "page");
+    await businesses.click();
+    await expect(businesses).toHaveAttribute("aria-current", "page");
+    const panel = page.getByRole("region", {
+      name: language === "fr" ? "Pour les agents commerciaux" : "For sales agents",
+      exact: true,
+    });
+    await expect(panel.getByRole("heading", { level: 2 })).toBeVisible();
+    if (language === "fr") {
+      await page.evaluate(() => localStorage.setItem("kamerbiz-theme", "dark"));
+      await page.reload();
+      await expect(page.locator("html")).toHaveClass(/dark/);
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await panel.screenshot({
+      path: test.info().outputPath(`sales-agent-panel-${language}-desktop.png`),
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await panel.scrollIntoViewIfNeeded();
+    expect(
+      (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations,
+    ).toEqual([]);
+    await page.screenshot({
+      path: test.info().outputPath(`sales-agent-panel-${language}-phone.png`),
+    });
+    await panel
+      .getByRole("button", {
+        name: language === "fr" ? "S’inscrire comme agent commercial" : "Register as a sales agent",
+        exact: true,
+      })
+      .click();
+    await expect(page).toHaveURL(/registrations/);
+    expect(new URL(page.url()).searchParams.get("redirect_uri")).toBe(
+      new URL("/agent", test.info().project.use.baseURL).href,
+    );
+    expect(new URL(page.url()).searchParams.get("ui_locales")).toBe(language);
+  }
+});
+
+test.describe("homepage mobile reflow and motion", () => {
+  test.use({ isMobile: true, hasTouch: true });
+
+  test("content fits narrow phones and enlarged text without clipping", async ({ page }) => {
+    await signedOut(page);
+    for (const path of ["/", "/agent"]) {
+      for (const language of ["en", "fr"] as const) {
+        await page.goto(path);
+        await page.getByRole("button", { name: language.toUpperCase(), exact: true }).click();
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of [280, 320, 360, 390, 430, 640, 767, 768, 820]) {
+          await page.setViewportSize({ width, height: 844 });
+          for (const view of [0, 1, 2]) {
+            await page.locator(".landing-preview-switch button").nth(view).click();
+            const overflow = await page.evaluate(() => {
+              const viewport = document.documentElement.clientWidth;
+              return Array.from(
+                document.querySelectorAll<HTMLElement>(".landing-surface *"),
+              ).flatMap((element) => {
+                const rect = element.getBoundingClientRect();
+                const style = getComputedStyle(element);
+                if (
+                  !rect.width ||
+                  !rect.height ||
+                  style.position === "fixed" ||
+                  style.position === "absolute" ||
+                  element.closest("svg")
+                )
+                  return [];
+                if (
+                  rect.left < -1 ||
+                  rect.right > viewport + 1 ||
+                  element.scrollWidth > element.clientWidth + 2
+                )
+                  return [
+                    {
+                      tag: element.tagName,
+                      text: element.textContent?.trim().slice(0, 60),
+                      width: element.clientWidth,
+                      scroll: element.scrollWidth,
+                    },
+                  ];
+                return [];
+              });
+            });
+            expect(overflow, `${path} ${language} ${width}px preview ${view}`).toEqual([]);
+            expect(
+              await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+            ).toBe(true);
+          }
+        }
+        await page.setViewportSize({ width: 320, height: 844 });
+        await page.addStyleTag({ content: "html { font-size: 24px; }" });
+        for (const view of [0, 1, 2]) {
+          await page.locator(".landing-preview-switch button").nth(view).click();
+          const clipped = await page.locator(".landing-surface").evaluate((root) =>
+            Array.from(root.querySelectorAll<HTMLElement>("h1, h2, h3, p, button, a, dt, dd"))
+              .filter((element) => {
+                const rect = element.getBoundingClientRect();
+                return (
+                  rect.width > 0 &&
+                  getComputedStyle(element).position !== "fixed" &&
+                  (rect.left < -1 ||
+                    rect.right > innerWidth + 1 ||
+                    element.scrollWidth > element.clientWidth + 2)
+                );
+              })
+              .map((element) => element.textContent?.trim().slice(0, 60)),
+          );
+          expect(clipped, `${path} ${language} enlarged text preview ${view}`).toEqual([]);
+        }
+      }
+    }
+  });
+
+  test("motion enhances entry and previews while respecting reduced motion", async ({ page }) => {
+    await signedOut(page);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    const headline = page.locator(".landing-hero-copy");
+    await expect(headline).toHaveCSS("animation-name", "landing-enter");
+    const role = page.locator(".landing-role-section");
+    await role.scrollIntoViewIfNeeded();
+    await expect(role).toHaveAttribute("data-motion-visible", "true");
+    await page.locator("#how-it-works").scrollIntoViewIfNeeded();
+    await expect(page.locator("#how-it-works")).toHaveAttribute("data-motion-visible", "true");
+    await expect(page.locator(".landing-steps li").last()).toHaveCSS(
+      "animation-name",
+      "landing-reveal",
+    );
+    await page.locator(".landing-preview-switch button").nth(1).click();
+    await expect(page.locator(".landing-preview-view")).toHaveCSS(
+      "animation-name",
+      "landing-preview-enter",
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await expect(headline).toHaveCSS("animation-name", "none");
+    await expect(headline).toHaveCSS("opacity", "1");
+    await role.scrollIntoViewIfNeeded();
+    await expect(role).toHaveCSS("animation-name", "none");
+    await expect(role).toHaveCSS("opacity", "1");
+    await page.locator(".landing-preview-switch button").nth(2).click();
+    await expect(page.locator(".landing-preview-view")).toHaveCSS("animation-name", "none");
+    await expect(page.locator(".landing-preview-view")).toHaveCSS("opacity", "1");
+  });
 });

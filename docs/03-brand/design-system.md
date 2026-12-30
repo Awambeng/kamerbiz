@@ -112,7 +112,7 @@ Use `text-balance` for large headings and `line-clamp-*` for product copy.
 ### Shape, spacing and elevation
 
 - Radius: cards `rounded-2xl`, controls `rounded-xl`, pills `rounded-full`.
-- Page padding: `px-4 sm:px-6 lg:px-8` (storefront and product pages use `max-w-7xl`; landing and tracking `max-w-6xl`; workspace uses the full available width after the sidebar, with `px-4 sm:px-6 lg:px-7`).
+- Page padding: `px-4 sm:px-6 lg:px-8` (storefront and product pages use `max-w-7xl`; landing content `max-w-[1600px]` with a full-bleed hero, tracking `max-w-6xl`; workspace uses the full available width after the sidebar, with `px-4 sm:px-6 lg:px-7`).
 - Card padding: `p-5 sm:p-6`; dense list rows `px-5 py-4`.
 - Vertical rhythm: `space-y-6` between page blocks, `gap-3`/`gap-4` inside grids.
 - Elevation: `shadow-card` (default surface), `shadow-lifted` (hover on interactive cards), `shadow-float` (dialogs and the welcome preview), `shadow-accent` (pumpkin CTAs).
@@ -175,7 +175,7 @@ Components live in `src/components/ui` and are imported with the `@/` alias.
 - Navigation groups are Workspace, Sales channels and Manage, filtered by the existing role permissions. Rows are at least 40px high and use fixed-width icons, truncated labels and real unread/payment counts. The active row uses a sage edge and a forest-tinted fill.
 - The top bar holds the current business/screen breadcrumb, language, theme, notifications and storefront access. Mobile retains the language/theme controls and menu action. A keyboard skip link targets the main content.
 - Content fills the remaining width with `min-width: 0`; tables scroll inside their own container. No desktop content-width cap or decorative full-width revenue banner is used.
-- Workspace surfaces use neutral extensions of the forest/cream palette: `--workspace-canvas`, `--workspace-card`, `--workspace-border`, and `--workspace-input`, each with a dark-mode counterpart. Public storefront and landing surfaces keep their editorial treatment. Workspace dialogs use the same neutral surfaces.
+- Workspace surfaces use neutral extensions of the forest/cream palette: `--workspace-canvas`, `--workspace-card`, `--workspace-border`, and `--workspace-input`, each with a dark-mode counterpart. Public storefront and homepage retain their own surface tokens. Workspace dialogs use the same neutral surfaces.
 - Workspace cards use 12px corners and restrained borders/shadows, controls use 8–10px corners, and numerical values use tabular figures. Shared card markup exposes `data-slot="card"` for the scoped workspace treatment.
 - Overview leads with five operational metrics, followed by recent orders and stock attention in a responsive grid. Setup steps follow in two columns, with the existing weekly review and sales report below. Settings uses two columns on wider screens; catalogue and administration grids adapt to the available space. Catalogue cards use compact thumbnails and keep price, stock and actions together; import tools sit side by side rather than pushing the inventory down the page.
 - Keep labels and copy concise. Put additional explanations behind explicit disclosure controls rather than filling the dashboard with paragraphs.
@@ -291,3 +291,23 @@ Agent offers use a 64px thumbnail (80px on larger screens), product/vendor ident
 Customer downloads are A4 PDFs generated locally on demand. Put the shop, order reference, Cameroon-local date and customer above an itemized table; put delivery, any nonzero historical vendor withdrawal fee, the final total, verification note and tracking link after the items. Align summary labels with the item names and amounts with the item amount column in one full-width block. New orders have no withdrawal charge. Repeat the reference and page number in the footer, and repeat table headings across page breaks. Use embedded licensed Liberation Sans fonts for French accents. Load the generator and fonts only when downloading. An order receipt must retain the distinction between an order confirmation and verified payment.
 
 Receipt download uses an attached native download link with a PDF Blob and filename; it must not call `window.open`, replace the current location or use a library navigation fallback. Keep the checkout URL intact after downloading. Test this in Chromium and WebKit; browser-engine checks do not replace physical phone acceptance.
+
+## Full-width public homepage
+
+Business and agent pages use neutral white surfaces and DM Sans headings, with the existing forest and pumpkin brand accents. Scope these overrides to `.landing-surface`; the workspace and storefront keep their own surface tokens. Header, hero, content and footer fill up to 1600px with responsive gutters. Constrain paragraphs for reading and stack content on phones.
+
+The hero pairs a concise account-specific introduction with a prominent retail photograph. On phones the photograph sits between the headline and signup copy, so it is visible without scrolling past the entire introduction. Use reserved image dimensions and a smaller WebP source on phones. Keep text outside the photograph.
+
+The features section pairs concise capabilities with an interactive, explicitly labelled example of the shop, orders and agent terms. Use existing demo catalogue assets, never invented customer traction or testimonials. Example prices and commissions are illustrative; payment confirmation still requires the seller’s own account check. Preview buttons expose their pressed state, preserve keyboard focus and update the `preview` query parameter. Keep all preview text bilingual and use locale currency formatting.
+
+Use one heading colour and weight, plain feature columns and restrained borders around the preview. The header exposes Businesses and Sales agents as explicit account-type links on desktop and phones, with the current page identified. Below the hero, the alternate account path uses a clearly named “For sales agents” or “For business owners” panel, a role icon, one short explanation and a filled registration action. Use the shared orange `accent` variant for homepage registration buttons. The sales-agent navigation link uses an orange tint when inactive and solid orange when selected or hovered. Keep workspace and sign-in actions secondary, and stack panel actions on phones. Three setup steps, native FAQ disclosures and a final registration action explain the flow without excessive text. Preserve 44px actions, a skip link, mobile safe-area gutters, dark-mode contrast and normal document scrolling.
+
+Artwork provenance and the original generation prompt are recorded in [the asset note](assets/homepage-hero-prompt.md).
+
+Design guidance: [Anthropic frontend-design](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md) and [Vercel web-design-guidelines](https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md). Their guidance informed typography, restraint, semantic controls and the responsive accessibility review.
+
+### Homepage reflow and motion
+
+The homepage must reflow below 320px and with enlarged text. Do not hide page overflow to conceal layout defects: shrink flexible containers, wrap labels and amount rows, and keep every action inside its panel. The public landing surface overrides the global body minimum width; workspace sizing remains independent.
+
+Use one coordinated hero entrance, once-only section reveals, staggered setup steps, short preview changes and FAQ feedback. `LandingSurface` observes section entry without hiding content before JavaScript runs; content remains available if observers are unavailable. Animate only opacity and transforms, keep image hover zoom inside its image frame, and avoid loops or automatic scrolling. All motion enhancements are scoped to `prefers-reduced-motion: no-preference`. Registration and navigation remain usable during animation.

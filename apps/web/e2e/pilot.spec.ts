@@ -221,12 +221,30 @@ test("French landing, accessible names, mobile layout and identity navigation", 
     for (const width of [320, 360, 390, 768, 1024, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       await expect(workspace).toBeVisible();
-      const lines = await workspace.evaluate((element) => {
+      // Labels may wrap on narrow screens; every line must remain visible inside the panel.
+      const layout = await workspace.evaluate((element) => {
+        const link = element.getBoundingClientRect();
+        const panel = element.closest(".landing-role-panel")!.getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(element);
-        return range.getClientRects().length;
+        const lines = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+        return {
+          hasText: lines.length > 0,
+          textFits: lines.every(
+            (rect) =>
+              rect.left >= link.left - 1 &&
+              rect.right <= link.right + 1 &&
+              rect.top >= link.top - 1 &&
+              rect.bottom <= link.bottom + 1,
+          ),
+          linkFits: link.left >= panel.left && link.right <= panel.right,
+        };
       });
-      expect(lines).toBe(1);
+      expect(layout, `${language} workspace link at ${width}px`).toEqual({
+        hasText: true,
+        textFits: true,
+        linkFits: true,
+      });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );

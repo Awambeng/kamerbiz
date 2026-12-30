@@ -1,4 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
+  // Keep the language picker above the card on login, reset and registration pages.
   const locale = document
     .getElementById("login-select-toggle")
     ?.closest(".pf-v5-c-login__main-header-utilities");

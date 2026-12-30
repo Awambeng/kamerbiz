@@ -331,9 +331,7 @@
     }
   }
 
-  /* The tilted hero card is projected outside its box; clip it so it cannot widen the page. */
   .landing-surface {
-    overflow-x: clip;
     min-height: 100svh;
   }
 
@@ -729,4 +727,555 @@ body:has(.workspace) [role="dialog"]:not(.workspace-drawer) :is(button, input, s
 }
 .sidebar-icon[aria-current="page"] {
   background: #315c45;
+}
+
+/* Public homepage: a product-led introduction on neutral brand surfaces. */
+body:has(.landing-surface) {
+  min-width: 0;
+}
+.landing-surface {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  --background: #fff;
+  --card: #fff;
+  --border: #dfe5e1;
+  --secondary: #f4f6f5;
+  --muted: #f4f6f5;
+  --input: var(--workspace-input);
+  background: var(--background);
+}
+.dark .landing-surface {
+  --background: var(--workspace-canvas);
+  --card: var(--workspace-card);
+  --border: var(--workspace-border);
+  --secondary: #1d2e24;
+  --muted: #1d2e24;
+}
+.landing-surface h1,
+.landing-surface h2,
+.landing-surface h3 {
+  font-family: var(--font-sans);
+  text-wrap: balance;
+}
+.landing-hero {
+  width: 100%;
+}
+.landing-hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  grid-template-areas: "heading image" "actions image";
+  align-content: center;
+  align-items: center;
+  column-gap: clamp(32px, 6vw, 96px);
+  max-width: 1600px;
+  min-height: min(800px, calc(100svh - 80px));
+  margin-inline: auto;
+  padding: 64px max(48px, env(safe-area-inset-right)) 64px max(48px, env(safe-area-inset-left));
+}
+.landing-hero-copy {
+  grid-area: heading;
+  align-self: end;
+  min-width: 0;
+  max-width: 620px;
+}
+.landing-hero-actions {
+  grid-area: actions;
+  align-self: start;
+  min-width: 0;
+  max-width: 620px;
+}
+.landing-hero-photo {
+  grid-area: image;
+  display: block;
+  min-width: 0;
+  height: 560px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.landing-hero-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+}
+.landing-hero-title {
+  font-size: clamp(3rem, 4.35vw, 4.75rem);
+  font-weight: 600;
+  line-height: 1.07;
+  letter-spacing: -0.055em;
+}
+.landing-preview {
+  min-width: 0;
+  width: 100%;
+  max-width: 660px;
+  margin-left: auto;
+  border-radius: 20px;
+  background: var(--secondary);
+  padding: 24px;
+}
+.landing-preview-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 18px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.landing-preview-switch {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.landing-preview-switch button {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.landing-preview-switch button:hover {
+  color: var(--foreground);
+  background: var(--background);
+}
+.landing-preview-switch button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.landing-preview-window[data-slot="card"] {
+  border-radius: 12px;
+  border-color: var(--border);
+  box-shadow: 0 3px 12px rgb(36 82 61 / 4%);
+  overflow: hidden;
+}
+.landing-preview-store {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.landing-shop-mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.landing-preview-content {
+  padding: 20px;
+  min-height: 346px;
+}
+.landing-preview-products {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.landing-preview-products img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.15;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.landing-preview-values > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.landing-preview-values dt {
+  min-width: 0;
+}
+.landing-preview-values dd {
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.landing-account-nav {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--secondary);
+}
+.landing-account-nav a {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  text-align: center;
+  white-space: normal;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+.landing-account-nav a:hover {
+  color: var(--foreground);
+  background: var(--card);
+}
+.landing-account-nav a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.landing-account-nav a[href="/agent"] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+  color: var(--accent-ink);
+}
+.landing-account-nav a[href="/agent"]:hover,
+.landing-account-nav a[href="/agent"][aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.landing-role-section {
+  max-width: 1504px;
+  margin-inline: 48px;
+}
+.landing-role-panel[data-slot="card"] {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  border-radius: 16px;
+  border-left: 4px solid var(--accent);
+  padding: 40px;
+  box-shadow: none;
+}
+.landing-role-icon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--secondary);
+  color: var(--primary);
+}
+.landing-role-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.landing-role-title {
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.landing-role-actions {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.landing-content {
+  max-width: 1600px;
+  margin-inline: auto;
+  padding: 88px 48px;
+}
+.landing-content > section + section {
+  margin-top: 88px;
+}
+.landing-section-title {
+  max-width: 680px;
+  font-size: clamp(1.8rem, 2.6vw, 2.5rem);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.landing-feature-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 48px;
+  margin-top: 40px;
+}
+.landing-capabilities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 32px;
+}
+.landing-capabilities article {
+  min-width: 0;
+}
+.landing-capabilities h3 {
+  font-size: 16px;
+}
+.landing-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: 36px;
+}
+.landing-step-number {
+  display: block;
+  margin-bottom: 20px;
+  border-top: 2px solid var(--primary);
+  padding-top: 16px;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.landing-start {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+  border-top: 1px solid var(--border);
+  padding-top: 48px;
+}
+@media (min-width: 1600px) {
+  .landing-role-section {
+    margin-inline: auto;
+  }
+}
+@media (max-width: 1100px) {
+  .landing-hero-inner {
+    padding: 56px 32px;
+    column-gap: 32px;
+  }
+  .landing-preview {
+    padding: 16px;
+  }
+  .landing-preview-store {
+    padding: 16px;
+  }
+  .landing-preview-content {
+    padding: 16px;
+  }
+  .landing-role-section {
+    margin-inline: 32px;
+  }
+  .landing-content {
+    padding-inline: 32px;
+  }
+  .landing-capabilities {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 48px;
+  }
+}
+@media (max-width: 767px) {
+  .landing-hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "heading" "image" "actions";
+    min-height: 0;
+    gap: 24px;
+    padding: 24px max(20px, env(safe-area-inset-right)) 36px max(20px, env(safe-area-inset-left));
+  }
+  .landing-hero-photo {
+    height: clamp(180px, 53vw, 300px);
+    border-radius: 12px;
+  }
+  .landing-hero-title {
+    font-size: clamp(2.6rem, 8.7vw, 3.7rem);
+  }
+  .landing-hero-copy {
+    grid-area: heading;
+    align-self: end;
+    max-width: 560px;
+  }
+  .landing-preview {
+    max-width: none;
+  }
+  .landing-preview-content {
+    min-height: 310px;
+  }
+  .landing-preview-switch button {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .landing-preview-products {
+    gap: 12px;
+  }
+  .landing-preview-products img {
+    aspect-ratio: 1;
+  }
+  .landing-preview-values > div {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .landing-role-section {
+    margin-inline: 20px;
+  }
+  .landing-role-panel[data-slot="card"] {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 16px;
+    padding: 24px 20px;
+  }
+  .landing-role-icon {
+    width: 40px;
+    height: 40px;
+    align-self: start;
+  }
+  .landing-role-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+  .landing-role-actions {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    align-items: stretch;
+  }
+  .landing-role-actions a {
+    align-self: center;
+  }
+  .landing-role-actions button {
+    justify-content: center;
+  }
+
+  .landing-content {
+    padding: 56px 20px;
+  }
+  .landing-content > section + section {
+    margin-top: 56px;
+  }
+  .landing-feature-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    margin-top: 28px;
+  }
+  .landing-capabilities {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    margin-top: 28px;
+  }
+  .landing-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    margin-top: 28px;
+  }
+  .landing-step-number {
+    margin-bottom: 12px;
+  }
+  .landing-start {
+    padding-top: 32px;
+  }
+}
+
+@media (max-width: 400px) {
+  .landing-preview-switch svg {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .landing-account-nav {
+    order: 1;
+    width: 100%;
+  }
+  .landing-account-nav a {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1100px) {
+  .landing-role-panel[data-slot="card"] {
+    grid-template-columns: 48px minmax(0, 1fr);
+    padding: 28px;
+  }
+  .landing-role-actions {
+    grid-column: 2;
+    align-items: flex-start;
+  }
+}
+
+/* Motion stays inside the layout bounds and never gates access to content. */
+@keyframes landing-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes landing-reveal {
+  from {
+    opacity: 0.55;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes landing-preview-enter {
+  from {
+    opacity: 0.5;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing-hero-copy {
+    animation: landing-enter 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .landing-hero-photo {
+    animation: landing-enter 620ms 80ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .landing-hero-actions {
+    animation: landing-enter 540ms 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .landing-surface [data-landing-reveal][data-motion-visible="true"] {
+    animation: landing-reveal 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .landing-surface [data-landing-reveal="steps"][data-motion-visible="true"] {
+    animation: none;
+  }
+  .landing-surface [data-landing-reveal="steps"][data-motion-visible="true"] li {
+    animation: landing-reveal 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .landing-surface [data-landing-reveal="steps"][data-motion-visible="true"] li:nth-child(2) {
+    animation-delay: 80ms;
+  }
+  .landing-surface [data-landing-reveal="steps"][data-motion-visible="true"] li:nth-child(3) {
+    animation-delay: 160ms;
+  }
+  .landing-preview-view,
+  .landing-surface details[open] > p {
+    animation: landing-preview-enter 220ms ease-out both;
+  }
+  .landing-hero-photo img {
+    transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .landing-surface button > svg {
+    transition: transform 180ms ease-out;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .landing-hero-photo:hover img {
+      transform: scale(1.025);
+    }
+    .landing-hero-actions button:hover > svg,
+    .landing-role-actions button:hover > svg,
+    .landing-start button:hover > svg {
+      transform: translateX(3px);
+    }
+  }
 }
