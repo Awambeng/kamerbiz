@@ -43,7 +43,6 @@ const words = {
     expired: "Your reservation has expired.",
     expiryHelp:
       "Return to the store to try again. If you already sent money, contact the store with your order reference.",
-    track: "Open tracking link",
     back: "Return to store",
     copy: "Copy number",
     copied: "Number copied",
@@ -73,7 +72,6 @@ const words = {
     expired: "Votre réservation a expiré.",
     expiryHelp:
       "Revenez à la boutique pour réessayer. Si vous avez déjà payé, contactez la boutique avec la référence de commande.",
-    track: "Ouvrir le lien de suivi",
     back: "Revenir à la boutique",
     copy: "Copier le numéro",
     copied: "Numéro copié",
@@ -327,9 +325,6 @@ export default function CheckoutPayment({
         )}
         {!expired && <p className="text-xs text-muted-foreground">{t.cancelHelp}</p>}
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline">
-            <a href={reservation.trackingUrl}>{t.track}</a>
-          </Button>
           <Button type="button" variant="ghost" onClick={() => void cancel()} disabled={busy}>
             {expired ? t.back : t.cancel}
           </Button>
