@@ -1,7 +1,7 @@
 import WhatsApp from "./dashboard/WhatsApp";
 import Customers from "./dashboard/Customers";
 import Team, { JoinTeam } from "./dashboard/Team";
-import { lazy, useCallback, useEffect, useState, type FormEvent } from "react";
+import { lazy, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Bell,
   MessageCircle,
@@ -383,6 +383,10 @@ function BusinessWorkspace() {
   const [loadingBusinesses, setLoadingBusinesses] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [profileError, setProfileError] = useState("");
+  const [slugTaken, setSlugTaken] = useState(false);
+  const profileErrorRef = useRef<HTMLDivElement | null>(null);
+  const slugInputRef = useRef<HTMLInputElement | null>(null);
   const [location, setLocation] = useState(readWorkspaceLocation);
   const account = useResource<{ platformAdmin: boolean; agent: boolean }>(
     auth.authenticated ? "/account" : null,
@@ -484,6 +488,8 @@ function BusinessWorkspace() {
   }, [businesses, location.business]);
 
   useEffect(() => {
+    setProfileError("");
+    setSlugTaken(false);
     if (!selected) {
       setProfile(emptyProfile);
       return;
@@ -541,24 +547,45 @@ function BusinessWorkspace() {
     setBusy(true);
     setError("");
     setNotice("");
+    setProfileError("");
+    setSlugTaken(false);
     try {
       const response = await apiFetch(`/api/v1/businesses/${selected.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...profile, deliveryFee: Number(profile.deliveryFee) }),
       });
+      if (response.status === 409) {
+        setProfileError(t.storeConflict);
+        setSlugTaken(true);
+        return;
+      }
       const updated = await responseData<Business>(response, t);
       setBusinesses((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setSelected(updated);
       setNotice(t.saved);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t.error);
+      setProfileError(cause instanceof Error ? cause.message : t.error);
     } finally {
       setBusy(false);
     }
   }
 
+  useEffect(() => {
+    if (!profileError) return;
+    if (slugTaken) {
+      slugInputRef.current?.focus();
+      slugInputRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    } else {
+      profileErrorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [profileError, slugTaken]);
+
   function updateField(field: keyof Profile, value: string) {
+    if (field === "slug") {
+      setSlugTaken(false);
+      setProfileError((current) => (current === t.storeConflict ? "" : current));
+    }
     setProfile((current) => ({ ...current, [field]: value }));
   }
 
@@ -1140,11 +1167,27 @@ function BusinessWorkspace() {
                           <Label htmlFor="profile-slug">
                             {t.slug}
                             <Input
+                              ref={slugInputRef}
                               id="profile-slug"
                               maxLength={100}
                               value={profile.slug}
+                              aria-invalid={slugTaken || undefined}
+                              aria-describedby={slugTaken ? "profile-slug-error" : undefined}
+                              className={
+                                slugTaken
+                                  ? "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20"
+                                  : undefined
+                              }
                               onChange={(event) => updateField("slug", event.target.value)}
                             />
+                            {slugTaken && (
+                              <span
+                                id="profile-slug-error"
+                                className="text-xs font-medium normal-case tracking-normal text-destructive"
+                              >
+                                {t.storeConflict}
+                              </span>
+                            )}
                           </Label>
                           <div className="sm:col-span-2">
                             <ProfileLogoUpload
@@ -1243,10 +1286,21 @@ function BusinessWorkspace() {
                             />
                           </Label>
                         </fieldset>
-                        <div className="flex items-center justify-end border-t border-border/70 pt-5">
-                          <Button type="submit" disabled={busy || selected.role === "STAFF"}>
-                            {busy ? t.saving : t.save}
-                          </Button>
+                        <div className="border-t border-border/70 pt-5">
+                          {profileError && (
+                            <div
+                              ref={profileErrorRef}
+                              role="alert"
+                              className="mb-4 flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]"
+                            >
+                              {profileError}
+                            </div>
+                          )}
+                          <div className="flex items-center justify-end">
+                            <Button type="submit" disabled={busy || selected.role === "STAFF"}>
+                              {busy ? t.saving : t.save}
+                            </Button>
+                          </div>
                         </div>
                       </form>
                     </CardContent>

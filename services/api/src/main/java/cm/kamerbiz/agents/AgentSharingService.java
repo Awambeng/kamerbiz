@@ -214,26 +214,27 @@ public class AgentSharingService {
       g.drawString(amount, 64, 990);
       g.setColor(new Color(220, 218, 211));
       g.drawLine(64, 1022, 1016, 1022);
+      int qrSize = 300, qrX = 724, qrY = 1030;
       var qr =
           new QRCodeWriter()
               .encode(
                   details.referralUrl(),
                   BarcodeFormat.QR_CODE,
-                  248,
-                  248,
+                  qrSize,
+                  qrSize,
                   Map.of(
                       EncodeHintType.ERROR_CORRECTION,
                       ErrorCorrectionLevel.M,
                       EncodeHintType.MARGIN,
                       4));
-      for (int y = 0; y < 248; y++)
-        for (int x = 0; x < 248; x++) {
+      for (int y = 0; y < qrSize; y++)
+        for (int x = 0; x < qrSize; x++) {
           g.setColor(qr.get(x, y) ? Color.BLACK : Color.WHITE);
-          g.fillRect(776 + x, 1040 + y, 1, 1);
+          g.fillRect(qrX + x, qrY + y, 1, 1);
         }
       g.setColor(forest);
       font(g, Font.BOLD, 36);
-      wrapped(g, fr ? "Découvrez ce produit" : "Discover this product", 64, 1100, 650, 2, 46);
+      wrapped(g, fr ? "Découvrez ce produit" : "Discover this product", 64, 1100, 620, 2, 46);
       font(g, Font.PLAIN, 28);
       wrapped(
           g,
